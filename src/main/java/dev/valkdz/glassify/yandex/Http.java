@@ -1,0 +1,53 @@
+package dev.valkdz.glassify.yandex;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+
+/** Minimal blocking HTTP on top of HttpURLConnection (java.base only). */
+final class Http {
+    record Response(int status, String body) {
+    }
+
+    private Http() {
+    }
+
+    static Response request(String method, String url, Map<String, String> headers, String formBody) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(12000);
+        connection.setRequestMethod(method);
+        connection.setRequestProperty("User-Agent", "Glassify");
+        headers.forEach(connection::setRequestProperty);
+        if (formBody != null) {
+            byte[] bytes = formBody.getBytes(StandardCharsets.UTF_8);
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            connection.setDoOutput(true);
+            connection.setFixedLengthStreamingMode(bytes.length);
+            try (OutputStream out = connection.getOutputStream()) {
+                out.write(bytes);
+            }
+        }
+        int status = connection.getResponseCode();
+        try (InputStream in = status >= 400 ? connection.getErrorStream() : connection.getInputStream()) {
+            return new Response(status, in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    static byte[] download(String url) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(12000);
+        connection.setRequestProperty("User-Agent", "Glassify");
+        if (connection.getResponseCode() != 200) {
+            throw new IOException("HTTP " + connection.getResponseCode() + " for " + url);
+        }
+        try (InputStream in = connection.getInputStream()) {
+            return in.readAllBytes();
+        }
+    }
+}

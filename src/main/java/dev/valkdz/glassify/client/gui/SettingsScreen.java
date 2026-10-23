@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
  */
 public class SettingsScreen extends Screen {
     private static final int PANEL_WIDTH = 280;
-    private static final int PANEL_HEIGHT = 176;
+    private static final int PANEL_HEIGHT = 200;
     private static final int PADDING = 12;
     private static final int ROW = 22;
     private static final long FADE_MS = 220;
@@ -63,6 +63,13 @@ public class SettingsScreen extends Screen {
                     config.islandOffset = defaults.islandOffset;
                     rebuildWidgets();
                 }));
+        addRenderableWidget(new GlassTextButton(x, y + 5 * ROW + 6, w, 20, sourceLabel(), button -> {
+            String[] sources = {"spotify", "yandex", ""};
+            int current = java.util.Arrays.asList(sources).indexOf(config.sourceApp == null ? "" : config.sourceApp);
+            config.sourceApp = sources[(current + 1) % sources.length];
+            dev.valkdz.glassify.media.MediaService.get().changeSource(config.sourceApp);
+            button.setMessage(sourceLabel());
+        }));
         addRenderableWidget(new GlassTextButton(left + (PANEL_WIDTH - 90) / 2, top + PANEL_HEIGHT - 28, 90, 20,
                 Component.translatable("gui.done"), button -> onClose()));
     }
@@ -77,6 +84,15 @@ public class SettingsScreen extends Screen {
     public void onClose() {
         config.save();
         minecraft.gui.setScreen(parent);
+    }
+
+    private Component sourceLabel() {
+        String key = switch (config.sourceApp == null ? "" : config.sourceApp) {
+            case "spotify" -> "glassify.settings.source.spotify";
+            case "yandex" -> "glassify.settings.source.yandex";
+            default -> "glassify.settings.source.any";
+        };
+        return Component.translatable("glassify.settings.source", Component.translatable(key));
     }
 
     private Component islandLabel() {

@@ -127,7 +127,8 @@ public final class CoverArt {
         return 0xFF000000 | red << 16 | green << 8 | blue;
     }
 
-    private static NativeImage decode(byte[] bytes) throws IOException {
+    /** Decodes PNG or JPEG bytes (stb), since NativeImage.read only accepts PNG. */
+    static NativeImage decode(byte[] bytes) throws IOException {
         ByteBuffer encoded = MemoryUtil.memAlloc(bytes.length);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             encoded.put(bytes).flip();
@@ -162,7 +163,7 @@ public final class CoverArt {
     }
 
     /** Linear filtering, since a 300px cover is drawn scaled down. */
-    private static final class CoverTexture extends DynamicTexture {
+    static final class CoverTexture extends DynamicTexture {
         CoverTexture(NativeImage image) {
             super(() -> "glassify cover", image);
             this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);

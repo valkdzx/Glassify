@@ -139,6 +139,20 @@ public final class MediaService {
         }
     }
 
+    /** Follow another app (Spotify, Yandex Music, any player): restarts the bridge on the new source. */
+    public synchronized void changeSource(String sourceApp) {
+        bridge.setSourceApp(sourceApp);
+        state = null;
+        optimistic = null;
+        thumbnail = null;
+        if (bridge.isRunning()) {
+            bridge.stop();
+            restarts = 0;
+            connection = Connection.STARTING;
+            bridge.start();
+        }
+    }
+
     // ---- Commands ----
 
     public void togglePlay() {
