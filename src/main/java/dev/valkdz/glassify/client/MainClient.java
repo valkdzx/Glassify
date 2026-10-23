@@ -62,6 +62,13 @@ public class MainClient implements ClientModInitializer {
                 "key.glassify.toggle_island", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, category));
         KeyMapping expandIsland = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.glassify.expand_island", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
+        // Playback keys are unbound by default so they don't clash with other mods; set them in Controls.
+        KeyMapping playPause = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.play_pause", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        KeyMapping nextTrack = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.next", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        KeyMapping previousTrack = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.previous", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 
         ClientTickEvents.START_CLIENT_TICK.register(IslandScreen::keepMoving);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -71,6 +78,15 @@ public class MainClient implements ClientModInitializer {
                 config.save();
             }
             MediaService media = MediaService.get();
+            while (playPause.consumeClick()) {
+                media.togglePlay();
+            }
+            while (nextTrack.consumeClick()) {
+                media.next();
+            }
+            while (previousTrack.consumeClick()) {
+                media.previous();
+            }
             media.setHudActive(config.hudEnabled && client.level != null);
             // Holding the expand key opens the island controls (only in game, with something playing).
             if (expandIsland.isDown() && client.gui.screen() == null && client.level != null

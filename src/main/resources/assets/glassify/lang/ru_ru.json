@@ -65,5 +65,8 @@
   "glassify.library.read_only": "Для этого сервиса запуск треков отсюда недоступен",
   "glassify.library.starting": "Запускаю: %s",
   "glassify.settings.library": "Библиотека: %s",
-  "glassify.toast.now_playing": "Сейчас играет"
+  "glassify.toast.now_playing": "Сейчас играет",
+  "key.glassify.play_pause": "Пауза / Играть",
+  "key.glassify.next": "Следующий трек",
+  "key.glassify.previous": "Предыдущий трек"
 }

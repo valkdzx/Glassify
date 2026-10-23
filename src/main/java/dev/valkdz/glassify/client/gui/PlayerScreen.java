@@ -221,10 +221,9 @@ public class PlayerScreen extends Screen {
         int coverX = left + PADDING;
         int coverY = top + PADDING;
 
-        Identifier cover = state != null ? CoverArt.INSTANCE.get(service.thumbnail()) : null;
-        if (cover != null) {
-            IslandRendering.roundedTexture(graphics, cover, coverX, coverY, COVER_SIZE, fade(0xFFFFFFFF));
-        } else {
+        boolean hasCover = state != null
+                && CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverX, coverY, COVER_SIZE, fade(0xFFFFFFFF));
+        if (!hasCover) {
             graphics.fill(coverX, coverY, coverX + COVER_SIZE, coverY + COVER_SIZE, fade(COLOR_PLACEHOLDER));
             graphics.centeredText(font, "♪", coverX + COVER_SIZE / 2, coverY + COVER_SIZE / 2 - 4, fade(COLOR_DARK_GRAY));
         }

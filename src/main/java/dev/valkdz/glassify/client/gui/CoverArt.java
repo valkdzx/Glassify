@@ -4,8 +4,11 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import dev.valkdz.glassify.Glassify;
+import dev.valkdz.glassify.client.render.IslandRendering;
+import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.media.MediaService;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.stb.STBImage;
@@ -27,6 +30,7 @@ public final class CoverArt {
     /** Shared by the screen and the HUD island, so both show the same texture. */
     public static final CoverArt INSTANCE = new CoverArt();
     private static final int DEFAULT_ACCENT = 0xFF1DB954;
+    private static final float CROSSFADE_MS = 350;
 
     private static final ExecutorService DECODER = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "Glassify-Covers");
@@ -37,6 +41,8 @@ public final class CoverArt {
     private MediaService.Thumbnail current;
     private MediaService.Thumbnail loading;
     private Identifier currentId;
+    private Identifier previousId;
+    private long changedAt;
     private int accent = DEFAULT_ACCENT;
     private int counter;
 
@@ -88,16 +94,47 @@ public final class CoverArt {
             }
             loading = null;
             current = thumbnail;
-            release();
             if (error != null) {
                 Glassify.LOGGER.warn("Failed to decode cover for {}", thumbnail.key(), error);
+                release();
                 return;
             }
             accent = accentOf(image);
             Identifier id = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "cover/" + (counter++));
             Minecraft.getInstance().getTextureManager().register(id, new CoverTexture(image));
+            // Keep the old cover for the crossfade; it is released once the fade is over.
+            releasePrevious();
+            previousId = currentId;
             currentId = id;
+            changedAt = System.currentTimeMillis();
         }));
+    }
+
+    /**
+     * Draws the cover with rounded corners, crossfading from the previous one after a track change.
+     * @return false when there is no cover yet (the caller draws a placeholder)
+     */
+    public boolean drawRounded(GuiGraphicsExtractor graphics, MediaService.Thumbnail thumbnail, int x, int y, int size, int color) {
+        Identifier id = get(thumbnail);
+        if (id == null) {
+            return false;
+        }
+        float t = Math.min(1, (System.currentTimeMillis() - changedAt) / CROSSFADE_MS);
+        if (previousId != null && t < 1) {
+            IslandRendering.roundedTexture(graphics, previousId, x, y, size, Anim.withAlpha(color, 1 - t));
+            IslandRendering.roundedTexture(graphics, id, x, y, size, Anim.withAlpha(color, t));
+        } else {
+            releasePrevious();
+            IslandRendering.roundedTexture(graphics, id, x, y, size, color);
+        }
+        return true;
+    }
+
+    private void releasePrevious() {
+        if (previousId != null) {
+            Minecraft.getInstance().getTextureManager().release(previousId);
+            previousId = null;
+        }
     }
 
     private void release() {
