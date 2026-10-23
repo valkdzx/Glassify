@@ -147,6 +147,61 @@ public final class SpotifyLibrary implements LibraryProvider {
     }
 
     @Override
+    public CompletableFuture<List<Album>> searchAlbums(String query) {
+        return async(() -> {
+            JsonObject result = get("/search?type=album&limit=10&q=" + URLEncoder.encode(query, StandardCharsets.UTF_8));
+            return result.get("albums") instanceof JsonObject found && found.get("items") instanceof JsonArray items
+                    ? parseAlbums(items) : List.of();
+        });
+    }
+
+    @Override
+    public CompletableFuture<List<Track>> albumTracks(Album album) {
+        return async(() -> {
+            List<Track> tracks = new ArrayList<>();
+            for (int offset = 0; offset < 500; offset += PAGE) {
+                JsonObject page = get("/albums/" + album.ref() + "/tracks?limit=" + PAGE + "&offset=" + offset);
+                JsonArray items = page.getAsJsonArray("items");
+                for (JsonElement item : items) {
+                    addTrack(tracks, item);
+                }
+                if (items.size() < PAGE) {
+                    break;
+                }
+            }
+            // Album track objects have no images: they all share the album's cover.
+            return tracks.stream().map(track -> track.coverUrl() != null ? track
+                    : new Track(track.id(), track.uri(), track.title(), track.artists(), track.durationMs(), album.coverUrl())).toList();
+        });
+    }
+
+    /** Album objects of /search; package-private for tests. */
+    static List<Album> parseAlbums(JsonArray items) {
+        List<Album> albums = new ArrayList<>();
+        for (JsonElement element : items) {
+            if (!(element instanceof JsonObject album) || string(album, "id") == null) {
+                continue;
+            }
+            albums.add(new Album(string(album, "id"), string(album, "uri"), string(album, "name"), artistNames(album),
+                    image(album.get("images"))));
+        }
+        return albums;
+    }
+
+    private static String artistNames(JsonObject item) {
+        List<String> artists = new ArrayList<>();
+        if (item.get("artists") instanceof JsonArray list) {
+            for (JsonElement artist : list) {
+                String name = string(artist.getAsJsonObject(), "name");
+                if (name != null) {
+                    artists.add(name);
+                }
+            }
+        }
+        return String.join(", ", artists);
+    }
+
+    @Override
     public CompletableFuture<List<Track>> queue() {
         return async(() -> {
             List<Track> tracks = new ArrayList<>();
