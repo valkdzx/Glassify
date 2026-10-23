@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.Workers;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.library.Http;
 import net.minecraft.client.Minecraft;
@@ -12,8 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Small LRU cache of cover images loaded from URLs (library lists). Textures are released when evicted.
@@ -24,11 +23,6 @@ public final class RemoteImages {
     private static final int MAX_IMAGES = 96;
     private static final long RETRY_MS = 60_000;
 
-    private final ExecutorService loader = Executors.newFixedThreadPool(3, runnable -> {
-        Thread thread = new Thread(runnable, "Glassify-Images");
-        thread.setDaemon(true);
-        return thread;
-    });
     private final Map<String, Identifier> textures = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Identifier> eldest) {
@@ -71,7 +65,7 @@ public final class RemoteImages {
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
-        }, loader).whenComplete((image, error) -> Minecraft.getInstance().execute(() -> {
+        }, Workers.IO).whenComplete((image, error) -> Minecraft.getInstance().execute(() -> {
             loading.remove(url);
             if (error != null) {
                 Glassify.LOGGER.debug("Failed to load image {}", url, error);

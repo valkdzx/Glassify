@@ -2,6 +2,7 @@ package dev.valkdz.glassify.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.valkdz.glassify.Glassify;
+import dev.valkdz.glassify.Workers;
 import dev.valkdz.glassify.client.gui.MiniPlayerWidget;
 import dev.valkdz.glassify.client.gui.PlayerScreen;
 import dev.valkdz.glassify.client.hud.DynamicIsland;
@@ -13,6 +14,7 @@ import dev.valkdz.glassify.media.MediaService;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -30,6 +32,10 @@ public class MainClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         MediaService.init();
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            MediaService.get().shutdown();
+            Workers.shutdown();
+        });
         IslandRendering.init();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
                 dispatcher.register(ClientCommands.literal("player").executes(command -> {
