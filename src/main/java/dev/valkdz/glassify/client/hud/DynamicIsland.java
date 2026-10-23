@@ -161,13 +161,11 @@ public final class DynamicIsland implements HudElement {
         drawBars(graphics, barCount, barsX * scale, barsCenterY * scale, barWidth * scale, barGap * scale,
                 lerp(10, 14, e) * scale, withAlpha(accent, visibility));
 
-        Identifier cover = CoverArt.INSTANCE.get(service.thumbnail());
         int coverPx = Math.round(coverSize * scale);
         int coverLeft = Math.round(coverX * scale);
         int coverTop = Math.round(coverY * scale);
-        if (cover != null) {
-            IslandRendering.roundedTexture(graphics, cover, coverLeft, coverTop, coverPx, withAlpha(0xFFFFFFFF, visibility));
-        } else {
+        if (!CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverLeft, coverTop, coverPx,
+                withAlpha(0xFFFFFFFF, visibility))) {
             IslandRendering.shape(graphics, IslandRendering.SOLID, coverLeft, coverTop, coverPx, coverPx, withAlpha(0xFF2A2A2E, visibility));
         }
 

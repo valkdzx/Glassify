@@ -51,10 +51,7 @@ public class MiniPlayerWidget extends AbstractWidget {
 
         int coverX = x + PADDING;
         int coverY = y + PADDING;
-        Identifier cover = CoverArt.INSTANCE.get(service.thumbnail());
-        if (cover != null) {
-            IslandRendering.roundedTexture(graphics, cover, coverX, coverY, COVER, 0xFFFFFFFF);
-        } else {
+        if (!CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverX, coverY, COVER, 0xFFFFFFFF)) {
             IslandRendering.shape(graphics, IslandRendering.SOLID, coverX, coverY, COVER, COVER, 0xFF2A2A2E);
         }
 
