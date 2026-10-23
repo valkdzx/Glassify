@@ -1,0 +1,11 @@
+// Minecraft 1.21.11: the last obfuscated version, so Loom remaps against the official Mojang names.
+apply plugin: "net.fabricmc.fabric-loom-remap"
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.mcVersion}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabricVersion}"
+}
+
+apply from: rootProject.file("gradle/port.gradle")

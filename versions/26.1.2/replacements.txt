@@ -1,0 +1,6 @@
+# 26.2 -> 26.1.x renames (regex => replacement)
+\.gui\.setScreen\( => .setScreen(
+\.gui\.screen\(\) => .screen
+gameRenderer\.mainRenderTarget\(\) => getMainRenderTarget()
+# GuiRenderer.render takes the fog buffer before 26.2
+GuiRenderer;render\(\)V => GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V

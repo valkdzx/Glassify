@@ -1,0 +1,20 @@
+# 26.2 -> 1.21.11 renames (regex => replacement). The GUI "extract" API was still the "render" API.
+GuiGraphicsExtractor => GuiGraphics
+graphics\.text\( => graphics.drawString(
+graphics\.centeredText\( => graphics.drawCenteredString(
+graphics\.textWithWordWrap\( => graphics.drawWordWrap(
+graphics\.horizontalLine\( => graphics.hLine(
+\bextractWidgetRenderState\b => renderWidget
+\bextractRenderState\b => render
+\bextractBackground\b => renderBackground
+\.gui\.setScreen\( => .setScreen(
+\.gui\.screen\(\) => .screen
+gameRenderer\.mainRenderTarget\(\) => getMainRenderTarget()
+GuiRenderer;render\(\)V => GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V
+\bextractContents\b => renderContents
+# Fabric API names before 26.1
+keymapping\.v1\.KeyMappingHelper => keybinding.v1.KeyBindingHelper
+KeyMappingHelper\.registerKeyMapping => KeyBindingHelper.registerKeyBinding
+\bKeyMappingHelper\b => KeyBindingHelper
+\bClientCommands\b => ClientCommandManager
+Screens\.getWidgets\( => Screens.getButtons(

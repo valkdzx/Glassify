@@ -1,0 +1,89 @@
+// Builds Glassify for an older Minecraft version from the main (26.2) sources.
+// The sources are copied with the renames listed in versions/<version>/replacements.txt
+// ("regex => replacement" per line, # for comments), and files under versions/<version>/src replace
+// their main counterpart completely where the differences are too big for renames.
+// Expects: mcVersion, fabricVersion, javaVersion, minecraftRange in the project's gradle.properties.
+
+def mainProject = rootProject
+def portedJava = layout.buildDirectory.dir("ported/java")
+def overrideJava = file("src/main/java")
+def overrideResources = file("src/main/resources")
+def replacementsFile = file("replacements.txt")
+
+def replacements = replacementsFile.exists() ? replacementsFile.readLines("UTF-8")
+        .findAll { it.trim() && !it.trim().startsWith("#") && it.contains("=>") }
+        .collect { line ->
+            int arrow = line.indexOf("=>")
+            [java.util.regex.Pattern.compile(line.substring(0, arrow).trim()), line.substring(arrow + 2).trim()]
+        } : []
+
+def portSources = tasks.register("portSources", Sync) {
+    inputs.files(replacementsFile)
+    from(mainProject.file("src/main/java")) {
+        exclude { details -> new File(overrideJava, details.relativePath.pathString).exists() }
+        filter { String line ->
+            String result = line
+            for (pair in replacements) {
+                result = pair[0].matcher(result).replaceAll(pair[1])
+            }
+            result
+        }
+    }
+    from(overrideJava)
+    into(portedJava)
+    filteringCharset = "UTF-8"
+}
+
+base {
+    archivesName = mainProject.archives_base_name
+}
+version = "${mainProject.mod_version}+${project.mcVersion}"
+group = mainProject.maven_group
+
+sourceSets {
+    main {
+        java.srcDirs = [portedJava]
+        resources.srcDirs = [mainProject.file("src/main/resources")]
+        if (overrideResources.exists()) {
+            resources.srcDir(overrideResources)
+        }
+    }
+}
+
+tasks.named("compileJava") {
+    dependsOn portSources
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = "UTF-8"
+    it.options.release.set(project.javaVersion as int)
+    it.options.compilerArgs += ["-Xmaxerrs", "2000"]
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(project.javaVersion as int)
+}
+
+processResources {
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    def props = [version: project.version, minecraft_version: project.minecraftRange,
+                 loader_version: mainProject.loader_version, java_version: project.javaVersion]
+    inputs.properties(props)
+    filteringCharset "UTF-8"
+    filesMatching("fabric.mod.json") {
+        expand props
+    }
+    filesMatching("glassify.mixins.json") {
+        filter { it.replace('"JAVA_25"', '"JAVA_' + project.javaVersion + '"') }
+    }
+}
+
+// All versions' jars in the root build/libs, next to the 26.2 one.
+// Obfuscated versions produce their final jar with remapJar, unobfuscated ones with jar.
+def finalJar = tasks.findByName("remapJar") ?: tasks.getByName("jar")
+finalJar.doLast {
+    copy {
+        from finalJar.archiveFile
+        into mainProject.layout.buildDirectory.dir("libs")
+    }
+}
