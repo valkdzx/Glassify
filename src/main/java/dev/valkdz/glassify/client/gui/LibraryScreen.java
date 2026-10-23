@@ -34,7 +34,6 @@ public class LibraryScreen extends Screen {
     private static final int COVER = 24;
     private static final int TAB_HEIGHT = 20;
     private static final int SCROLLBAR_WIDTH = 4;
-    private static final long FADE_MS = 220;
     private static final long NOTICE_MS = 4000;
     private static final long SEARCH_DELAY_MS = 300;
 
@@ -67,7 +66,7 @@ public class LibraryScreen extends Screen {
     private boolean draggingScrollbar;
     private double dragGrabOffset;
     private final HoverAnimation scrollbarHover = new HoverAnimation();
-    private long openedAt;
+    private final ScreenAnimation animation = new ScreenAnimation();
     private EditBox searchBox;
     private String loginError;
 
@@ -307,17 +306,16 @@ public class LibraryScreen extends Screen {
     @Override
     public void added() {
         super.added();
-        openedAt = System.currentTimeMillis();
+        animation.start();
     }
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        animation.close(() -> minecraft.gui.setScreen(parent));
     }
 
     private float alpha() {
-        float t = Math.min(1, (System.currentTimeMillis() - openedAt) / (float) FADE_MS);
-        return 1 - (1 - t) * (1 - t);
+        return animation.alpha();
     }
 
     @Override
@@ -325,20 +323,24 @@ public class LibraryScreen extends Screen {
         if (minecraft.level == null) {
             super.extractBackground(graphics, mouseX, mouseY, partialTick);
         }
+        animation.update(children());
         float alpha = alpha();
-        for (var child : children()) {
-            if (child instanceof AbstractWidget widget) {
-                widget.setAlpha(alpha);
-            }
-        }
+        animation.begin(graphics, left + PANEL_WIDTH / 2f, top + PANEL_HEIGHT / 2f);
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, 14, alpha);
         if (searchBox != null) {
             IslandRendering.glassButton(graphics, left + PADDING, searchBoxY(), PANEL_WIDTH - 2 * PADDING, 22, 0, true, alpha);
         }
+        animation.end(graphics);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        animation.begin(graphics, left + PANEL_WIDTH / 2f, top + PANEL_HEIGHT / 2f);
+        extractContent(graphics, mouseX, mouseY, partialTick);
+        animation.end(graphics);
+    }
+
+    private void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         animateScroll();
         int a = Math.round(255 * alpha()) << 24;

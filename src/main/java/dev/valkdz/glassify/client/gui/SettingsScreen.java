@@ -17,14 +17,13 @@ public class SettingsScreen extends Screen {
     private static final int PANEL_HEIGHT = 248;
     private static final int PADDING = 12;
     private static final int ROW = 22;
-    private static final long FADE_MS = 220;
     private static final int LABEL_SPACE = 96;
 
     private final Screen parent;
     private final GlassifyConfig config = GlassifyConfig.get();
     private int left;
     private int top;
-    private long openedAt;
+    private final ScreenAnimation animation = new ScreenAnimation();
 
     public SettingsScreen(Screen parent) {
         super(Component.translatable("glassify.settings.title"));
@@ -89,13 +88,13 @@ public class SettingsScreen extends Screen {
     @Override
     public void added() {
         super.added();
-        openedAt = System.currentTimeMillis();
+        animation.start();
     }
 
     @Override
     public void onClose() {
         config.save();
-        minecraft.gui.setScreen(parent);
+        animation.close(() -> minecraft.gui.setScreen(parent));
     }
 
     private Component coverLabel() {
@@ -134,8 +133,7 @@ public class SettingsScreen extends Screen {
     }
 
     private float alpha() {
-        float t = Math.min(1, (System.currentTimeMillis() - openedAt) / (float) FADE_MS);
-        return 1 - (1 - t) * (1 - t);
+        return animation.alpha();
     }
 
     @Override
@@ -143,17 +141,21 @@ public class SettingsScreen extends Screen {
         if (minecraft.level == null) {
             super.extractBackground(graphics, mouseX, mouseY, partialTick);
         }
+        animation.update(children());
         float alpha = alpha();
-        for (var child : children()) {
-            if (child instanceof AbstractWidget widget) {
-                widget.setAlpha(alpha);
-            }
-        }
+        animation.begin(graphics, left + PANEL_WIDTH / 2f, top + PANEL_HEIGHT / 2f);
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, 14, alpha);
+        animation.end(graphics);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        animation.begin(graphics, left + PANEL_WIDTH / 2f, top + PANEL_HEIGHT / 2f);
+        extractContent(graphics, mouseX, mouseY, partialTick);
+        animation.end(graphics);
+    }
+
+    private void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int a = Math.round(255 * alpha());
         graphics.text(font, title.copy().withStyle(ChatFormatting.BOLD), left + PADDING, top + 9, a << 24 | 0xFFFFFF, false);
