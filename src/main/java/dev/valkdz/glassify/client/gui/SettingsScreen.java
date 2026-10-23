@@ -4,11 +4,17 @@ import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.client.render.Theme;
 import dev.valkdz.glassify.config.GlassifyConfig;
+import dev.valkdz.glassify.media.MediaService;
+import dev.valkdz.glassify.media.windows.SmtcClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Glassify settings on a glass panel. Changes apply live (the island and this panel update while dragging)
@@ -90,10 +96,10 @@ public class SettingsScreen extends Screen {
                     rebuildWidgets();
                 }));
         addRenderableWidget(new GlassTextButton(x, buttons + ROW, w, 20, sourceLabel(), button -> {
-            String[] sources = {"spotify", "yandex", ""};
-            int current = java.util.Arrays.asList(sources).indexOf(config.sourceApp == null ? "" : config.sourceApp);
-            config.sourceApp = sources[(current + 1) % sources.length];
-            dev.valkdz.glassify.media.MediaService.get().changeSource(config.sourceApp);
+            List<String> sources = sources();
+            int current = sources.indexOf(config.sourceApp == null ? "" : config.sourceApp);
+            config.sourceApp = sources.get((current + 1) % sources.size());
+            MediaService.get().changeSource(config.sourceApp);
             button.setMessage(sourceLabel());
         }));
         addRenderableWidget(new GlassTextButton(x, buttons + 2 * ROW, w, 20, libraryLabel(), button -> {
@@ -145,13 +151,33 @@ public class SettingsScreen extends Screen {
                 "yandex".equals(config.libraryProvider) ? "glassify.settings.source.yandex" : "glassify.settings.source.spotify"));
     }
 
+    /**
+     * Spotify, Yandex Music, whatever Windows considers current, then every other app that has a media session
+     * right now (browsers, Telegram, the Windows player...). A picked app stays in the list after it closes.
+     */
+    private List<String> sources() {
+        List<String> sources = new ArrayList<>(List.of("spotify", "yandex", ""));
+        for (String appId : MediaService.get().availableApps()) {
+            String id = appId.toLowerCase(Locale.ROOT);
+            if (sources.stream().noneMatch(source -> !source.isEmpty() && id.contains(source))) {
+                sources.add(id);
+            }
+        }
+        if (config.sourceApp != null && !sources.contains(config.sourceApp)) {
+            sources.add(config.sourceApp);
+        }
+        return sources;
+    }
+
     private Component sourceLabel() {
-        String key = switch (config.sourceApp == null ? "" : config.sourceApp) {
-            case "spotify" -> "glassify.settings.source.spotify";
-            case "yandex" -> "glassify.settings.source.yandex";
-            default -> "glassify.settings.source.any";
+        String source = config.sourceApp == null ? "" : config.sourceApp;
+        Component name = switch (source) {
+            case "spotify" -> Component.translatable("glassify.settings.source.spotify");
+            case "yandex" -> Component.translatable("glassify.settings.source.yandex");
+            case "" -> Component.translatable("glassify.settings.source.any");
+            default -> Component.literal(SmtcClient.displayName(source));
         };
-        return Component.translatable("glassify.settings.source", Component.translatable(key));
+        return Component.translatable("glassify.settings.source", name);
     }
 
     private Component islandLabel() {

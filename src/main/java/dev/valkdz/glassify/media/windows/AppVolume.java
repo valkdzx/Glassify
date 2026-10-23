@@ -9,10 +9,13 @@ import com.sun.jna.ptr.PointerByReference;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Per-app volume (the Windows volume mixer) through Core Audio. Plain COM: own methods start at slot 3.
@@ -41,7 +44,10 @@ final class AppVolume {
     /** Sessions come and go (new track, device switch); re-find the meters this often. */
     private static final long METER_REFRESH_MS = 2000;
 
-    private final Map<Integer, String> processNames = new HashMap<>();
+    /** Parts of an app id that say nothing about which program it is. */
+    private static final Set<String> GENERIC_ID_PARTS = Set.of("com", "net", "org", "ru", "desktop", "app", "windows", "client");
+
+    private final Map<Integer, String> processPaths = new HashMap<>();
     private List<Pointer> meters = List.of();
     private String meterProcess;
     private long metersFoundAt;
@@ -146,7 +152,7 @@ final class AppVolume {
                 Pointer control = controlRef.getValue();
                 try {
                     int pid = processId(control);
-                    if (pid != 0 && processName.equalsIgnoreCase(processNames.computeIfAbsent(pid, AppVolume::lookupProcessName))) {
+                    if (pid != 0 && matches(processName, processPaths.computeIfAbsent(pid, AppVolume::lookupProcessPath))) {
                         lastPid = pid;
                         Pointer wanted = WinRt.queryInterface(control, iid);
                         if (wanted != null) {
@@ -179,13 +185,34 @@ final class AppVolume {
         }
     }
 
-    /** "C:\...\Spotify.exe" -> "Spotify". */
-    private static String lookupProcessName(int pid) {
-        Optional<String> command = ProcessHandle.of(pid).flatMap(handle -> handle.info().command());
-        if (command.isEmpty()) {
-            return "";
+    /**
+     * Whether the process at {@code path} is the player. Most players report their exe ("Spotify.exe" -> "Spotify");
+     * apps that set an app id instead (Yandex Music: "ru.yandex.desktop.music", exe "Яндекс Музыка.exe" in a
+     * "YandexMusic" folder) match when every meaningful part of the id appears in the exe's path.
+     */
+    static boolean matches(String processName, String path) {
+        if (path.isEmpty()) {
+            return false;
         }
-        String file = Path.of(command.get()).getFileName().toString();
-        return file.toLowerCase().endsWith(".exe") ? file.substring(0, file.length() - 4) : file;
+        String file = Path.of(path).getFileName().toString();
+        if (file.toLowerCase(Locale.ROOT).endsWith(".exe")) {
+            file = file.substring(0, file.length() - 4);
+        }
+        if (processName.equalsIgnoreCase(file)) {
+            return true;
+        }
+        if (!processName.contains(".")) {
+            return false;
+        }
+        String haystack = path.toLowerCase(Locale.ROOT);
+        List<String> parts = Arrays.stream(processName.toLowerCase(Locale.ROOT).split("[._\\-]"))
+                .filter(part -> part.length() >= 3 && !GENERIC_ID_PARTS.contains(part))
+                .toList();
+        return !parts.isEmpty() && parts.stream().allMatch(haystack::contains);
+    }
+
+    private static String lookupProcessPath(int pid) {
+        Optional<String> command = ProcessHandle.of(pid).flatMap(handle -> handle.info().command());
+        return command.orElse("");
     }
 }

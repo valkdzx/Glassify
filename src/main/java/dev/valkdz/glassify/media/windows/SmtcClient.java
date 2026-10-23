@@ -8,6 +8,8 @@ import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
 import dev.valkdz.glassify.media.MediaState;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -135,6 +137,50 @@ public final class SmtcClient implements AutoCloseable {
         } finally {
             WinRt.release(sessions);
         }
+    }
+
+    /** App ids of every app that has a media session right now (browsers, players, ...). */
+    public List<String> appIds() {
+        List<String> ids = new ArrayList<>();
+        Pointer sessions = WinRt.getPointer(manager, MANAGER_GET_SESSIONS, "GetSessions");
+        if (sessions == null) {
+            return ids;
+        }
+        try {
+            int count = WinRt.getInt(sessions, VECTOR_GET_SIZE, "Sessions.Size");
+            for (int i = 0; i < count; i++) {
+                PointerByReference sessionRef = new PointerByReference();
+                WinRt.call(sessions, VECTOR_GET_AT, "Sessions.GetAt", i, sessionRef);
+                Pointer session = sessionRef.getValue();
+                if (session == null) {
+                    continue;
+                }
+                try {
+                    String appId = WinRt.getString(session, SESSION_GET_APP_ID, "SourceAppUserModelId");
+                    if (appId != null && !appId.isEmpty() && !ids.contains(appId)) {
+                        ids.add(appId);
+                    }
+                } finally {
+                    WinRt.release(session);
+                }
+            }
+            return ids;
+        } finally {
+            WinRt.release(sessions);
+        }
+    }
+
+    /** A readable name for an app id: "chrome.exe" -> "Chrome", "Microsoft.ZuneMusic_...!Microsoft.ZuneMusic" -> "ZuneMusic". */
+    public static String displayName(String appId) {
+        String name = processName(appId);
+        if (name == null || name.isEmpty()) {
+            return "?";
+        }
+        int dot = name.lastIndexOf('.');
+        if (dot >= 0 && dot < name.length() - 1) {
+            name = name.substring(dot + 1);
+        }
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
     public String appId(Pointer session) {

@@ -6,6 +6,7 @@ import dev.valkdz.glassify.media.windows.SmtcClient;
 import dev.valkdz.glassify.media.windows.SpectrumCapture;
 import dev.valkdz.glassify.media.windows.WinRt;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -45,6 +46,8 @@ public final class WindowsMediaBridge {
     }
 
     private volatile String sourceApp;
+    /** Apps with a media session, refreshed with every poll (for picking a source in the settings). */
+    private volatile List<String> apps = List.of();
     private final int intervalMs;
     private final Listener listener;
     private final LinkedBlockingQueue<Command> commands = new LinkedBlockingQueue<>();
@@ -63,6 +66,10 @@ public final class WindowsMediaBridge {
     /** Takes effect the next time the bridge starts. */
     public void setSourceApp(String sourceApp) {
         this.sourceApp = sourceApp;
+    }
+
+    public List<String> apps() {
+        return apps;
     }
 
     public synchronized boolean isRunning() {
@@ -207,6 +214,7 @@ public final class WindowsMediaBridge {
                 Pointer session = null;
                 SmtcClient.Snapshot snapshot = null;
                 try {
+                    apps = List.copyOf(client.appIds());
                     session = client.findSession();
                     if (session == null) {
                         if (hadSession) {

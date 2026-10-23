@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.media;
 
+import java.util.List;
 import dev.valkdz.glassify.Workers;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.config.GlassifyConfig;
@@ -136,6 +137,11 @@ public final class MediaService {
             connection = Connection.STARTING;
             bridge.start();
         }
+    }
+
+    /** App ids of the apps that currently have a media session. */
+    public List<String> availableApps() {
+        return bridge.apps();
     }
 
     /** Follow another app (Spotify, Yandex Music, any player): restarts the bridge on the new source. */
