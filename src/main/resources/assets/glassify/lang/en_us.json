@@ -63,5 +63,7 @@
   "glassify.library.copy_link": "Copy login link",
   "glassify.library.waiting_browser": "Allow access in your browser...",
   "glassify.library.read_only": "Tracks can't be started from here for this service",
-  "glassify.library.starting": "Playing: %s"
+  "glassify.library.starting": "Playing: %s",
+  "glassify.settings.library": "Library: %s",
+  "glassify.toast.now_playing": "Now playing"
 }

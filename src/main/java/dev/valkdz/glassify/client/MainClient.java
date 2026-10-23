@@ -6,6 +6,7 @@ import dev.valkdz.glassify.client.gui.MiniPlayerWidget;
 import dev.valkdz.glassify.client.gui.PlayerScreen;
 import dev.valkdz.glassify.client.hud.DynamicIsland;
 import dev.valkdz.glassify.client.hud.IslandScreen;
+import dev.valkdz.glassify.client.hud.NowPlayingToast;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.MediaService;
@@ -54,6 +55,7 @@ public class MainClient implements ClientModInitializer {
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "island"), new DynamicIsland());
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "now_playing"), new NowPlayingToast());
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "main"));
         KeyMapping toggleIsland = KeyMappingHelper.registerKeyMapping(new KeyMapping(

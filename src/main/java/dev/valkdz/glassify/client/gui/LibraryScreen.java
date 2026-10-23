@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.hud.NowPlayingToast;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.library.LibraryProvider;
@@ -25,11 +26,12 @@ import java.util.concurrent.CompletableFuture;
  * Yandex Music (unofficial API; read only): liked tracks, playlists (with their tracks) and search.
  */
 public class LibraryScreen extends Screen {
-    private static final int PANEL_WIDTH = 360;
-    private static final int PANEL_HEIGHT = 240;
-    private static final int PADDING = 10;
-    private static final int ROW_HEIGHT = 26;
-    private static final int COVER = 20;
+    private static final int PANEL_WIDTH = 420;
+    private static final int PANEL_HEIGHT = 280;
+    private static final int PADDING = 12;
+    private static final int ROW_HEIGHT = 30;
+    private static final int COVER = 24;
+    private static final int TAB_HEIGHT = 20;
     private static final long FADE_MS = 220;
     private static final long NOTICE_MS = 4000;
 
@@ -62,55 +64,60 @@ public class LibraryScreen extends Screen {
     public LibraryScreen(Screen parent) {
         super(Component.translatable("glassify.library.title"));
         this.parent = parent;
-        this.provider = "yandex".equals(config.libraryProvider) ? YandexMusic.get() : SpotifyLibrary.get();
+        this.provider = configuredProvider();
+    }
+
+    /** The service is picked in the settings. */
+    private LibraryProvider configuredProvider() {
+        return "yandex".equals(config.libraryProvider) ? YandexMusic.get() : SpotifyLibrary.get();
     }
 
     @Override
     protected void init() {
         left = (width - PANEL_WIDTH) / 2;
         top = (height - PANEL_HEIGHT) / 2;
-        listTop = top + 40;
+        listTop = top + PADDING + TAB_HEIGHT + 10;
         listBottom = top + PANEL_HEIGHT - PADDING;
         searchBox = null;
-
-        int x = left + PADDING;
-        addRenderableWidget(new GlassTextButton(x, top + PADDING, 74, 18, Component.translatable(provider.nameKey()), b -> {
-            provider = provider instanceof SpotifyLibrary ? YandexMusic.get() : SpotifyLibrary.get();
-            config.libraryProvider = provider instanceof SpotifyLibrary ? "spotify" : "yandex";
-            config.save();
+        LibraryProvider configured = configuredProvider();
+        if (configured != provider) {
+            provider = configured;
             tab = Tab.LIKED;
             openPlaylist = null;
             tracks = List.of();
             playlists = List.of();
             request = null;
             loginError = null;
-            rebuildWidgets();
-        }));
+        }
+        int x = left + PADDING;
 
         if (!provider.isLoggedIn()) {
             initLogin();
             return;
         }
 
-        int tabX = x + 82;
-        int tabWidth = 72;
-        Tab[] tabs = Tab.values();
-        for (int i = 0; i < tabs.length; i++) {
-            Tab t = tabs[i];
-            GlassTextButton button = addRenderableWidget(new GlassTextButton(tabX + i * (tabWidth + 4), top + PADDING, tabWidth, 18,
-                    Component.translatable("glassify.library.tab." + t.name().toLowerCase()), b -> selectTab(t)));
+        // Tabs are sized to their labels so nothing overflows or overlaps.
+        int tabX = x;
+        for (Tab t : Tab.values()) {
+            Component label = Component.translatable("glassify.library.tab." + t.name().toLowerCase());
+            int tabWidth = font.width(label) + 22;
+            GlassTextButton button = addRenderableWidget(new GlassTextButton(tabX, top + PADDING, tabWidth, TAB_HEIGHT,
+                    label, b -> selectTab(t)));
             button.setSelected(t == tab);
+            tabX += tabWidth + 6;
         }
-        addRenderableWidget(new GlassTextButton(left + PANEL_WIDTH - PADDING - 46, top + PADDING, 46, 18,
-                Component.translatable("glassify.library.logout"), b -> {
+        Component logout = Component.translatable("glassify.library.logout");
+        int logoutWidth = font.width(logout) + 22;
+        addRenderableWidget(new GlassTextButton(left + PANEL_WIDTH - PADDING - logoutWidth, top + PADDING, logoutWidth, TAB_HEIGHT,
+                logout, b -> {
                     provider.logout();
                     request = null;
                     rebuildWidgets();
                 }));
 
         if (tab == Tab.SEARCH) {
-            listTop = top + 64;
-            searchBox = addRenderableWidget(new EditBox(font, left + PADDING + 6, top + 44, PANEL_WIDTH - 2 * PADDING - 12, 12,
+            listTop = top + PADDING + TAB_HEIGHT + 34;
+            searchBox = addRenderableWidget(new EditBox(font, left + PADDING + 8, searchBoxY() + 6, PANEL_WIDTH - 2 * PADDING - 16, 12,
                     Component.translatable("glassify.library.search")));
             searchBox.setBordered(false);
             searchBox.setHint(Component.translatable("glassify.library.search_hint"));
@@ -119,12 +126,12 @@ public class LibraryScreen extends Screen {
             searchBox.setResponder(this::onSearchChanged);
             setInitialFocus(searchBox);
         } else if (openPlaylist != null) {
-            addRenderableWidget(new GlassTextButton(left + PADDING, listTop - 2, 60, 16,
+            addRenderableWidget(new GlassTextButton(left + PADDING, listTop - 2, 64, 18,
                     Component.translatable("glassify.library.back"), b -> {
                         openPlaylist = null;
                         rebuildWidgets();
                     }));
-            listTop += 18;
+            listTop += 22;
         }
         if (request == null) {
             reload();
@@ -257,12 +264,14 @@ public class LibraryScreen extends Screen {
             showNotice(Component.translatable("glassify.library.read_only"));
             return;
         }
-        showNotice(Component.translatable("glassify.library.starting", track.title()));
-        provider.play(track, openPlaylist, tab == Tab.LIKED && openPlaylist == null).whenComplete((ignored, failure) -> {
-            if (failure != null) {
-                showNotice(Component.translatable("glassify.library.error", rootMessage(failure)));
-            }
-        });
+        provider.play(track, openPlaylist, tab == Tab.LIKED && openPlaylist == null).whenComplete((ignored, failure) ->
+                minecraft.execute(() -> {
+                    if (failure != null) {
+                        showNotice(Component.translatable("glassify.library.error", rootMessage(failure)));
+                    } else {
+                        NowPlayingToast.show(track.title(), track.coverUrl());
+                    }
+                }));
     }
 
     private void showNotice(Component text) {
@@ -299,7 +308,7 @@ public class LibraryScreen extends Screen {
         }
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, 14, alpha);
         if (searchBox != null) {
-            IslandRendering.glassButton(graphics, left + PADDING, top + 40, PANEL_WIDTH - 2 * PADDING, 18, 0, true, alpha);
+            IslandRendering.glassButton(graphics, left + PADDING, searchBoxY(), PANEL_WIDTH - 2 * PADDING, 22, 0, true, alpha);
         }
     }
 
@@ -312,8 +321,8 @@ public class LibraryScreen extends Screen {
             return;
         }
         if (openPlaylist != null) {
-            graphics.text(font, ellipsize(openPlaylist.title() == null ? "" : openPlaylist.title(), PANEL_WIDTH - 2 * PADDING - 70, true),
-                    left + PADDING + 68, listTop - 16, a | 0xFFFFFF, false);
+            graphics.text(font, ellipsize(openPlaylist.title() == null ? "" : openPlaylist.title(), PANEL_WIDTH - 2 * PADDING - 76, true),
+                    left + PADDING + 74, listTop - 19, a | 0xFFFFFF, false);
         }
         Component currentNotice = notice;
         if (currentNotice != null && System.currentTimeMillis() - noticeAt < NOTICE_MS) {
@@ -375,7 +384,7 @@ public class LibraryScreen extends Screen {
             }
             LibraryProvider.Track track = list.get(i);
             extractRow(graphics, y, mouseX, mouseY, a, track.coverUrl(), track.title(), track.artists(),
-                    Timeline.formatTime(track.durationMs()));
+                    Timeline.formatTime(track.durationMs()), provider.canPlay() && track.uri() != null);
         }
     }
 
@@ -392,12 +401,12 @@ public class LibraryScreen extends Screen {
             }
             LibraryProvider.Playlist playlist = list.get(i);
             extractRow(graphics, y, mouseX, mouseY, a, playlist.coverUrl(), playlist.title(),
-                    Component.translatable("glassify.library.track_count", playlist.trackCount()).getString(), "›");
+                    Component.translatable("glassify.library.track_count", playlist.trackCount()).getString(), "›", false);
         }
     }
 
     private void extractRow(GuiGraphicsExtractor graphics, int y, int mouseX, int mouseY, int a, String coverUrl,
-                            String title, String subtitle, String right) {
+                            String title, String subtitle, String right, boolean playable) {
         int x = left + PADDING;
         int rowWidth = PANEL_WIDTH - 2 * PADDING;
         boolean hovered = mouseX >= x && mouseX < x + rowWidth && mouseY >= y && mouseY < y + ROW_HEIGHT
@@ -412,14 +421,23 @@ public class LibraryScreen extends Screen {
         } else {
             IslandRendering.shape(graphics, IslandRendering.SOLID, x + 3, coverY, COVER, COVER, a | 0x2A2A2E);
         }
-        int textX = x + COVER + 10;
+        if (hovered && playable) {
+            // Like Spotify: the cover dims and a play icon appears on it.
+            IslandRendering.shape(graphics, IslandRendering.GLASS_BUTTON, x + 3, coverY, COVER, COVER, (a >>> 25) << 24);
+            Icon.PLAY.draw(graphics, x + 3 + (COVER - 12) / 2, coverY + (COVER - 12) / 2, 12, a | 0xFFFFFF);
+        }
+        int textX = x + COVER + 12;
         int rightWidth = font.width(right);
         int textWidth = x + rowWidth - 8 - rightWidth - 8 - textX;
-        graphics.text(font, ellipsize(title == null ? "?" : title, textWidth, true), textX, y + 4, a | 0xFFFFFF, false);
+        graphics.text(font, ellipsize(title == null ? "?" : title, textWidth, true), textX, y + 5, a | 0xFFFFFF, false);
         if (subtitle != null && !subtitle.isEmpty()) {
-            graphics.text(font, ellipsize(subtitle, textWidth, false), textX, y + 15, a | 0x9A9A9E, false);
+            graphics.text(font, ellipsize(subtitle, textWidth, false), textX, y + 17, a | 0x9A9A9E, false);
         }
-        graphics.text(font, right, x + rowWidth - 8 - rightWidth, y + 9, a | 0x9A9A9E, false);
+        graphics.text(font, right, x + rowWidth - 8 - rightWidth, y + 11, a | 0x9A9A9E, false);
+    }
+
+    private int searchBoxY() {
+        return top + PADDING + TAB_HEIGHT + 8;
     }
 
     private void centered(GuiGraphicsExtractor graphics, Component text, int color) {
