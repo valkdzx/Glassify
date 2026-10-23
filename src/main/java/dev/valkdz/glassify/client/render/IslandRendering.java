@@ -39,7 +39,7 @@ public final class IslandRendering {
     public static final RenderPipeline ROUNDED_TEXTURE = register("rounded_texture", "MODE_TEXTURE");
     /** Solid shape with exactly the corners of {@link #ROUNDED_TEXTURE} (ARTWORK_RADIUS 0.22 of the side), for cover overlays. */
     public static final RenderPipeline SOLID_ARTWORK = register("solid_artwork", "MODE_SOLID", "CORNER_RATIO", 0.44f);
-    /** Blurred album cover behind a panel; the corner ratio matches the /player panel (14 px on 156 px). */
+    /** Blurred album cover behind a panel; the corner ratio matches the /glassify panel (14 px on 156 px). */
     public static final RenderPipeline COVER_BACKGROUND = register("cover_background", "MODE_COVER_BG", "CORNER_RATIO", 0.18f);
 
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "white");

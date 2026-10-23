@@ -225,7 +225,7 @@ public final class DynamicIsland implements HudElement {
 
         if (detailAlpha > 0.05f) {
             extractTitle(graphics, font, Math.round(textX), Math.round(coverY + 4), Math.round(textRight), detailAlpha);
-            // Same draggable timeline as /player; it only takes input while IslandScreen (Alt) is open.
+            // Same draggable timeline as /glassify; it only takes input while IslandScreen (Alt) is open.
             timeline.draw(graphics, font, shown, Math.round(x + EXPANDED_PADDING), Math.round(timelineY),
                     Math.round(width - 2 * EXPANDED_PADDING),
                     (int) mouseX(), (int) mouseY(), detailAlpha);

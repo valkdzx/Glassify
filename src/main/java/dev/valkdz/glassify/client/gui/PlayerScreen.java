@@ -21,7 +21,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
-/** The player opened with /player: glass panel with cover, track info, timeline, controls and volume. */
+/** The player opened with /glassify: glass panel with cover, track info, timeline, controls and volume. */
 public class PlayerScreen extends Screen {
     /** Hides Screen.font: the mod font (Minecraft or Inter), refreshed in init. */
     private Font font = UiFont.get();
