@@ -54,5 +54,14 @@
   "glassify.library.enter_code": "Введите этот код на %s",
   "glassify.library.open_device": "Открыть страницу входа",
   "glassify.library.copy_code": "Скопировать код",
-  "glassify.library.copied": "Скопировано!"
+  "glassify.library.copied": "Скопировано!",
+  "glassify.library.provider.spotify": "Spotify",
+  "glassify.library.provider.yandex": "Яндекс",
+  "glassify.library.login_spotify": "Войти в Spotify",
+  "glassify.library.login_title_spotify": "Библиотека Spotify",
+  "glassify.library.login_hint_spotify": "Войдите, чтобы смотреть любимые треки, плейлисты и искать. Клик по треку запускает его в Spotify (нужен Premium).",
+  "glassify.library.copy_link": "Скопировать ссылку",
+  "glassify.library.waiting_browser": "Разрешите доступ в браузере...",
+  "glassify.library.read_only": "Для этого сервиса запуск треков отсюда недоступен",
+  "glassify.library.starting": "Запускаю: %s"
 }

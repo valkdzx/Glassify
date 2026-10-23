@@ -1,4 +1,4 @@
-package dev.valkdz.glassify.yandex;
+package dev.valkdz.glassify.library;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -8,15 +8,15 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/** Minimal blocking HTTP on top of HttpURLConnection (java.base only). */
-final class Http {
-    record Response(int status, String body) {
+/** Minimal blocking HTTP on top of HttpURLConnection (java.base only). Bodies default to form encoding. */
+public final class Http {
+    public record Response(int status, String body) {
     }
 
     private Http() {
     }
 
-    static Response request(String method, String url, Map<String, String> headers, String formBody) throws IOException {
+    public static Response request(String method, String url, Map<String, String> headers, String formBody) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
         connection.setConnectTimeout(6000);
         connection.setReadTimeout(12000);
@@ -25,7 +25,9 @@ final class Http {
         headers.forEach(connection::setRequestProperty);
         if (formBody != null) {
             byte[] bytes = formBody.getBytes(StandardCharsets.UTF_8);
-            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            if (!headers.containsKey("Content-Type")) {
+                connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            }
             connection.setDoOutput(true);
             connection.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream out = connection.getOutputStream()) {
@@ -38,7 +40,7 @@ final class Http {
         }
     }
 
-    static byte[] download(String url) throws IOException {
+    public static byte[] download(String url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
         connection.setConnectTimeout(6000);
         connection.setReadTimeout(12000);

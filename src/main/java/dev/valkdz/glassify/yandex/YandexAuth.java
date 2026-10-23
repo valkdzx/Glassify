@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.valkdz.glassify.library.Http;
 import dev.valkdz.glassify.Glassify;
 import net.fabricmc.loader.api.FabricLoader;
 
