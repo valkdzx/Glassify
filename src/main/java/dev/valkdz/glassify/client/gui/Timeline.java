@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
@@ -38,7 +39,7 @@ public final class Timeline {
         float fraction = duration > 0 ? Math.min(1, (float) shown / duration) : 0;
         drawBar(graphics, barLeft, barRight, y + 4, fraction, h, alpha);
 
-        int textColor = fade(CoverArt.INSTANCE.secondaryText(), alpha);
+        int textColor = Anim.withAlpha(CoverArt.INSTANCE.secondaryText(), alpha);
         graphics.text(font, elapsed, x, y, textColor, false);
         graphics.text(font, remaining, x + width - font.width(remaining), y, textColor, false);
     }
@@ -57,13 +58,13 @@ public final class Timeline {
         int thickness = Math.round(4 * scale);
         int top = Math.round(centerY * scale - thickness / 2f);
         int fillEnd = Math.round(x0 + (x1 - x0) * fraction);
-        IslandRendering.shape(graphics, IslandRendering.SOLID, x0, top, x1 - x0, thickness, fade(TRACK_COLOR, alpha));
+        IslandRendering.shape(graphics, IslandRendering.SOLID, x0, top, x1 - x0, thickness, Anim.withAlpha(TRACK_COLOR, alpha));
         IslandRendering.shape(graphics, IslandRendering.SOLID, x0, top, Math.max(thickness, fillEnd - x0), thickness,
-                fade(0xFFFFFFFF, alpha));
+                Anim.withAlpha(0xFFFFFFFF, alpha));
         if (hover > 0.01f) {
             int knob = Math.round(11 * scale * hover);
             IslandRendering.shape(graphics, IslandRendering.SOLID, fillEnd - knob / 2, Math.round(centerY * scale) - knob / 2,
-                    knob, knob, fade(0xFFFFFFFF, alpha * Math.min(1, hover * 1.5f)));
+                    knob, knob, Anim.withAlpha(0xFFFFFFFF, alpha * Math.min(1, hover * 1.5f)));
         }
         graphics.pose().popMatrix();
     }
@@ -115,7 +116,4 @@ public final class Timeline {
                 : String.format("%d:%02d", seconds / 60, seconds % 60);
     }
 
-    private static int fade(int argb, float alpha) {
-        return Math.round((argb >>> 24) * Math.max(0, Math.min(1, alpha))) << 24 | argb & 0xFFFFFF;
-    }
 }

@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.hud.NowPlayingToast;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
@@ -331,7 +332,7 @@ public class LibraryScreen extends Screen {
             return;
         }
         if (openPlaylist != null) {
-            graphics.text(font, ellipsize(openPlaylist.title() == null ? "" : openPlaylist.title(), PANEL_WIDTH - 2 * PADDING - 76, true),
+            graphics.text(font, GuiText.fit(font, openPlaylist.title() == null ? "" : openPlaylist.title(), PANEL_WIDTH - 2 * PADDING - 76, true),
                     left + PADDING + 74, listTop - 19, a | 0xFFFFFF, false);
         }
         Component currentNotice = notice;
@@ -504,9 +505,9 @@ public class LibraryScreen extends Screen {
         int textX = x + COVER + 12;
         int rightWidth = font.width(right);
         int textWidth = x + rowWidth - 8 - rightWidth - 8 - textX;
-        graphics.text(font, ellipsize(title == null ? "?" : title, textWidth, true), textX, y + 5, a | 0xFFFFFF, false);
+        graphics.text(font, GuiText.fit(font, title == null ? "?" : title, textWidth, true), textX, y + 5, a | 0xFFFFFF, false);
         if (subtitle != null && !subtitle.isEmpty()) {
-            graphics.text(font, ellipsize(subtitle, textWidth, false), textX, y + 17, a | 0xDCDCE0, false);
+            graphics.text(font, GuiText.fit(font, subtitle, textWidth, false), textX, y + 17, a | 0xDCDCE0, false);
         }
         graphics.text(font, right, x + rowWidth - 8 - rightWidth, y + 11, a | 0xDCDCE0, false);
     }
@@ -588,25 +589,6 @@ public class LibraryScreen extends Screen {
             return true;
         }
         return false;
-    }
-
-    private Component ellipsize(String text, int maxWidth, boolean bold) {
-        Component full = bold ? Component.literal(text).withStyle(ChatFormatting.BOLD) : Component.literal(text);
-        if (font.width(full) <= maxWidth) {
-            return full;
-        }
-        String cut = text;
-        while (!cut.isEmpty()) {
-            Component candidate = Component.literal(cut.stripTrailing() + "...");
-            if (bold) {
-                candidate = candidate.copy().withStyle(ChatFormatting.BOLD);
-            }
-            if (font.width(candidate) <= maxWidth) {
-                return candidate;
-            }
-            cut = cut.substring(0, cut.length() - 1);
-        }
-        return Component.literal("...");
     }
 
     @Override

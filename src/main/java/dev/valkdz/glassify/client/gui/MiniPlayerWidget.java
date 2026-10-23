@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
@@ -60,9 +61,9 @@ public class MiniPlayerWidget extends AbstractWidget {
         int textX = coverX + COVER + 7;
         int textWidth = buttonX(0) - 6 - textX;
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
-        graphics.text(font, ellipsize(font, title, textWidth, true), textX, coverY + 2, 0xFFFFFFFF, false);
+        graphics.text(font, GuiText.fit(font, title, textWidth, true), textX, coverY + 2, 0xFFFFFFFF, false);
         if (state.artist() != null) {
-            graphics.text(font, ellipsize(font, state.artist(), textWidth, false), textX, coverY + 14, CoverArt.INSTANCE.secondaryText(), false);
+            graphics.text(font, GuiText.fit(font, state.artist(), textWidth, false), textX, coverY + 14, CoverArt.INSTANCE.secondaryText(), false);
         }
 
         timeline.draw(graphics, font, state, x + PADDING, y + 37, width - 2 * PADDING, mouseX, mouseY, 1);
@@ -127,25 +128,6 @@ public class MiniPlayerWidget extends AbstractWidget {
         int bx = buttonX(index);
         int by = buttonY();
         return mouseX >= bx && mouseX < bx + BUTTON_SIZE && mouseY >= by && mouseY < by + BUTTON_SIZE;
-    }
-
-    private static Component ellipsize(Font font, String text, int maxWidth, boolean bold) {
-        Component full = bold ? Component.literal(text).withStyle(ChatFormatting.BOLD) : Component.literal(text);
-        if (font.width(full) <= maxWidth) {
-            return full;
-        }
-        String cut = text;
-        while (!cut.isEmpty()) {
-            Component candidate = Component.literal(cut.stripTrailing() + "...");
-            if (bold) {
-                candidate = candidate.copy().withStyle(ChatFormatting.BOLD);
-            }
-            if (font.width(candidate) <= maxWidth) {
-                return candidate;
-            }
-            cut = cut.substring(0, cut.length() - 1);
-        }
-        return Component.literal("...");
     }
 
     @Override

@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -85,11 +86,11 @@ public class GlassSlider extends AbstractSliderButton {
     public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         Font font = Minecraft.getInstance().font;
         float a = Math.max(0, Math.min(1, alpha));
-        int textColor = fade(active ? 0xFFFFFFFF : 0xFF7F7F7F, a);
+        int textColor = Anim.withAlpha(active ? 0xFFFFFFFF : 0xFF7F7F7F, a);
         int centerY = getY() + height / 2;
 
         if (icon != null) {
-            icon.draw(graphics, getX() - ICON_SPACE + INSET, centerY - 6, 12, fade(active ? 0xFFE6E6E6 : 0xFF7F7F7F, a));
+            icon.draw(graphics, getX() - ICON_SPACE + INSET, centerY - 6, 12, Anim.withAlpha(active ? 0xFFE6E6E6 : 0xFF7F7F7F, a));
         } else if (label != null) {
             graphics.text(font, label, getX() - labelSpace + INSET, centerY - 4, textColor, false);
         }
@@ -104,20 +105,17 @@ public class GlassSlider extends AbstractSliderButton {
         float h = hover.update(isHovered() || dragging);
         graphics.pose().pushMatrix();
         graphics.pose().scale(1 / scale, 1 / scale);
-        IslandRendering.shape(graphics, IslandRendering.SOLID, trackLeft, top, trackWidth, thickness, fade(0x40FFFFFF, a));
+        IslandRendering.shape(graphics, IslandRendering.SOLID, trackLeft, top, trackWidth, thickness, Anim.withAlpha(0x40FFFFFF, a));
         IslandRendering.shape(graphics, IslandRendering.SOLID, trackLeft, top, Math.max(thickness, knobX - trackLeft), thickness,
-                fade(active ? 0xFFFFFFFF : 0xFF7F7F7F, a));
+                Anim.withAlpha(active ? 0xFFFFFFFF : 0xFF7F7F7F, a));
         if (active) {
             int knob = Math.round((10 + 2 * h) * scale);
             IslandRendering.shape(graphics, IslandRendering.SOLID, knobX - knob / 2, Math.round(centerY * scale) - knob / 2,
-                    knob, knob, fade(0xFFF4F4F6, a));
+                    knob, knob, Anim.withAlpha(0xFFF4F4F6, a));
         }
         graphics.pose().popMatrix();
 
         graphics.text(font, format.apply(value), getX() + width + 6, centerY - 4, textColor, false);
     }
 
-    private static int fade(int argb, float alpha) {
-        return Math.round((argb >>> 24) * alpha) << 24 | argb & 0xFFFFFF;
-    }
 }
