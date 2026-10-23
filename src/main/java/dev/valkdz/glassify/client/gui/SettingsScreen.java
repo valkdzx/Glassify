@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
  */
 public class SettingsScreen extends Screen {
     private static final int PANEL_WIDTH = 280;
-    private static final int PANEL_HEIGHT = 224;
+    private static final int PANEL_HEIGHT = 248;
     private static final int PADDING = 12;
     private static final int ROW = 22;
     private static final long FADE_MS = 220;
@@ -70,6 +70,10 @@ public class SettingsScreen extends Screen {
             dev.valkdz.glassify.media.MediaService.get().changeSource(config.sourceApp);
             button.setMessage(sourceLabel());
         }));
+        addRenderableWidget(new GlassTextButton(x, y + 7 * ROW + 6, w, 20, lyricsLabel(), button -> {
+            config.showLyrics = !config.showLyrics;
+            button.setMessage(lyricsLabel());
+        }));
         addRenderableWidget(new GlassTextButton(x, y + 6 * ROW + 6, w, 20, libraryLabel(), button -> {
             config.libraryProvider = "yandex".equals(config.libraryProvider) ? "spotify" : "yandex";
             button.setMessage(libraryLabel());
@@ -88,6 +92,10 @@ public class SettingsScreen extends Screen {
     public void onClose() {
         config.save();
         minecraft.gui.setScreen(parent);
+    }
+
+    private Component lyricsLabel() {
+        return Component.translatable(config.showLyrics ? "glassify.settings.lyrics_on" : "glassify.settings.lyrics_off");
     }
 
     private Component libraryLabel() {

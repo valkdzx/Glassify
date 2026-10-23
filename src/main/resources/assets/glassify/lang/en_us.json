@@ -68,5 +68,7 @@
   "glassify.toast.now_playing": "Now playing",
   "key.glassify.play_pause": "Play / Pause",
   "key.glassify.next": "Next track",
-  "key.glassify.previous": "Previous track"
+  "key.glassify.previous": "Previous track",
+  "glassify.settings.lyrics_on": "Lyrics: on",
+  "glassify.settings.lyrics_off": "Lyrics: off"
 }

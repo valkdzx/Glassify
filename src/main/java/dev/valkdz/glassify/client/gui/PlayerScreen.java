@@ -3,6 +3,8 @@ package dev.valkdz.glassify.client.gui;
 import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.render.IslandRendering;
+import dev.valkdz.glassify.config.GlassifyConfig;
+import dev.valkdz.glassify.lyrics.Lyrics;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
 import net.minecraft.ChatFormatting;
@@ -13,6 +15,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+
+import java.util.List;
 
 /** The player opened with /player: glass panel with cover, track info, timeline, controls and volume. */
 public class PlayerScreen extends Screen {
@@ -41,6 +45,9 @@ public class PlayerScreen extends Screen {
     private int infoX;
     private int infoWidth;
     private final Timeline timeline = new Timeline();
+    private int lyricIndex = -2;
+    private String previousLyric = "";
+    private long lyricChangedAt;
 
     private IconButton shuffleButton;
     private IconButton previousButton;
@@ -248,6 +255,35 @@ public class PlayerScreen extends Screen {
         }
 
         extractTimeline(graphics, state, mouseX, mouseY);
+        if (GlassifyConfig.get().showLyrics) {
+            extractLyrics(graphics, state);
+        }
+    }
+
+    /** The current synced lyric line, crossfading when it changes. */
+    private void extractLyrics(GuiGraphicsExtractor graphics, MediaState state) {
+        List<Lyrics.Line> lines = Lyrics.get().lines(state.title(), state.artist(), state.durationMs());
+        if (lines == null || lines.isEmpty()) {
+            return;
+        }
+        int index = Lyrics.indexAt(lines, state.currentProgress());
+        if (index != lyricIndex) {
+            previousLyric = lyricIndex >= 0 && lyricIndex < lines.size() ? lines.get(lyricIndex).text() : "";
+            lyricIndex = index;
+            lyricChangedAt = System.currentTimeMillis();
+        }
+        String current = index >= 0 ? lines.get(index).text() : "";
+        float t = Math.min(1, (System.currentTimeMillis() - lyricChangedAt) / 250f);
+        int y = timelineY() + 14;
+        int centerX = infoX + infoWidth / 2;
+        if (t < 1 && !previousLyric.isEmpty()) {
+            Component old = Component.literal(GuiText.plain(font, previousLyric, infoWidth));
+            graphics.centeredText(font, old, centerX, Math.round(y - 4 * t), fade(Anim.withAlpha(0xFFFFFFFF, 1 - t)));
+        }
+        if (!current.isEmpty()) {
+            Component line = Component.literal(GuiText.plain(font, current, infoWidth));
+            graphics.centeredText(font, line, centerX, Math.round(y + 4 * (1 - t)), fade(Anim.withAlpha(0xFFFFFFFF, t)));
+        }
     }
 
     /** Title and hint shown instead of a track: still connecting, failed, or the app isn't playing. */
