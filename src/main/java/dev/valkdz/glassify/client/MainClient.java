@@ -1,0 +1,80 @@
+package dev.valkdz.glassify.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.valkdz.glassify.Glassify;
+import dev.valkdz.glassify.client.gui.MiniPlayerWidget;
+import dev.valkdz.glassify.client.gui.PlayerScreen;
+import dev.valkdz.glassify.client.hud.DynamicIsland;
+import dev.valkdz.glassify.client.hud.IslandScreen;
+import dev.valkdz.glassify.client.render.IslandRendering;
+import dev.valkdz.glassify.config.GlassifyConfig;
+import dev.valkdz.glassify.media.MediaService;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+public class MainClient implements ClientModInitializer {
+
+    @Override
+    public void onInitializeClient() {
+        MediaService.init();
+        IslandRendering.init();
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
+                dispatcher.register(ClientCommands.literal("player").executes(command -> {
+                    Minecraft client = command.getSource().getClient();
+                    // Chat closes itself after running the command, so open the screen on the next tick.
+                    client.schedule(() -> client.gui.setScreen(new PlayerScreen()));
+                    return 1;
+                })));
+
+        // A player under the pause menu buttons.
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof PauseScreen pause && pause.showsPauseMenu()) {
+                int bottom = 0;
+                for (AbstractWidget widget : Screens.getWidgets(screen)) {
+                    bottom = Math.max(bottom, widget.getBottom());
+                }
+                // Below the menu buttons when it fits, otherwise pinned to the bottom edge.
+                int y = Math.max(6, Math.min(height - MiniPlayerWidget.HEIGHT - 6, bottom + 10));
+                Screens.getWidgets(screen).add(new MiniPlayerWidget((width - MiniPlayerWidget.WIDTH) / 2, y));
+                MediaService.get().startWatching();
+                ScreenEvents.remove(screen).register(removed -> MediaService.get().stopWatching());
+            }
+        });
+
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "island"), new DynamicIsland());
+
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "main"));
+        KeyMapping toggleIsland = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.toggle_island", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, category));
+        KeyMapping expandIsland = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.expand_island", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
+
+        ClientTickEvents.START_CLIENT_TICK.register(IslandScreen::keepMoving);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            GlassifyConfig config = GlassifyConfig.get();
+            while (toggleIsland.consumeClick()) {
+                config.hudEnabled = !config.hudEnabled;
+                config.save();
+            }
+            MediaService media = MediaService.get();
+            media.setHudActive(config.hudEnabled && client.level != null);
+            // Holding the expand key opens the island controls (only in game, with something playing).
+            if (expandIsland.isDown() && client.gui.screen() == null && client.level != null
+                    && config.hudEnabled && media.state() != null) {
+                client.gui.setScreen(new IslandScreen(expandIsland));
+            }
+        });
+    }
+}

@@ -1,0 +1,126 @@
+package dev.valkdz.glassify.client.gui;
+
+import dev.valkdz.glassify.client.render.IslandRendering;
+import dev.valkdz.glassify.config.GlassifyConfig;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Glassify settings on a glass panel. Changes apply live (the island and this panel update while dragging)
+ * and are saved when the screen closes.
+ */
+public class SettingsScreen extends Screen {
+    private static final int PANEL_WIDTH = 280;
+    private static final int PANEL_HEIGHT = 176;
+    private static final int PADDING = 12;
+    private static final int ROW = 22;
+    private static final long FADE_MS = 220;
+    private static final int LABEL_SPACE = 96;
+
+    private final Screen parent;
+    private final GlassifyConfig config = GlassifyConfig.get();
+    private int left;
+    private int top;
+    private long openedAt;
+
+    public SettingsScreen(Screen parent) {
+        super(Component.translatable("glassify.settings.title"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        left = (width - PANEL_WIDTH) / 2;
+        top = (height - PANEL_HEIGHT) / 2;
+        int x = left + PADDING;
+        int w = PANEL_WIDTH - 2 * PADDING;
+        int y = top + 26;
+        int sliderX = x + LABEL_SPACE;
+        int sliderW = w - LABEL_SPACE - GlassSlider.VALUE_SPACE;
+
+        addRenderableWidget(new GlassSlider(sliderX, y, sliderW, 16, null, Component.translatable("glassify.settings.refraction"),
+                config.glassRefraction, SettingsScreen::percent, v -> config.glassRefraction = (float) v).labelSpace(LABEL_SPACE));
+        addRenderableWidget(new GlassSlider(sliderX, y + ROW, sliderW, 16, null, Component.translatable("glassify.settings.blur"),
+                config.glassBlur, SettingsScreen::percent, v -> config.glassBlur = (float) v).labelSpace(LABEL_SPACE));
+        addRenderableWidget(new GlassSlider(sliderX, y + 2 * ROW, sliderW, 16, null, Component.translatable("glassify.settings.tint"),
+                config.glassTint, SettingsScreen::tintLabel, v -> config.glassTint = (float) v).labelSpace(LABEL_SPACE));
+        addRenderableWidget(new GlassSlider(sliderX, y + 3 * ROW, sliderW, 16, null, Component.translatable("glassify.settings.offset"),
+                config.islandOffset / 40.0, v -> Math.round(v * 40) + "px", v -> config.islandOffset = (int) Math.round(v * 40)).labelSpace(LABEL_SPACE));
+
+        addRenderableWidget(new GlassTextButton(x, y + 4 * ROW + 4, w / 2 - 4, 20, islandLabel(), button -> {
+            config.hudEnabled = !config.hudEnabled;
+            button.setMessage(islandLabel());
+        }));
+        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y + 4 * ROW + 4, w / 2 - 4, 20,
+                Component.translatable("glassify.settings.reset"), button -> {
+                    GlassifyConfig defaults = new GlassifyConfig();
+                    config.glassRefraction = defaults.glassRefraction;
+                    config.glassBlur = defaults.glassBlur;
+                    config.glassTint = defaults.glassTint;
+                    config.islandOffset = defaults.islandOffset;
+                    rebuildWidgets();
+                }));
+        addRenderableWidget(new GlassTextButton(left + (PANEL_WIDTH - 90) / 2, top + PANEL_HEIGHT - 28, 90, 20,
+                Component.translatable("gui.done"), button -> onClose()));
+    }
+
+    @Override
+    public void added() {
+        super.added();
+        openedAt = System.currentTimeMillis();
+    }
+
+    @Override
+    public void onClose() {
+        config.save();
+        minecraft.gui.setScreen(parent);
+    }
+
+    private Component islandLabel() {
+        return Component.translatable(config.hudEnabled ? "glassify.settings.island_on" : "glassify.settings.island_off");
+    }
+
+    private static String percent(double value) {
+        return Math.round(value * 100) + "%";
+    }
+
+    private static String tintLabel(double value) {
+        return Component.translatable(value < 0.2 ? "glassify.settings.tint_clear"
+                : value > 0.8 ? "glassify.settings.tint_tinted" : "glassify.settings.tint_mixed").getString();
+    }
+
+    private float alpha() {
+        float t = Math.min(1, (System.currentTimeMillis() - openedAt) / (float) FADE_MS);
+        return 1 - (1 - t) * (1 - t);
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        if (minecraft.level == null) {
+            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+        }
+        float alpha = alpha();
+        for (var child : children()) {
+            if (child instanceof AbstractWidget widget) {
+                widget.setAlpha(alpha);
+            }
+        }
+        IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, 14, alpha);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        int a = Math.round(255 * alpha());
+        graphics.text(font, title.copy().withStyle(ChatFormatting.BOLD), left + PADDING, top + 9, a << 24 | 0xFFFFFF, false);
+        graphics.horizontalLine(left + 8, left + PANEL_WIDTH - 9, top + 20, Math.round(0x30 * alpha()) << 24 | 0xFFFFFF);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

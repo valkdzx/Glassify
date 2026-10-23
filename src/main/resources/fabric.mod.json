@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "id": "spotglass",
+  "id": "glassify",
   "version": "${version}",
-  "name": "SpotGlass",
+  "name": "Glassify",
   "description": "",
   "authors": [],
   "contact": {},
   "license": "All-Rights-Reserved",
-  "icon": "assets/spotglass/icon.png",
+  "icon": "assets/glassify/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
-      "dev.valkdz.spotglass.client.MainClient"
+      "dev.valkdz.glassify.client.MainClient"
     ],
     "main": [
-      "dev.valkdz.spotglass.Main"
+      "dev.valkdz.glassify.Main"
     ]
   },
   "mixins": [
-    "spotglass.mixins.json"
+    "glassify.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=${loader_version}",
