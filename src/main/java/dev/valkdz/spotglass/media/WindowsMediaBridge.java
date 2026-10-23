@@ -1,0 +1,287 @@
+package dev.valkdz.spotglass.media;
+
+import com.sun.jna.Pointer;
+import dev.valkdz.spotglass.SpotGlass;
+import dev.valkdz.spotglass.media.windows.SmtcClient;
+import dev.valkdz.spotglass.media.windows.SpectrumCapture;
+import dev.valkdz.spotglass.media.windows.WinRt;
+
+import java.util.Objects;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Owns the thread that talks to Windows media (SMTC). WinRT objects are only touched on that thread,
+ * commands from the GUI are queued onto it.
+ */
+public final class WindowsMediaBridge {
+    private static final long COMMAND_SETTLE_MS = 150;
+    private static final long METER_INTERVAL_MS = 33;
+    private static final long SPECTRUM_RETRY_MS = 10_000;
+
+    public interface Listener {
+        void onReady();
+
+        void onState(MediaState state);
+
+        void onNoSession();
+
+        void onThumbnail(String key, byte[] data);
+
+        /** Output level of the followed app, 0..1, about 30 times a second while it plays. */
+        void onPeak(float peak);
+
+        /** Frequency band levels (0..1, low to high), or null when only the level meter is available. */
+        void onSpectrum(float[] bands);
+
+        void onError(String message);
+
+        /** The thread stopped because Windows media is unavailable; {@code message} says why. */
+        void onStopped(String message);
+    }
+
+    private interface Command {
+        void run(SmtcClient client, Pointer session, String processName);
+    }
+
+    private final String sourceApp;
+    private final int intervalMs;
+    private final Listener listener;
+    private final LinkedBlockingQueue<Command> commands = new LinkedBlockingQueue<>();
+
+    private volatile Thread thread;
+    private volatile boolean watching = true;
+    private SpectrumCapture spectrum;
+    private long spectrumRetryAt;
+
+    public WindowsMediaBridge(String sourceApp, int intervalMs, Listener listener) {
+        this.sourceApp = sourceApp;
+        this.intervalMs = intervalMs;
+        this.listener = listener;
+    }
+
+    public synchronized boolean isRunning() {
+        return thread != null && thread.isAlive();
+    }
+
+    public synchronized void start() {
+        if (isRunning()) {
+            return;
+        }
+        commands.clear();
+        Thread started = new Thread(this::run, "SpotGlass-Media");
+        started.setDaemon(true);
+        thread = started;
+        started.start();
+    }
+
+    public synchronized void stop() {
+        Thread current = thread;
+        thread = null;
+        if (current != null) {
+            current.interrupt();
+        }
+    }
+
+    /** Polling only runs while the GUI is open. */
+    public void setWatching(boolean watching) {
+        this.watching = watching;
+        Thread current = thread;
+        if (watching && current != null) {
+            current.interrupt();
+        }
+    }
+
+    public void togglePlayPause() {
+        enqueue("play/pause", (client, session, process) -> client.togglePlayPause(session));
+    }
+
+    public void next() {
+        enqueue("next", (client, session, process) -> client.next(session));
+    }
+
+    public void previous() {
+        enqueue("previous", (client, session, process) -> client.previous(session));
+    }
+
+    public void setShuffle(boolean shuffle) {
+        enqueue("shuffle", (client, session, process) -> client.setShuffle(session, shuffle));
+    }
+
+    public void setRepeat(MediaState.RepeatMode mode) {
+        enqueue("repeat", (client, session, process) -> client.setRepeat(session, mode));
+    }
+
+    public void seek(long positionMs) {
+        enqueue("seek", (client, session, process) -> client.seek(session, positionMs));
+    }
+
+    public void setVolume(int percent) {
+        commands.add((client, session, process) -> {
+            if (process != null) {
+                client.setVolume(process, percent);
+            }
+        });
+    }
+
+    private void enqueue(String name, CommandResult command) {
+        commands.add((client, session, process) -> {
+            if (!command.run(client, session, process)) {
+                listener.onError(name + " was rejected by the player");
+            }
+        });
+    }
+
+    @FunctionalInterface
+    private interface CommandResult {
+        boolean run(SmtcClient client, Pointer session, String processName);
+    }
+
+    private void run() {
+        SmtcClient client;
+        try {
+            WinRt.initThread();
+            client = new SmtcClient(sourceApp);
+        } catch (Throwable e) {
+            SpotGlass.LOGGER.error("Windows media is unavailable", e);
+            listener.onStopped(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            return;
+        }
+        listener.onReady();
+
+        MediaState lastState = null;
+        String thumbnailKey = null;
+        String meterProcess = null;
+        boolean hadSession = true;
+        long nextPoll = 0;
+        long nextMeter = 0;
+        try {
+            while (thread == Thread.currentThread()) {
+                long now = System.currentTimeMillis();
+                // The visualizer samples the app's output level much more often than the full state poll.
+                boolean metering = watching && meterProcess != null && lastState != null && lastState.playing();
+                if (metering && now >= nextMeter) {
+                    nextMeter = now + METER_INTERVAL_MS;
+                    try {
+                        listener.onPeak(client.peak(meterProcess));
+                        updateSpectrum(client, meterProcess, now);
+                        listener.onSpectrum(spectrum != null && spectrum.isWorking() ? spectrum.bands() : null);
+                    } catch (RuntimeException e) {
+                        SpotGlass.LOGGER.debug("Peak meter failed", e);
+                    }
+                    continue;
+                }
+                if (!metering) {
+                    listener.onPeak(0);
+                    listener.onSpectrum(null);
+                    stopSpectrum();
+                }
+                long until = metering ? Math.min(nextPoll, nextMeter) : nextPoll;
+                long wait = watching ? Math.max(0, until - now) : Long.MAX_VALUE;
+                Command command;
+                try {
+                    command = wait == 0 ? commands.poll() : commands.poll(Math.min(wait, 60_000), TimeUnit.MILLISECONDS);
+                } catch (InterruptedException e) {
+                    // stop() or setWatching(true): re-check the loop condition and poll right away.
+                    nextPoll = 0;
+                    lastState = null;
+                    continue;
+                }
+
+                if (command != null) {
+                    runCommand(client, command);
+                    // Give the player a moment to apply it before reading the new state.
+                    nextPoll = System.currentTimeMillis() + COMMAND_SETTLE_MS;
+                    continue;
+                }
+                if (!watching || System.currentTimeMillis() < nextPoll) {
+                    continue;
+                }
+                nextPoll = System.currentTimeMillis() + intervalMs;
+
+                Pointer session = null;
+                SmtcClient.Snapshot snapshot = null;
+                try {
+                    session = client.findSession();
+                    if (session == null) {
+                        if (hadSession) {
+                            listener.onNoSession();
+                        }
+                        hadSession = false;
+                        lastState = null;
+                        meterProcess = null;
+                        thumbnailKey = null;
+                        continue;
+                    }
+                    snapshot = client.read(session);
+                    meterProcess = snapshot.processName();
+                    MediaState state = snapshot.state();
+                    if (!Objects.equals(state.key(), thumbnailKey) && snapshot.thumbnailReference() != null) {
+                        // Remember the key first so a broken thumbnail isn't retried every poll.
+                        thumbnailKey = state.key();
+                        byte[] image = client.readThumbnail(snapshot.thumbnailReference());
+                        if (image != null) {
+                            listener.onThumbnail(state.key(), image);
+                        }
+                    }
+                    if (!state.equals(lastState)) {
+                        lastState = state;
+                        listener.onState(state);
+                    }
+                    hadSession = true;
+                } catch (RuntimeException e) {
+                    SpotGlass.LOGGER.debug("Windows media poll failed", e);
+                    listener.onError(e.getMessage());
+                } finally {
+                    if (snapshot != null) {
+                        WinRt.release(snapshot.thumbnailReference());
+                    }
+                    WinRt.release(session);
+                }
+            }
+        } finally {
+            stopSpectrum();
+            client.close();
+        }
+    }
+
+    /** Starts capturing the player's audio for the frequency bars; retries later if Windows refuses. */
+    private void updateSpectrum(SmtcClient client, String processName, long now) {
+        if (spectrum != null && !spectrum.isWorking()) {
+            spectrum = null;
+            spectrumRetryAt = now + SPECTRUM_RETRY_MS;
+        }
+        if (spectrum == null && now >= spectrumRetryAt) {
+            int pid = client.audioPid(processName);
+            if (pid != 0) {
+                spectrum = new SpectrumCapture(pid);
+            } else {
+                spectrumRetryAt = now + 2000;
+            }
+        }
+    }
+
+    private void stopSpectrum() {
+        if (spectrum != null) {
+            spectrum.stop();
+            spectrum = null;
+        }
+    }
+
+    private void runCommand(SmtcClient client, Command command) {
+        Pointer session = null;
+        try {
+            session = client.findSession();
+            String processName = null;
+            if (session != null) {
+                processName = SmtcClient.processName(client.appId(session));
+                command.run(client, session, processName);
+            }
+        } catch (RuntimeException e) {
+            SpotGlass.LOGGER.warn("Windows media command failed", e);
+            listener.onError(e.getMessage());
+        } finally {
+            WinRt.release(session);
+        }
+    }
+}
