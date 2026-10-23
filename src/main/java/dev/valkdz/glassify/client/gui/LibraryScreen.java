@@ -36,6 +36,7 @@ public class LibraryScreen extends Screen {
     private static final int SCROLLBAR_WIDTH = 4;
     private static final long FADE_MS = 220;
     private static final long NOTICE_MS = 4000;
+    private static final long SEARCH_DELAY_MS = 300;
 
     private enum Tab { LIKED, PLAYLISTS, SEARCH }
 
@@ -53,6 +54,7 @@ public class LibraryScreen extends Screen {
     private volatile long noticeAt;
     private CompletableFuture<?> request;
     private String lastQuery = "";
+    private long searchDueAt;
 
     private int left;
     private int top;
@@ -206,9 +208,18 @@ public class LibraryScreen extends Screen {
         rebuildWidgets();
     }
 
+    /** Searching waits until typing pauses, instead of one request per key. */
     private void onSearchChanged(String query) {
         lastQuery = query;
-        reload();
+        searchDueAt = System.currentTimeMillis() + SEARCH_DELAY_MS;
+    }
+
+    @Override
+    public void tick() {
+        if (searchDueAt > 0 && System.currentTimeMillis() >= searchDueAt) {
+            searchDueAt = 0;
+            reload();
+        }
     }
 
     /** Loads whatever the current tab shows; a newer request makes the old result irrelevant. */

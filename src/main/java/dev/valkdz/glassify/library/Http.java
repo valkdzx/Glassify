@@ -10,7 +10,8 @@ import java.util.Map;
 
 /** Minimal blocking HTTP on top of HttpURLConnection (java.base only). Bodies default to form encoding. */
 public final class Http {
-    public record Response(int status, String body) {
+    /** @param retryAfter the Retry-After header in seconds, or 0 */
+    public record Response(int status, String body, int retryAfter) {
     }
 
     private Http() {
@@ -35,8 +36,14 @@ public final class Http {
             }
         }
         int status = connection.getResponseCode();
+        int retryAfter = 0;
+        try {
+            String header = connection.getHeaderField("Retry-After");
+            retryAfter = header == null ? 0 : Integer.parseInt(header.trim());
+        } catch (NumberFormatException ignored) {
+        }
         try (InputStream in = status >= 400 ? connection.getErrorStream() : connection.getInputStream()) {
-            return new Response(status, in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            return new Response(status, in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8), retryAfter);
         }
     }
 
