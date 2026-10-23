@@ -8,6 +8,7 @@
   "client": [
     "FontAccessor",
     "FontTextureMixin",
+    "BossHealthOverlayMixin",
     "GameRendererMixin"
   ],
   "injectors": {

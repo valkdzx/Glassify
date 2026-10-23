@@ -3,6 +3,7 @@ package dev.valkdz.glassify.client.gui;
 import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.client.render.Theme;
+import dev.valkdz.glassify.client.hud.IslandPosition;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.windows.SmtcClient;
@@ -31,6 +32,25 @@ public class SettingsScreen extends Screen {
     /** Room right of the sliders for the longest value ("Тонированное"). */
     private static final int VALUE_SPACE = 80;
 
+    private static final int TAB_GAP = 6;
+
+    /** The settings sections; the last one stays open next time. */
+    private enum Tab {
+        GLASS("glassify.settings.tab.glass", Icon.GLASS),
+        ISLAND("glassify.settings.tab.island", Icon.ISLAND),
+        GENERAL("glassify.settings.tab.general", Icon.SETTINGS);
+
+        final String key;
+        final Icon icon;
+
+        Tab(String key, Icon icon) {
+            this.key = key;
+            this.icon = icon;
+        }
+    }
+
+    private static Tab tab = Tab.GLASS;
+
     private final Screen parent;
     private final GlassifyConfig config = GlassifyConfig.get();
     private int left;
@@ -49,73 +69,125 @@ public class SettingsScreen extends Screen {
         top = (height - PANEL_HEIGHT) / 2;
         int x = left + PADDING;
         int w = PANEL_WIDTH - 2 * PADDING;
-        int half = w / 2 - 4;
-        int y = top + 26;
-        int sliderX = x + LABEL_SPACE;
-        int sliderW = w - LABEL_SPACE - VALUE_SPACE;
-        boolean glass = !Theme.current().opaque();
 
+        // Tabs: glass look, the island, everything else.
+        int tabWidth = (w - 2 * TAB_GAP) / 3;
+        Tab[] tabs = Tab.values();
+        for (int i = 0; i < tabs.length; i++) {
+            Tab tab = tabs[i];
+            GlassTextButton button = addRenderableWidget(new GlassTextButton(x + i * (tabWidth + TAB_GAP), top + 26, tabWidth, 20,
+                    Component.translatable(tab.key), pressed -> {
+                        SettingsScreen.tab = tab;
+                        rebuildWidgets();
+                    }).icon(tab.icon));
+            button.setSelected(tab == SettingsScreen.tab);
+        }
+
+        int y = top + 56;
+        switch (tab) {
+            case GLASS -> initGlass(x, y, w);
+            case ISLAND -> initIsland(x, y, w);
+            case GENERAL -> initGeneral(x, y, w);
+        }
+        addRenderableWidget(new GlassTextButton(left + (PANEL_WIDTH - 90) / 2, top + PANEL_HEIGHT - 28, 90, 20,
+                Component.translatable("gui.done"), button -> onClose()));
+    }
+
+    private void initGlass(int x, int y, int w) {
+        int half = w / 2 - 4;
         addRenderableWidget(new GlassTextButton(x, y, half, 20, themeLabel(), button -> {
             config.theme = Theme.current().next().id();
             rebuildWidgets();
         }));
-        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y, half, 20, fontLabel(), button -> {
-            config.interFont = !config.interFont;
-            rebuildWidgets();
-        }));
-
-        int sliders = y + 26;
-        GlassSlider refraction = addRenderableWidget(new GlassSlider(sliderX, sliders, sliderW, 16, null,
-                Component.translatable("glassify.settings.refraction"), config.glassRefraction, SettingsScreen::percent,
-                v -> config.glassRefraction = (float) v).labelSpace(LABEL_SPACE));
-        GlassSlider blur = addRenderableWidget(new GlassSlider(sliderX, sliders + ROW, sliderW, 16, null,
-                Component.translatable("glassify.settings.blur"), config.glassBlur, SettingsScreen::percent,
-                v -> config.glassBlur = (float) v).labelSpace(LABEL_SPACE));
-        GlassSlider tint = addRenderableWidget(new GlassSlider(sliderX, sliders + 2 * ROW, sliderW, 16, null,
-                Component.translatable("glassify.settings.tint"), config.glassTint, SettingsScreen::tintLabel,
-                v -> config.glassTint = (float) v).labelSpace(LABEL_SPACE));
-        // The glass sliders do nothing with an opaque theme.
-        refraction.active = glass;
-        blur.active = glass;
-        tint.active = glass;
-        addRenderableWidget(new GlassSlider(sliderX, sliders + 3 * ROW, sliderW, 16, null, Component.translatable("glassify.settings.offset"),
-                config.islandOffset / 40.0, v -> Math.round(v * 40) + "px", v -> config.islandOffset = (int) Math.round(v * 40)).labelSpace(LABEL_SPACE));
-
-        int buttons = sliders + 4 * ROW;
-        addRenderableWidget(new GlassTextButton(x, buttons, half, 20, islandLabel(), button -> {
-            config.hudEnabled = !config.hudEnabled;
-            button.setMessage(islandLabel());
-        }));
-        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, buttons, half, 20,
+        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y, half, 20,
                 Component.translatable("glassify.settings.reset"), button -> {
                     GlassifyConfig defaults = new GlassifyConfig();
                     config.glassRefraction = defaults.glassRefraction;
                     config.glassBlur = defaults.glassBlur;
                     config.glassTint = defaults.glassTint;
-                    config.islandOffset = defaults.islandOffset;
+                    config.glassDispersion = defaults.glassDispersion;
+                    config.glassSaturation = defaults.glassSaturation;
+                    config.glassRim = defaults.glassRim;
+                    config.glassShadow = defaults.glassShadow;
                     rebuildWidgets();
                 }));
-        addRenderableWidget(new GlassTextButton(x, buttons + ROW, w, 20, sourceLabel(), button -> {
+        // Refraction, blur, tint, prism and saturation only exist on real glass; light and shadow apply to all themes.
+        boolean glass = !Theme.current().opaque();
+        int row = y + 26;
+        slider(x, row, w, "glassify.settings.refraction", config.glassRefraction, SettingsScreen::percent,
+                v -> config.glassRefraction = (float) v, glass);
+        slider(x, row += ROW, w, "glassify.settings.blur", config.glassBlur, SettingsScreen::percent,
+                v -> config.glassBlur = (float) v, glass);
+        slider(x, row += ROW, w, "glassify.settings.tint", config.glassTint, SettingsScreen::tintLabel,
+                v -> config.glassTint = (float) v, glass);
+        slider(x, row += ROW, w, "glassify.settings.dispersion", config.glassDispersion, SettingsScreen::percent,
+                v -> config.glassDispersion = (float) v, glass);
+        slider(x, row += ROW, w, "glassify.settings.saturation", config.glassSaturation, SettingsScreen::percent,
+                v -> config.glassSaturation = (float) v, glass);
+        slider(x, row += ROW, w, "glassify.settings.rim", config.glassRim, SettingsScreen::percent,
+                v -> config.glassRim = (float) v, true);
+        slider(x, row += ROW, w, "glassify.settings.shadow", config.glassShadow, SettingsScreen::percent,
+                v -> config.glassShadow = (float) v, true);
+    }
+
+    private void initIsland(int x, int y, int w) {
+        int half = w / 2 - 4;
+        addRenderableWidget(new GlassTextButton(x, y, half, 20, islandLabel(), button -> {
+            config.hudEnabled = !config.hudEnabled;
+            button.setMessage(islandLabel());
+        }));
+        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y, half, 20, islandCoverLabel(), button -> {
+            config.islandCover = !config.islandCover;
+            button.setMessage(islandCoverLabel());
+        }));
+        addRenderableWidget(new GlassTextButton(x, y + ROW + 2, w, 20, positionLabel(), button -> {
+            config.islandPosition = IslandPosition.current().next().id();
+            button.setMessage(positionLabel());
+        }));
+        slider(x, y + 2 * ROW + 8, w, "glassify.settings.offset", config.islandOffset / 40.0,
+                v -> Math.round(v * 40) + "px", v -> config.islandOffset = (int) Math.round(v * 40), true);
+    }
+
+    private void initGeneral(int x, int y, int w) {
+        int half = w / 2 - 4;
+        addRenderableWidget(new GlassTextButton(x, y, w, 20, sourceLabel(), button -> {
             List<String> sources = sources();
             int current = sources.indexOf(config.sourceApp == null ? "" : config.sourceApp);
             config.sourceApp = sources.get((current + 1) % sources.size());
             MediaService.get().changeSource(config.sourceApp);
             button.setMessage(sourceLabel());
         }));
-        addRenderableWidget(new GlassTextButton(x, buttons + 2 * ROW, w, 20, libraryLabel(), button -> {
+        addRenderableWidget(new GlassTextButton(x, y + ROW + 2, w, 20, libraryLabel(), button -> {
             config.libraryProvider = "yandex".equals(config.libraryProvider) ? "spotify" : "yandex";
             button.setMessage(libraryLabel());
         }));
-        addRenderableWidget(new GlassTextButton(x, buttons + 3 * ROW, half, 20, lyricsLabel(), button -> {
+        addRenderableWidget(new GlassTextButton(x, y + 2 * (ROW + 2), half, 20, lyricsLabel(), button -> {
             config.showLyrics = !config.showLyrics;
             button.setMessage(lyricsLabel());
         }));
-        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, buttons + 3 * ROW, half, 20, coverLabel(), button -> {
+        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y + 2 * (ROW + 2), half, 20, coverLabel(), button -> {
             config.coverBackground = !config.coverBackground;
             button.setMessage(coverLabel());
         }));
-        addRenderableWidget(new GlassTextButton(left + (PANEL_WIDTH - 90) / 2, top + PANEL_HEIGHT - 28, 90, 20,
-                Component.translatable("gui.done"), button -> onClose()));
+        addRenderableWidget(new GlassTextButton(x, y + 3 * (ROW + 2), w, 20, fontLabel(), button -> {
+            config.interFont = !config.interFont;
+            rebuildWidgets();
+        }));
+    }
+
+    private void slider(int x, int y, int w, String key, double value, java.util.function.DoubleFunction<String> format,
+                        java.util.function.DoubleConsumer onChange, boolean active) {
+        GlassSlider slider = addRenderableWidget(new GlassSlider(x + LABEL_SPACE, y, w - LABEL_SPACE - VALUE_SPACE, 16, null,
+                Component.translatable(key), value, format, onChange).labelSpace(LABEL_SPACE));
+        slider.active = active;
+    }
+
+    private Component islandCoverLabel() {
+        return Component.translatable(config.islandCover ? "glassify.settings.island_cover_on" : "glassify.settings.island_cover_off");
+    }
+
+    private Component positionLabel() {
+        return Component.translatable("glassify.settings.position", Component.translatable(IslandPosition.current().translationKey()));
     }
 
     private Component themeLabel() {

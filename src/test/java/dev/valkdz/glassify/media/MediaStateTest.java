@@ -25,6 +25,14 @@ class MediaStateTest {
     }
 
     @Test
+    void noDurationMeansNoRunningClock() {
+        // Telegram: no duration and an update time far in the past.
+        MediaState playing = state(true, 0, -11_644_473_600_000L, 0);
+        assertEquals(0, playing.currentProgress());
+        assertTrue(!playing.hasTimeline());
+    }
+
+    @Test
     void progressNeverPassesTheEnd() {
         MediaState playing = state(true, 190_000, System.currentTimeMillis() - 60_000, 200_000);
         assertEquals(200_000, playing.currentProgress());

@@ -33,6 +33,10 @@ import java.util.List;
  */
 public final class DynamicIsland implements HudElement {
     private static final int COMPACT_WIDTH = 44;
+    /** Compact width with only the equalizer (cover turned off in the settings). */
+    private static final int COMPACT_WIDTH_BARS_ONLY = 30;
+    /** Where the vanilla boss bars start (their name text), see {@link #reservedTop()}. */
+    private static final float BOSS_BARS_TOP = 3;
     private static final int COMPACT_HEIGHT = 18;
     private static final int EXPANDED_WIDTH = 240;
     private static final int EXPANDED_HEIGHT = 96;
@@ -78,6 +82,9 @@ public final class DynamicIsland implements HudElement {
         }
     }
 
+    /** How far boss bars move down so they sit below the island (read by BossHealthOverlayMixin). */
+    private static float reservedTop;
+
     private final List<Control> controls = new ArrayList<>();
     private final Timeline timeline = new Timeline();
     private boolean timelineVisible;
@@ -94,6 +101,11 @@ public final class DynamicIsland implements HudElement {
     private MediaState shown;
     private long lastPlayingAt;
     private long lastFrame;
+
+    /** GUI pixels the boss bars shift down while the compact island is shown at the top centre. */
+    public static float reservedTop() {
+        return reservedTop;
+    }
 
     void attach(IslandScreen overlay) {
         screen = overlay;
@@ -157,34 +169,44 @@ public final class DynamicIsland implements HudElement {
         }
 
         visibility = approach(visibility, show ? 1 : 0, dt, 10);
+        GlassifyConfig config = GlassifyConfig.get();
+        IslandPosition position = IslandPosition.current();
+        boolean withCover = config.islandCover;
+        reservedTop = position == IslandPosition.TOP && shown != null
+                ? Math.max(0, config.islandOffset + COMPACT_HEIGHT + 2 - BOSS_BARS_TOP) * visibility : 0;
         if (visibility < 0.02f || shown == null) {
             // Start small again so the island grows in next time.
             width = COMPACT_WIDTH * 0.6f;
             height = COMPACT_HEIGHT;
             return;
         }
-        width = approach(width, expanded ? EXPANDED_WIDTH : COMPACT_WIDTH, dt, 11);
+        int compactWidth = withCover ? COMPACT_WIDTH : COMPACT_WIDTH_BARS_ONLY;
+        width = approach(width, expanded ? EXPANDED_WIDTH : compactWidth, dt, 11);
         boolean lyrics = expanded && GlassifyConfig.get().showLyrics && LyricLine.available(shown);
         height = approach(height, expanded ? EXPANDED_HEIGHT + (lyrics ? LYRICS_HEIGHT : 0) : COMPACT_HEIGHT, dt, 11);
 
         float e = clamp01((height - COMPACT_HEIGHT) / (EXPANDED_HEIGHT - COMPACT_HEIGHT));
-        float x = (graphics.guiWidth() - width) / 2f;
-        float y = GlassifyConfig.get().islandOffset;
+        // Anchored to its edge or corner, so it grows away from it when expanded.
+        float x = position.x(graphics.guiWidth(), width, config.islandOffset);
+        float y = position.y(graphics.guiHeight(), height, config.islandOffset);
         float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
         int accent = CoverArt.INSTANCE.accent();
         Font font = UiFont.get();
 
         // Compact: cover and bars centred vertically. Expanded (iOS media player): cover top-left,
         // bars top-right, then the timeline row and the big transport buttons.
-        float coverSize = lerp(COMPACT_COVER, EXPANDED_COVER, e);
+        float coverSize = lerp(withCover ? COMPACT_COVER : 0, EXPANDED_COVER, e);
         float coverX = x + lerp(COMPACT_PADDING, EXPANDED_PADDING, e);
         float coverY = lerp(y + (COMPACT_HEIGHT - COMPACT_COVER) / 2f, y + EXPANDED_COVER_TOP, e);
         int barCount = e > 0.5f ? EXPANDED_BARS : COMPACT_BARS;
         float barWidth = lerp(COMPACT_BAR_WIDTH, EXPANDED_BAR_WIDTH, e);
         float barGap = lerp(COMPACT_BAR_GAP, EXPANDED_BAR_GAP, e);
         float barsWidth = barCount * barWidth + (barCount - 1) * barGap;
-        float barsX = x + width - lerp(COMPACT_BARS_INSET, EXPANDED_BARS_INSET, e) - barsWidth;
-        float barsCenterY = coverY + coverSize / 2f;
+        float expandedBarsX = x + width - EXPANDED_BARS_INSET - barsWidth;
+        // Without a cover the compact bars are centred in the pill.
+        float compactBarsX = withCover ? x + width - COMPACT_BARS_INSET - barsWidth : x + (width - barsWidth) / 2f;
+        float barsX = lerp(compactBarsX, expandedBarsX, e);
+        float barsCenterY = lerp(y + COMPACT_HEIGHT / 2f, y + EXPANDED_COVER_TOP + EXPANDED_COVER / 2f, e);
         updateBars(service.spectrum(), service.peak(), shown.playing(), barCount, dt, now);
 
         float detailAlpha = visibility * clamp01((e - 0.55f) / 0.45f);
@@ -209,7 +231,7 @@ public final class DynamicIsland implements HudElement {
         int coverPx = Math.round(coverSize * scale);
         int coverLeft = Math.round(coverX * scale);
         int coverTop = Math.round(coverY * scale);
-        if (!CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverLeft, coverTop, coverPx,
+        if (coverPx > 1 && !CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverLeft, coverTop, coverPx,
                 withAlpha(0xFFFFFFFF, visibility))) {
             IslandRendering.shape(graphics, IslandRendering.SOLID, coverLeft, coverTop, coverPx, coverPx, withAlpha(0xFF2A2A2E, visibility));
         }

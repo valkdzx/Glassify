@@ -52,8 +52,13 @@ public record MediaState(
         }
     }
 
+    /** Whether the app reports a usable timeline; voice messages and some players give no duration. */
+    public boolean hasTimeline() {
+        return durationMs > 0;
+    }
+
     public long currentProgress() {
-        if (!playing) {
+        if (!playing || durationMs <= 0) {
             return positionMs;
         }
         long progress = positionMs + Math.max(0, System.currentTimeMillis() - updatedAt);

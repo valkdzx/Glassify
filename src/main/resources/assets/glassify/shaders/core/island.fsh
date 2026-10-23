@@ -157,6 +157,16 @@ float iconDistance(vec2 p) {
     heart = abs(heart) - STROKE * 0.8;
 #endif
     return heart;
+#elif ICON_ID == 12
+    // Glass: a drop, a circle with a pointed top.
+    float body = length(p - vec2(0.5, 0.60)) - 0.24;
+    float tip = triangle(p, vec2(0.5, 0.12), vec2(0.285, 0.50), vec2(0.715, 0.50));
+    return min(body, tip);
+#elif ICON_ID == 13
+    // Island: a pill with a small cover dot inside.
+    float pill = abs(roundedBox(p - vec2(0.5), vec2(0.38, 0.17), 0.17)) - STROKE;
+    float dot = length(p - vec2(0.33, 0.5)) - 0.08;
+    return min(pill, dot);
 #else
     // Gear: a toothed ring around a hole.
     vec2 c = p - vec2(0.5);
@@ -171,8 +181,6 @@ float iconDistance(vec2 p) {
 #if defined(MODE_LIQUID)
 // Liquid glass over a copy of the world (Sampler0, full screen). The quad's UVs only describe the shape;
 // the backdrop is looked up by screen position.
-const float DISPERSION = 0.18;
-const float SATURATION = 1.25;
 const vec2 LIGHT_DIR = vec2(-0.55, -0.83);
 
 const vec2 DISK[12] = vec2[](
@@ -191,7 +199,17 @@ vec3 blurredBackdrop(vec2 fragPx, vec2 screenSize) {
 
 void main() {
     vec2 size = 1.0 / max(vec2(abs(dFdx(texCoord0.x)), abs(dFdy(texCoord0.y))), vec2(1e-6));
-    vec2 p = (texCoord0 - 0.5) * size;
+    vec2 uv = texCoord0;
+#if defined(MODE_LIQUID)
+    // More glass settings ride in the integer part of the UVs (see IslandRendering.glass); the shape uses the
+    // fraction. u = dispersion (high 4 bits) and saturation (low 4 bits), v = rim light strength.
+    vec2 cell = floor(texCoord0);
+    uv = texCoord0 - cell;
+    float dispersion = floor(cell.x / 16.0) / 15.0 * 0.5;
+    float saturation = 0.5 + mod(cell.x, 16.0) / 15.0 * 1.5;
+    float rimLight = cell.y / 15.0 * 2.0;
+#endif
+    vec2 p = (uv - 0.5) * size;
 
 #if defined(MODE_LIQUID)
     vec2 halfSize = size * 0.5;
@@ -212,7 +230,7 @@ void main() {
 
 #ifdef OPAQUE_FILL
     // Opaque themes: the theme color (Sampler0 is 1x1), a touch lighter at the top.
-    vec3 color = texture(Sampler0, vec2(0.5)).rgb * mix(1.15, 0.92, texCoord0.y);
+    vec3 color = texture(Sampler0, vec2(0.5)).rgb * mix(1.15, 0.92, uv.y);
     const float LIGHT = 0.5;
 #else
     const float LIGHT = 1.0;
@@ -223,12 +241,12 @@ void main() {
 
     // Slight colour fringing where the bend is strong.
     vec3 color = vec3(
-        blurredBackdrop(frag + offset * axis * (1.0 + DISPERSION), screenSize).r,
+        blurredBackdrop(frag + offset * axis * (1.0 + dispersion), screenSize).r,
         blurredBackdrop(frag + offset * axis, screenSize).g,
-        blurredBackdrop(frag + offset * axis * (1.0 - DISPERSION), screenSize).b);
+        blurredBackdrop(frag + offset * axis * (1.0 - dispersion), screenSize).b);
 
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
-    color = mix(vec3(luma), color, SATURATION);
+    color = mix(vec3(luma), color, saturation);
     // Tint harder over bright backdrops (snow, sky) so white text on the island stays readable.
     // TINT_AMOUNT 0.5 gives the pipeline's TINT_STRENGTH; 0 is nearly clear glass, 1 nearly opaque.
     float tintStrength = min(TINT_STRENGTH * 2.0 * TINT_AMOUNT, 0.92);
@@ -241,10 +259,10 @@ void main() {
     float facing = max(dot(normal, LIGHT_DIR), 0.0);
     float away = max(dot(normal, -LIGHT_DIR), 0.0);
     float highlight = rim * (0.18 + 0.62 * pow(facing, 2.0) + 0.22 * pow(away, 3.0));
-    float sheen = pow(clamp(1.0 - texCoord0.y * 1.6, 0.0, 1.0), 2.5) * 0.10;
+    float sheen = pow(clamp(1.0 - uv.y * 1.6, 0.0, 1.0), 2.5) * 0.10;
     // A wider soft glow inside the lit edge sells the thickness of the glass.
     float innerGlow = (1.0 - smoothstep(0.0, min(radius, 40.0) * 0.6, -d)) * pow(facing, 3.0) * 0.12;
-    color += vec3(highlight + sheen + innerGlow) * LIGHT;
+    color += vec3(highlight + sheen + innerGlow) * LIGHT * rimLight;
     // The bent rim band is a touch darker, like the edge of thick glass.
     color *= 1.0 - bend * 0.12;
 

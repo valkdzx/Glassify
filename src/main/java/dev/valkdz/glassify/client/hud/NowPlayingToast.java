@@ -57,9 +57,12 @@ public final class NowPlayingToast implements HudElement {
         Component name = GuiText.bold(font, title, MAX_TEXT);
         int textWidth = Math.max(font.width(label), font.width(name));
         int width = 6 + COVER + 7 + textWidth + 10;
-        float x = (graphics.guiWidth() - width) / 2f;
-        float islandBottom = GlassifyConfig.get().islandOffset + 18;
-        float y = islandBottom - HEIGHT + (HEIGHT + 6) * t;
+        // Slides out of the island towards the middle of the screen.
+        IslandPosition position = IslandPosition.current();
+        float offset = GlassifyConfig.get().islandOffset;
+        float x = position.x(graphics.guiWidth(), width, offset);
+        float slide = (HEIGHT + 6) * t;
+        float y = position.top() ? offset + 18 - HEIGHT + slide : graphics.guiHeight() - offset - 18 - slide;
 
         IslandRendering.glassGui(graphics, IslandRendering.Glass.ISLAND, x, y, width, HEIGHT, HEIGHT / 2f, alpha);
         int coverX = Math.round(x + 6);

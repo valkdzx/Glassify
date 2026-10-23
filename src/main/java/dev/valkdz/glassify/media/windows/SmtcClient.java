@@ -245,7 +245,9 @@ public final class SmtcClient implements AutoCloseable {
             start = WinRt.getLong(timeline, TIMELINE_START, "StartTime") / TICKS_PER_MS;
             end = WinRt.getLong(timeline, TIMELINE_END, "EndTime") / TICKS_PER_MS;
             position = WinRt.getLong(timeline, TIMELINE_POSITION, "Position") / TICKS_PER_MS;
-            updatedAt = (WinRt.getLong(timeline, TIMELINE_LAST_UPDATED, "LastUpdatedTime") - UNIX_EPOCH_TICKS) / TICKS_PER_MS;
+            long updatedTicks = WinRt.getLong(timeline, TIMELINE_LAST_UPDATED, "LastUpdatedTime");
+            // Some apps (Telegram) never set it: 0 would be the year 1601 and the position would run for centuries.
+            updatedAt = updatedTicks <= UNIX_EPOCH_TICKS ? System.currentTimeMillis() : (updatedTicks - UNIX_EPOCH_TICKS) / TICKS_PER_MS;
         } finally {
             WinRt.release(timeline);
         }
