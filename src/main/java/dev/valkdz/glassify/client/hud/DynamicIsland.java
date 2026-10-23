@@ -236,7 +236,7 @@ public final class DynamicIsland implements HudElement {
         graphics.text(font, boldEllipsized(font, title, maxWidth),
                 textX, top, withAlpha(0xFFFFFFFF, alpha), false);
         if (shown.album() != null) {
-            graphics.text(font, ellipsize(font, shown.album(), maxWidth), textX, top + 12, withAlpha(0xFF9A9A9E, alpha), false);
+            graphics.text(font, ellipsize(font, shown.album(), maxWidth), textX, top + 12, withAlpha(CoverArt.INSTANCE.secondaryText(), alpha), false);
         }
     }
 
