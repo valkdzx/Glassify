@@ -28,6 +28,9 @@ import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class MainClient implements ClientModInitializer {
+    /** Opens the player (X by default); pressing it again in the player closes it. */
+    public static KeyMapping openPlayer;
+
 
     @Override
     public void onInitializeClient() {
@@ -67,6 +70,8 @@ public class MainClient implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "main"));
         KeyMapping toggleIsland = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.glassify.toggle_island", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, category));
+        openPlayer = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.open_player", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, category));
         KeyMapping expandIsland = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.glassify.expand_island", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
         // Playback keys are unbound by default so they don't clash with other mods; set them in Controls.
@@ -87,6 +92,11 @@ public class MainClient implements ClientModInitializer {
             while (toggleIsland.consumeClick()) {
                 config.hudEnabled = !config.hudEnabled;
                 config.save();
+            }
+            while (openPlayer.consumeClick()) {
+                if (client.gui.screen() == null) {
+                    client.gui.setScreen(new PlayerScreen());
+                }
             }
             MediaService media = MediaService.get();
             while (playPause.consumeClick()) {
