@@ -210,6 +210,12 @@ void main() {
     float bend = pow(1.0 - depthIn, 3.0);
     vec2 offset = -normal * bend * REFRACTION;
 
+#ifdef OPAQUE_FILL
+    // Opaque themes: the theme color (Sampler0 is 1x1), a touch lighter at the top.
+    vec3 color = texture(Sampler0, vec2(0.5)).rgb * mix(1.15, 0.92, texCoord0.y);
+    const float LIGHT = 0.5;
+#else
+    const float LIGHT = 1.0;
     // Local (UV-space) offsets to screen space: UV y may run opposite to screen y depending on the backend.
     vec2 axis = vec2(sign(dFdx(texCoord0.x)), sign(dFdy(texCoord0.y)));
     vec2 screenSize = vec2(textureSize(Sampler0, 0));
@@ -228,6 +234,7 @@ void main() {
     float tintStrength = min(TINT_STRENGTH * 2.0 * TINT_AMOUNT, 0.92);
     float readability = 0.35 * smoothstep(0.45, 0.95, luma) * (0.3 + 0.7 * TINT_AMOUNT);
     color = mix(color, TINT, clamp(tintStrength + readability, 0.0, 0.95));
+#endif
 
     // Light: a bright rim facing the light, a softer one opposite, and a gentle sheen on top.
     float rim = 1.0 - smoothstep(0.0, 2.2, -d);
@@ -237,7 +244,7 @@ void main() {
     float sheen = pow(clamp(1.0 - texCoord0.y * 1.6, 0.0, 1.0), 2.5) * 0.10;
     // A wider soft glow inside the lit edge sells the thickness of the glass.
     float innerGlow = (1.0 - smoothstep(0.0, min(radius, 40.0) * 0.6, -d)) * pow(facing, 3.0) * 0.12;
-    color += vec3(highlight + sheen + innerGlow);
+    color += vec3(highlight + sheen + innerGlow) * LIGHT;
     // The bent rim band is a touch darker, like the edge of thick glass.
     color *= 1.0 - bend * 0.12;
 

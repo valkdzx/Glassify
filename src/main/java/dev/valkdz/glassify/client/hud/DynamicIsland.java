@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.hud;
 
+import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
 import static dev.valkdz.glassify.client.util.Anim.*;
 import dev.valkdz.glassify.client.gui.CoverArt;
@@ -7,6 +8,7 @@ import dev.valkdz.glassify.client.gui.HoverAnimation;
 import dev.valkdz.glassify.client.gui.IconSwap;
 import dev.valkdz.glassify.client.gui.Timeline;
 import dev.valkdz.glassify.client.gui.Icon;
+import dev.valkdz.glassify.client.gui.LyricLine;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.MediaService;
@@ -48,6 +50,9 @@ public final class DynamicIsland implements HudElement {
     private static final float TEXT_GAP = 9;
     private static final float TIMELINE_TOP = 52;
     private static final float CONTROLS_CENTER = 77;
+    /** With lyrics the expanded island grows by one line below the controls. */
+    private static final float LYRICS_HEIGHT = 14;
+    private static final float LYRICS_TOP = 94;
     private static final float COMPACT_BARS_INSET = 6;
     private static final float EXPANDED_BARS_INSET = 14;
     private static final float COMPACT_BAR_WIDTH = 2;
@@ -78,6 +83,7 @@ public final class DynamicIsland implements HudElement {
     private boolean timelineVisible;
     /** The Alt overlay while it is open: the island is expanded and takes mouse input through it. */
     private IslandScreen screen;
+    private final LyricLine lyric = new LyricLine();
     private final IconSwap playIcon = new IconSwap(Icon.PLAY);
     private final HoverAnimation[] controlHover = {new HoverAnimation(), new HoverAnimation(), new HoverAnimation()};
 
@@ -158,14 +164,15 @@ public final class DynamicIsland implements HudElement {
             return;
         }
         width = approach(width, expanded ? EXPANDED_WIDTH : COMPACT_WIDTH, dt, 11);
-        height = approach(height, expanded ? EXPANDED_HEIGHT : COMPACT_HEIGHT, dt, 11);
+        boolean lyrics = expanded && GlassifyConfig.get().showLyrics && LyricLine.available(shown);
+        height = approach(height, expanded ? EXPANDED_HEIGHT + (lyrics ? LYRICS_HEIGHT : 0) : COMPACT_HEIGHT, dt, 11);
 
         float e = clamp01((height - COMPACT_HEIGHT) / (EXPANDED_HEIGHT - COMPACT_HEIGHT));
         float x = (graphics.guiWidth() - width) / 2f;
         float y = GlassifyConfig.get().islandOffset;
         float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
         int accent = CoverArt.INSTANCE.accent();
-        Font font = Minecraft.getInstance().font;
+        Font font = UiFont.get();
 
         // Compact: cover and bars centred vertically. Expanded (iOS media player): cover top-left,
         // bars top-right, then the timeline row and the big transport buttons.
@@ -223,6 +230,11 @@ public final class DynamicIsland implements HudElement {
                     Math.round(width - 2 * EXPANDED_PADDING),
                     (int) mouseX(), (int) mouseY(), detailAlpha);
             timelineVisible = detailAlpha > 0.9f;
+        }
+        float lyricsAlpha = detailAlpha * clamp01((height - EXPANDED_HEIGHT) / LYRICS_HEIGHT);
+        if (lyricsAlpha > 0.05f) {
+            lyric.draw(graphics, font, shown, Math.round(x + width / 2f), Math.round(y + LYRICS_TOP),
+                    Math.round(width - 2 * EXPANDED_PADDING), lyricsAlpha);
         }
         if (controlsAlpha > 0.05f) {
             extractIcons(graphics, layout, controlsAlpha);

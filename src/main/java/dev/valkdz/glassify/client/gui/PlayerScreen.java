@@ -1,15 +1,16 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.library.LibraryProvider;
-import dev.valkdz.glassify.lyrics.Lyrics;
 import dev.valkdz.glassify.spotify.SpotifyLibrary;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
@@ -22,6 +23,8 @@ import java.util.List;
 
 /** The player opened with /player: glass panel with cover, track info, timeline, controls and volume. */
 public class PlayerScreen extends Screen {
+    /** Hides Screen.font: the mod font (Minecraft or Inter), refreshed in init. */
+    private Font font = UiFont.get();
     private static final int PANEL_WIDTH = 320;
     private static final int PANEL_HEIGHT = 156;
     private static final int COVER_SIZE = 96;
@@ -45,9 +48,7 @@ public class PlayerScreen extends Screen {
     private int infoX;
     private int infoWidth;
     private final Timeline timeline = new Timeline();
-    private int lyricIndex = -2;
-    private String previousLyric = "";
-    private long lyricChangedAt;
+    private final LyricLine lyric = new LyricLine();
 
     private IconButton shuffleButton;
     private IconButton previousButton;
@@ -71,6 +72,7 @@ public class PlayerScreen extends Screen {
 
     @Override
     protected void init() {
+        font = UiFont.get();
         left = (width - PANEL_WIDTH) / 2;
         top = (height - PANEL_HEIGHT) / 2;
         infoX = left + PADDING + COVER_SIZE + PADDING;
@@ -217,6 +219,7 @@ public class PlayerScreen extends Screen {
         liked = target;
         SpotifyLibrary.get().setLiked(track, target).whenComplete((ignored, failure) -> {
             if (failure != null) {
+                dev.valkdz.glassify.Glassify.LOGGER.warn("Could not change the like on {}", track.uri(), failure);
                 liked = !target;
             }
         });
@@ -289,28 +292,7 @@ public class PlayerScreen extends Screen {
 
     /** The current synced lyric line, crossfading when it changes. */
     private void extractLyrics(GuiGraphicsExtractor graphics, MediaState state) {
-        List<Lyrics.Line> lines = Lyrics.get().lines(state.title(), state.artist(), state.durationMs());
-        if (lines == null || lines.isEmpty()) {
-            return;
-        }
-        int index = Lyrics.indexAt(lines, state.currentProgress());
-        if (index != lyricIndex) {
-            previousLyric = lyricIndex >= 0 && lyricIndex < lines.size() ? lines.get(lyricIndex).text() : "";
-            lyricIndex = index;
-            lyricChangedAt = System.currentTimeMillis();
-        }
-        String current = index >= 0 ? lines.get(index).text() : "";
-        float t = Math.min(1, (System.currentTimeMillis() - lyricChangedAt) / 250f);
-        int y = timelineY() + 14;
-        int centerX = infoX + infoWidth / 2;
-        if (t < 1 && !previousLyric.isEmpty()) {
-            Component old = Component.literal(GuiText.plain(font, previousLyric, infoWidth));
-            graphics.centeredText(font, old, centerX, Math.round(y - 4 * t), fade(Anim.withAlpha(0xFFFFFFFF, 1 - t)));
-        }
-        if (!current.isEmpty()) {
-            Component line = Component.literal(GuiText.plain(font, current, infoWidth));
-            graphics.centeredText(font, line, centerX, Math.round(y + 4 * (1 - t)), fade(Anim.withAlpha(0xFFFFFFFF, t)));
-        }
+        lyric.draw(graphics, font, state, infoX + infoWidth / 2, timelineY() + 14, infoWidth, alpha);
     }
 
     /** Title and hint shown instead of a track: still connecting, failed, or the app isn't playing. */

@@ -30,17 +30,25 @@ public final class IslandRendering {
     public static final RenderPipeline LIQUID_ISLAND = register("liquid_island", "MODE_LIQUID", "DYNAMIC_CORNER", null);
     public static final RenderPipeline LIQUID_PANEL = register("liquid_panel", "MODE_LIQUID", "DYNAMIC_CORNER", null,
             "TINT_STRENGTH", 0.52f);
+    /** Opaque themes: a flat fill (a 1x1 texture of the theme color) with the glass rim light. */
+    public static final RenderPipeline LIQUID_OPAQUE = register("liquid_opaque", "MODE_LIQUID", "DYNAMIC_CORNER", null,
+            "OPAQUE_FILL", null);
     public static final RenderPipeline SHADOW_MORPH = register("shadow_morph", "MODE_SHADOW", "DYNAMIC_CORNER", null);
     public static final RenderPipeline SHADOW = register("shadow", "MODE_SHADOW");
     public static final RenderPipeline SOLID = register("solid", "MODE_SOLID");
     public static final RenderPipeline ROUNDED_TEXTURE = register("rounded_texture", "MODE_TEXTURE");
+    /** Solid shape with exactly the corners of {@link #ROUNDED_TEXTURE} (ARTWORK_RADIUS 0.22 of the side), for cover overlays. */
+    public static final RenderPipeline SOLID_ARTWORK = register("solid_artwork", "MODE_SOLID", "CORNER_RATIO", 0.44f);
     /** Blurred album cover behind a panel; the corner ratio matches the /player panel (14 px on 156 px). */
     public static final RenderPipeline COVER_BACKGROUND = register("cover_background", "MODE_COVER_BG", "CORNER_RATIO", 0.18f);
 
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "white");
     /** Stand-in backdrop while no world copy exists: the glass then looks like dark smoked glass. */
     private static final Identifier BLACK = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "black");
+    private static final Identifier FILL = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "theme_fill");
     private static boolean solidTexturesRegistered;
+    private static DynamicTexture fillTexture;
+    private static int fillColor = -1;
 
     private IslandRendering() {
     }
@@ -95,6 +103,11 @@ public final class IslandRendering {
 
         shape(graphics, SHADOW_MORPH, x - SHADOW_MARGIN, y - SHADOW_MARGIN + shadowOffset, width + 2 * SHADOW_MARGIN,
                 height + 2 * SHADOW_MARGIN, Math.round(a * (kind == Glass.PANEL ? 0.28f : 0.22f)) << 24 | params);
+        Theme theme = Theme.current();
+        if (theme.opaque()) {
+            graphics.blit(LIQUID_OPAQUE, fillTexture(theme.fill()), x, y, 0, 0, width, height, 1, 1, 1, 1, a << 24 | params);
+            return;
+        }
         Identifier backdrop = Backdrop.prepare() ? Backdrop.ID : solidTexture(BLACK);
         graphics.blit(kind == Glass.PANEL ? LIQUID_PANEL : LIQUID_ISLAND, backdrop, x, y, 0, 0, width, height,
                 1, 1, 1, 1, a << 24 | params);
@@ -186,6 +199,21 @@ public final class IslandRendering {
             solidTexturesRegistered = true;
         }
         return id;
+    }
+
+    /** The 1x1 texture holding the opaque theme color, re-uploaded when the color changes. */
+    private static Identifier fillTexture(int rgb) {
+        if (fillTexture == null) {
+            NativeImage image = new NativeImage(1, 1, false);
+            fillTexture = new DynamicTexture(() -> "glassify theme fill", image);
+            Minecraft.getInstance().getTextureManager().register(FILL, fillTexture);
+        }
+        if (rgb != fillColor) {
+            fillColor = rgb;
+            fillTexture.getPixels().setPixel(0, 0, 0xFF000000 | rgb);
+            fillTexture.upload();
+        }
+        return FILL;
     }
 
     private static void register(Identifier id, int argb) {

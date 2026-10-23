@@ -74,5 +74,16 @@
   "glassify.settings.cover_bg_on": "Cover glow: on",
   "glassify.settings.cover_bg_off": "Cover glow: off",
   "glassify.library.tab.queue": "Queue",
-  "glassify.button.like": "Like"
+  "glassify.button.like": "Like",
+  "glassify.settings.theme": "Theme: %s",
+  "glassify.settings.font_inter": "Font: Inter",
+  "glassify.settings.font_minecraft": "Font: Minecraft",
+  "glassify.theme.liquid_glass": "Liquid Glass",
+  "glassify.theme.graphite": "Graphite",
+  "glassify.theme.midnight": "Midnight",
+  "glassify.theme.ocean": "Ocean",
+  "glassify.theme.forest": "Forest",
+  "glassify.theme.wine": "Wine",
+  "glassify.theme.amethyst": "Amethyst",
+  "glassify.theme.album": "Album color"
 }

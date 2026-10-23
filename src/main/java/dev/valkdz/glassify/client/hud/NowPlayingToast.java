@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.hud;
 
+import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.gui.RemoteImages;
@@ -51,7 +52,7 @@ public final class NowPlayingToast implements HudElement {
                 : age > SHOW_MS ? 1 - easeIn((age - SHOW_MS) / (float) SLIDE_MS) : 1;
         float alpha = Math.max(0, Math.min(1, age < SLIDE_MS ? age / (float) SLIDE_MS * 1.5f : t));
 
-        Font font = Minecraft.getInstance().font;
+        Font font = UiFont.get();
         Component label = Component.translatable("glassify.toast.now_playing");
         Component name = GuiText.bold(font, title, MAX_TEXT);
         int textWidth = Math.max(font.width(label), font.width(name));

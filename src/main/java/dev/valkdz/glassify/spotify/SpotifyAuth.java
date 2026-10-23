@@ -41,7 +41,9 @@ public final class SpotifyAuth {
     private static final String AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
     private static final String TOKEN_URL = "https://accounts.spotify.com/api/token";
     private static final String REDIRECT_URI = "http://127.0.0.1:8888/callback";
-    private static final String SCOPES = "user-library-read playlist-read-private playlist-read-collaborative "
+    /** Needed to like tracks; logins from before it was requested lack it and have to log in again. */
+    private static final String LIBRARY_MODIFY = "user-library-modify";
+    private static final String SCOPES = "user-library-read " + LIBRARY_MODIFY + " playlist-read-private playlist-read-collaborative "
             + "user-read-playback-state user-modify-playback-state user-read-private";
     private static final long LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -55,6 +57,8 @@ public final class SpotifyAuth {
         String accessToken;
         String refreshToken;
         long expiresAt;
+        /** Scopes Spotify granted, space separated. */
+        String scope;
     }
 
     private volatile Tokens tokens;
@@ -73,7 +77,8 @@ public final class SpotifyAuth {
 
     public boolean isLoggedIn() {
         Tokens current = tokens;
-        return current != null && current.refreshToken != null;
+        return current != null && current.refreshToken != null && current.scope != null
+                && java.util.Arrays.asList(current.scope.split(" ")).contains(LIBRARY_MODIFY);
     }
 
     public Login pending() {
@@ -231,6 +236,8 @@ public final class SpotifyAuth {
         Tokens updated = new Tokens();
         updated.accessToken = json.get("access_token").getAsString();
         updated.refreshToken = json.has("refresh_token") ? json.get("refresh_token").getAsString() : previousRefresh;
+        Tokens previous = tokens;
+        updated.scope = json.has("scope") ? json.get("scope").getAsString() : previous != null ? previous.scope : null;
         long expiresIn = json.has("expires_in") ? json.get("expires_in").getAsLong() : 3600;
         updated.expiresAt = System.currentTimeMillis() + Math.max(60, expiresIn - 60) * 1000;
         tokens = updated;

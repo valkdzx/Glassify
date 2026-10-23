@@ -74,5 +74,16 @@
   "glassify.settings.cover_bg_on": "Фон обложки: вкл",
   "glassify.settings.cover_bg_off": "Фон обложки: выкл",
   "glassify.library.tab.queue": "Очередь",
-  "glassify.button.like": "Нравится"
+  "glassify.button.like": "Нравится",
+  "glassify.settings.theme": "Тема: %s",
+  "glassify.settings.font_inter": "Шрифт: Inter",
+  "glassify.settings.font_minecraft": "Шрифт: Minecraft",
+  "glassify.theme.liquid_glass": "Liquid Glass",
+  "glassify.theme.graphite": "Графит",
+  "glassify.theme.midnight": "Полночь",
+  "glassify.theme.ocean": "Океан",
+  "glassify.theme.forest": "Лес",
+  "glassify.theme.wine": "Вино",
+  "glassify.theme.amethyst": "Аметист",
+  "glassify.theme.album": "Цвет обложки"
 }
