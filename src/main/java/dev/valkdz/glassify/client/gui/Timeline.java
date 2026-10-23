@@ -38,7 +38,7 @@ public final class Timeline {
         float fraction = duration > 0 ? Math.min(1, (float) shown / duration) : 0;
         drawBar(graphics, barLeft, barRight, y + 4, fraction, h, alpha);
 
-        int textColor = fade(0xFFB3B3B3, alpha);
+        int textColor = fade(CoverArt.INSTANCE.secondaryText(), alpha);
         graphics.text(font, elapsed, x, y, textColor, false);
         graphics.text(font, remaining, x + width - font.width(remaining), y, textColor, false);
     }

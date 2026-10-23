@@ -62,7 +62,7 @@ public class MiniPlayerWidget extends AbstractWidget {
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
         graphics.text(font, ellipsize(font, title, textWidth, true), textX, coverY + 2, 0xFFFFFFFF, false);
         if (state.artist() != null) {
-            graphics.text(font, ellipsize(font, state.artist(), textWidth, false), textX, coverY + 14, 0xFF9A9A9E, false);
+            graphics.text(font, ellipsize(font, state.artist(), textWidth, false), textX, coverY + 14, CoverArt.INSTANCE.secondaryText(), false);
         }
 
         timeline.draw(graphics, font, state, x + PADDING, y + 37, width - 2 * PADDING, mouseX, mouseY, 1);

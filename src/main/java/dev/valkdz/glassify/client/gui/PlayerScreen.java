@@ -247,10 +247,10 @@ public class PlayerScreen extends Screen {
         int besideGear = infoWidth - 2 * GEAR_SIZE - 8;
         graphics.text(font, boldEllipsized(title, besideGear), infoX, textY, fade(COLOR_WHITE), false);
         if (state.artist() != null) {
-            graphics.text(font, ellipsize(state.artist(), besideGear), infoX, textY + 12, fade(COLOR_GRAY), false);
+            graphics.text(font, ellipsize(state.artist(), besideGear), infoX, textY + 12, fade(CoverArt.INSTANCE.secondaryText()), false);
         }
         if (state.album() != null) {
-            graphics.text(font, ellipsize(state.album(), infoWidth), infoX, textY + 24, fade(COLOR_DARK_GRAY), false);
+            graphics.text(font, ellipsize(state.album(), infoWidth), infoX, textY + 24, fade(CoverArt.INSTANCE.secondaryText() & 0xFFFFFF | 0xB0000000), false);
         }
 
         extractTimeline(graphics, state, mouseX, mouseY);

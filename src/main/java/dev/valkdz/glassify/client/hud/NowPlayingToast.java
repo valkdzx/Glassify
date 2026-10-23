@@ -69,7 +69,7 @@ public final class NowPlayingToast implements HudElement {
             IslandRendering.shape(graphics, IslandRendering.SOLID, coverX, coverY, COVER, COVER, a | 0x2A2A2E);
         }
         int textX = coverX + COVER + 7;
-        graphics.text(font, label, textX, Math.round(y + 5), a | 0x9A9A9E, false);
+        graphics.text(font, label, textX, Math.round(y + 5), a | 0xDCDCE0, false);
         graphics.text(font, name, textX, Math.round(y + 15), a | 0xFFFFFF, false);
     }
 

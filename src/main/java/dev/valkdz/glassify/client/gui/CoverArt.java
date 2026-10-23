@@ -43,6 +43,17 @@ public final class CoverArt {
     private CoverArt() {
     }
 
+    /**
+     * Secondary text color (artist, album, times): nearly white with a touch of the cover's color, so it stays
+     * readable on bright glass and still matches the album.
+     */
+    public int secondaryText() {
+        int r = (accent >> 16 & 0xFF) * 35 / 100 + 255 * 65 / 100;
+        int g = (accent >> 8 & 0xFF) * 35 / 100 + 255 * 65 / 100;
+        int b = (accent & 0xFF) * 35 / 100 + 255 * 65 / 100;
+        return 0xF0000000 | r << 16 | g << 8 | b;
+    }
+
     /** A bright version of the cover's average color, used to tint the visualizer. */
     public int accent() {
         return accent;
