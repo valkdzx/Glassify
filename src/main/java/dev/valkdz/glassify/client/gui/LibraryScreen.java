@@ -347,11 +347,16 @@ public class LibraryScreen extends Screen {
             return;
         }
         graphics.enableScissor(left + 4, listTop, left + PANEL_WIDTH - 4, listBottom);
+        // Rows sit on whole GUI pixels; the fractional rest of the scroll is a pose offset, so scrolling
+        // moves in real screen pixels instead of 2-3 pixel steps.
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0, (float) -(scroll - Math.floor(scroll)));
         if (tab == Tab.PLAYLISTS && openPlaylist == null) {
             extractPlaylists(graphics, mouseX, mouseY, a);
         } else {
             extractTracks(graphics, mouseX, mouseY, a);
         }
+        graphics.pose().popMatrix();
         graphics.disableScissor();
         extractScrollbar(graphics, mouseX, mouseY, a);
     }
@@ -515,7 +520,7 @@ public class LibraryScreen extends Screen {
     }
 
     private int rowY(int index) {
-        return listTop + 2 + index * ROW_HEIGHT - (int) Math.round(scroll);
+        return listTop + 2 + index * ROW_HEIGHT - (int) Math.floor(scroll);
     }
 
     private int rowCount() {
