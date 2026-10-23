@@ -1,6 +1,5 @@
 package dev.valkdz.glassify.client.util;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
@@ -39,6 +38,6 @@ public final class GuiText {
     }
 
     private static Component style(String text, boolean bold) {
-        return bold ? Component.literal(text).withStyle(ChatFormatting.BOLD) : Component.literal(text);
+        return bold ? UiFont.bold(Component.literal(text)) : Component.literal(text);
     }
 }

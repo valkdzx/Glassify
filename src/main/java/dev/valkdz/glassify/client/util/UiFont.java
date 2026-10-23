@@ -4,10 +4,14 @@ import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.mixin.FontAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.font.glyphs.EffectGlyph;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -17,10 +21,21 @@ import net.minecraft.resources.Identifier;
  */
 public final class UiFont {
     private static final FontDescription INTER = new FontDescription.Resource(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "inter"));
+    private static final FontDescription INTER_BOLD = new FontDescription.Resource(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "inter_bold"));
     private static Font base;
     private static Font inter;
 
     private UiFont() {
+    }
+
+    /** Bold text: real Inter SemiBold with Inter (the fake bold smears it), the usual bold with the Minecraft font. */
+    public static MutableComponent bold(MutableComponent text) {
+        return GlassifyConfig.get().interFont ? text.withStyle(style -> style.withFont(INTER_BOLD)) : text.withStyle(ChatFormatting.BOLD);
+    }
+
+    /** Centred text; the Minecraft font keeps its drop shadow, Inter is drawn flat like the rest of the UI. */
+    public static void centered(GuiGraphicsExtractor graphics, Font font, Component text, int centerX, int y, int color) {
+        graphics.text(font, text, centerX - font.width(text) / 2, y, color, !GlassifyConfig.get().interFont);
     }
 
     public static Font get() {

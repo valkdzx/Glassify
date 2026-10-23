@@ -367,7 +367,7 @@ public class LibraryScreen extends Screen {
         }
         Component currentNotice = notice;
         if (currentNotice != null && System.currentTimeMillis() - noticeAt < NOTICE_MS) {
-            graphics.centeredText(font, currentNotice, left + PANEL_WIDTH / 2, top + PANEL_HEIGHT + 6, a | 0xFFFFFF);
+            UiFont.centered(graphics, font, currentNotice, left + PANEL_WIDTH / 2, top + PANEL_HEIGHT + 6, a | 0xFFFFFF);
         }
         if (loading) {
             centered(graphics, Component.translatable("glassify.library.loading"), a | 0xDCDCE0);
@@ -453,24 +453,23 @@ public class LibraryScreen extends Screen {
     private void extractLogin(GuiGraphicsExtractor graphics, int a) {
         int centerX = left + PANEL_WIDTH / 2;
         boolean spotify = provider instanceof SpotifyLibrary;
-        graphics.centeredText(font, Component.translatable(spotify ? "glassify.library.login_title_spotify" : "glassify.library.login_title")
-                .withStyle(ChatFormatting.BOLD), centerX, top + 40, a | 0xFFFFFF);
+        UiFont.centered(graphics, font, UiFont.bold(Component.translatable(spotify ? "glassify.library.login_title_spotify" : "glassify.library.login_title")), centerX, top + 40, a | 0xFFFFFF);
         graphics.textWithWordWrap(font, Component.translatable(spotify ? "glassify.library.login_hint_spotify" : "glassify.library.login_hint"),
                 left + 30, top + 58, PANEL_WIDTH - 60, a | 0xDCDCE0, false);
         if (provider instanceof YandexMusic yandex && yandex.auth().pending() != null) {
             YandexAuth.DeviceLogin login = yandex.auth().pending();
-            graphics.centeredText(font, Component.translatable("glassify.library.enter_code", login.verificationUrl()),
+            UiFont.centered(graphics, font, Component.translatable("glassify.library.enter_code", login.verificationUrl()),
                     centerX, top + 96, a | 0xDCDCE0);
             graphics.pose().pushMatrix();
             graphics.pose().translate(centerX, top + 110);
             graphics.pose().scale(2, 2);
-            graphics.centeredText(font, Component.literal(login.userCode()).withStyle(ChatFormatting.BOLD), 0, 0, a | 0xFFFFFF);
+            UiFont.centered(graphics, font, UiFont.bold(Component.literal(login.userCode())), 0, 0, a | 0xFFFFFF);
             graphics.pose().popMatrix();
         } else if (provider instanceof SpotifyLibrary library && library.auth().pending() != null) {
-            graphics.centeredText(font, Component.translatable("glassify.library.waiting_browser"), centerX, top + 112, a | 0xDCDCE0);
+            UiFont.centered(graphics, font, Component.translatable("glassify.library.waiting_browser"), centerX, top + 112, a | 0xDCDCE0);
         }
         if (loginError != null) {
-            graphics.centeredText(font, Component.translatable("glassify.library.error", loginError), centerX,
+            UiFont.centered(graphics, font, Component.translatable("glassify.library.error", loginError), centerX,
                     top + PANEL_HEIGHT - 20, a | 0xE5534B);
         }
     }
@@ -601,7 +600,7 @@ public class LibraryScreen extends Screen {
     }
 
     private void centered(GuiGraphicsExtractor graphics, Component text, int color) {
-        graphics.centeredText(font, text, left + PANEL_WIDTH / 2, (listTop + listBottom) / 2 - 4, color);
+        UiFont.centered(graphics, font, text, left + PANEL_WIDTH / 2, (listTop + listBottom) / 2 - 4, color);
     }
 
     private int rowY(int index) {

@@ -38,7 +38,7 @@ public class GlassTextButton extends AbstractButton {
         IslandRendering.beginHoverScale(graphics, getX() + width / 2f, getY() + height / 2f, h);
         IslandRendering.glassButton(graphics, getX(), getY(), width, height, selected ? 1 : h, active, alpha);
         int a = Math.round(255 * Math.max(0, Math.min(1, alpha)));
-        graphics.centeredText(UiFont.get(), getMessage(), getX() + width / 2, getY() + (height - 8) / 2,
+        UiFont.centered(graphics, UiFont.get(), getMessage(), getX() + width / 2, getY() + (height - 8) / 2,
                 a << 24 | (active ? 0xFFFFFF : 0x7F7F7F));
         graphics.pose().popMatrix();
     }
