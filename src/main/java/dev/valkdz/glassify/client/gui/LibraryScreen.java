@@ -32,6 +32,7 @@ public class LibraryScreen extends Screen {
     private static final int ROW_HEIGHT = 30;
     private static final int COVER = 24;
     private static final int TAB_HEIGHT = 20;
+    private static final int SCROLLBAR_WIDTH = 4;
     private static final long FADE_MS = 220;
     private static final long NOTICE_MS = 4000;
 
@@ -56,7 +57,13 @@ public class LibraryScreen extends Screen {
     private int top;
     private int listTop;
     private int listBottom;
+    /** Shown scroll offset, easing towards scrollTarget every frame. */
     private double scroll;
+    private double scrollTarget;
+    private long lastFrame;
+    private boolean draggingScrollbar;
+    private double dragGrabOffset;
+    private final HoverAnimation scrollbarHover = new HoverAnimation();
     private long openedAt;
     private EditBox searchBox;
     private String loginError;
@@ -193,6 +200,7 @@ public class LibraryScreen extends Screen {
         tab = newTab;
         openPlaylist = null;
         scroll = 0;
+        scrollTarget = 0;
         request = null;
         rebuildWidgets();
     }
@@ -206,6 +214,7 @@ public class LibraryScreen extends Screen {
     private void reload() {
         error = null;
         scroll = 0;
+        scrollTarget = 0;
         if (tab == Tab.SEARCH) {
             String query = lastQuery.trim();
             if (query.length() < 2) {
@@ -315,6 +324,7 @@ public class LibraryScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        animateScroll();
         int a = Math.round(255 * alpha()) << 24;
         if (!provider.isLoggedIn()) {
             extractLogin(graphics, a);
@@ -343,6 +353,65 @@ public class LibraryScreen extends Screen {
             extractTracks(graphics, mouseX, mouseY, a);
         }
         graphics.disableScissor();
+        extractScrollbar(graphics, mouseX, mouseY, a);
+    }
+
+    /** Smooth scrolling: the list glides to the wheel / scrollbar target instead of jumping. */
+    private void animateScroll() {
+        long now = System.nanoTime();
+        double dt = lastFrame == 0 ? 0 : Math.min(0.1, (now - lastFrame) / 1e9);
+        lastFrame = now;
+        scrollTarget = Math.clamp(scrollTarget, 0, maxScroll());
+        scroll += (scrollTarget - scroll) * (1 - Math.exp(-18 * dt));
+        if (Math.abs(scrollTarget - scroll) < 0.05) {
+            scroll = scrollTarget;
+        }
+    }
+
+    private double maxScroll() {
+        return Math.max(0, rowCount() * ROW_HEIGHT + 4 - (listBottom - listTop));
+    }
+
+    private int scrollbarX() {
+        return left + PANEL_WIDTH - PADDING - SCROLLBAR_WIDTH;
+    }
+
+    private int thumbHeight() {
+        int track = listBottom - listTop - 4;
+        double content = rowCount() * ROW_HEIGHT + 4;
+        return (int) Math.max(18, track * Math.min(1, (listBottom - listTop) / Math.max(1, content)));
+    }
+
+    private int thumbY() {
+        int track = listBottom - listTop - 4 - thumbHeight();
+        double max = maxScroll();
+        return listTop + 2 + (int) Math.round(max <= 0 ? 0 : track * scroll / max);
+    }
+
+    private boolean overScrollbar(double mouseX, double mouseY) {
+        return maxScroll() > 0 && mouseX >= scrollbarX() - 3 && mouseX < scrollbarX() + SCROLLBAR_WIDTH + 3
+                && mouseY >= listTop && mouseY < listBottom;
+    }
+
+    private void extractScrollbar(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int a) {
+        if (maxScroll() <= 0) {
+            return;
+        }
+        float h = scrollbarHover.update(draggingScrollbar || overScrollbar(mouseX, mouseY));
+        int x = scrollbarX();
+        int alpha = a >>> 24;
+        IslandRendering.shape(graphics, IslandRendering.SOLID, x, listTop + 2, SCROLLBAR_WIDTH, listBottom - listTop - 4,
+                Math.round(alpha * (0.10f + 0.08f * h)) << 24 | 0xFFFFFF);
+        IslandRendering.shape(graphics, IslandRendering.SOLID, x, thumbY(), SCROLLBAR_WIDTH, thumbHeight(),
+                Math.round(alpha * (0.45f + 0.4f * h)) << 24 | 0xFFFFFF);
+    }
+
+    /** Moves the list so the thumb's top sits at {@code thumbTop}. */
+    private void scrollThumbTo(double thumbTop) {
+        int track = listBottom - listTop - 4 - thumbHeight();
+        double fraction = track <= 0 ? 0 : (thumbTop - listTop - 2) / track;
+        scrollTarget = Math.clamp(fraction, 0, 1) * maxScroll();
+        scroll = scrollTarget;
     }
 
     private void extractLogin(GuiGraphicsExtractor graphics, int a) {
@@ -408,7 +477,8 @@ public class LibraryScreen extends Screen {
     private void extractRow(GuiGraphicsExtractor graphics, int y, int mouseX, int mouseY, int a, String coverUrl,
                             String title, String subtitle, String right, boolean playable) {
         int x = left + PADDING;
-        int rowWidth = PANEL_WIDTH - 2 * PADDING;
+        // Leave room for the scrollbar on the right.
+        int rowWidth = PANEL_WIDTH - 2 * PADDING - SCROLLBAR_WIDTH - 6;
         boolean hovered = mouseX >= x && mouseX < x + rowWidth && mouseY >= y && mouseY < y + ROW_HEIGHT
                 && mouseY >= listTop && mouseY < listBottom;
         if (hovered) {
@@ -454,9 +524,26 @@ public class LibraryScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        double max = Math.max(0, rowCount() * ROW_HEIGHT + 4 - (listBottom - listTop));
-        scroll = Math.clamp(scroll - vertical * ROW_HEIGHT * 1.5, 0, max);
+        scrollTarget = Math.clamp(scrollTarget - vertical * ROW_HEIGHT * 1.5, 0, maxScroll());
         return true;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (draggingScrollbar) {
+            scrollThumbTo(event.y() - dragGrabOffset);
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (draggingScrollbar) {
+            draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(event);
     }
 
     @Override
@@ -464,8 +551,17 @@ public class LibraryScreen extends Screen {
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
+        if (event.button() == 0 && overScrollbar(event.x(), event.y())) {
+            // Grab the thumb where it was clicked; clicking the track jumps the thumb there.
+            int thumbTop = thumbY();
+            boolean onThumb = event.y() >= thumbTop && event.y() < thumbTop + thumbHeight();
+            dragGrabOffset = onThumb ? event.y() - thumbTop : thumbHeight() / 2.0;
+            draggingScrollbar = true;
+            scrollThumbTo(event.y() - dragGrabOffset);
+            return true;
+        }
         if (event.button() != 0 || loading || !provider.isLoggedIn() || event.y() < listTop || event.y() >= listBottom
-                || event.x() < left + PADDING || event.x() >= left + PANEL_WIDTH - PADDING) {
+                || event.x() < left + PADDING || event.x() >= scrollbarX() - 6) {
             return false;
         }
         int index = (int) Math.floor((event.y() - listTop - 2 + scroll) / ROW_HEIGHT);
@@ -474,6 +570,7 @@ public class LibraryScreen extends Screen {
             if (index >= 0 && index < list.size()) {
                 openPlaylist = list.get(index);
                 scroll = 0;
+        scrollTarget = 0;
                 request = null;
                 rebuildWidgets();
                 return true;
