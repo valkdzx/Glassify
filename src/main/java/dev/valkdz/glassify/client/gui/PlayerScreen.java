@@ -30,8 +30,6 @@ public class PlayerScreen extends Screen {
     private static final int BUTTON_GAP = 4;
     private static final int PANEL_RADIUS = 14;
     private static final int GEAR_SIZE = 16;
-    private static final long OPEN_MS = 420;
-    private static final long CLOSE_MS = 160;
 
     private static final int COLOR_GREEN = 0xFF1DB954;
     private static final int COLOR_WHITE = 0xFFFFFFFF;
@@ -63,12 +61,9 @@ public class PlayerScreen extends Screen {
     private volatile boolean liked;
     private String likeKey;
 
-    private long openedAt;
-    private long closingAt = -1;
-    private boolean closed;
-    /** Current animation values, updated once per frame. */
+    private final ScreenAnimation animation = new ScreenAnimation();
+    /** The animation's alpha for this frame. */
     private float alpha = 1;
-    private float panelScale = 1;
 
     public PlayerScreen() {
         super(Component.translatable("glassify.screen.title"));
@@ -119,7 +114,7 @@ public class PlayerScreen extends Screen {
     @Override
     public void added() {
         super.added();
-        openedAt = System.currentTimeMillis();
+        animation.start();
         service.startWatching();
     }
 
@@ -132,48 +127,15 @@ public class PlayerScreen extends Screen {
     /** Esc and the close key play a short fade-out first; the screen is removed when it ends. */
     @Override
     public void onClose() {
-        if (closingAt < 0) {
-            closingAt = System.currentTimeMillis();
-        }
+        animation.close(super::onClose);
     }
 
-    /** iOS-like: open with a small springy zoom and fade in, close with a quick shrink and fade out. */
-    private void updateAnimation() {
-        long now = System.currentTimeMillis();
-        if (closingAt >= 0) {
-            float t = Math.min(1, (now - closingAt) / (float) CLOSE_MS);
-            float eased = t * t * t;
-            panelScale = 1 - 0.06f * eased;
-            alpha = 1 - eased;
-            if (t >= 1 && !closed) {
-                closed = true;
-                super.onClose();
-            }
-        } else {
-            float t = Math.min(1, (now - openedAt) / (float) OPEN_MS);
-            panelScale = 0.88f + 0.12f * Anim.easeOutBack(t);
-            float fadeT = Math.min(1, t * 1.6f);
-            alpha = 1 - (1 - fadeT) * (1 - fadeT) * (1 - fadeT);
-        }
-        for (var child : children()) {
-            if (child instanceof AbstractWidget widget) {
-                widget.setAlpha(alpha);
-            }
-        }
-    }
-
-    /** Scales everything drawn until {@link #endTransform} around the panel centre. */
     private void beginTransform(GuiGraphicsExtractor graphics) {
-        float centerX = left + PANEL_WIDTH / 2f;
-        float centerY = top + PANEL_HEIGHT / 2f;
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(centerX, centerY);
-        graphics.pose().scale(panelScale, panelScale);
-        graphics.pose().translate(-centerX, -centerY);
+        animation.begin(graphics, left + PANEL_WIDTH / 2f, top + PANEL_HEIGHT / 2f);
     }
 
-    private static void endTransform(GuiGraphicsExtractor graphics) {
-        graphics.pose().popMatrix();
+    private void endTransform(GuiGraphicsExtractor graphics) {
+        animation.end(graphics);
     }
 
     private int fade(int color) {
@@ -266,7 +228,8 @@ public class PlayerScreen extends Screen {
         if (minecraft.level == null) {
             super.extractBackground(graphics, mouseX, mouseY, partialTick);
         }
-        updateAnimation();
+        animation.update(children());
+        alpha = animation.alpha();
         beginTransform(graphics);
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, PANEL_RADIUS, alpha);
         // The album's colors seep through the glass, like Apple Music.
