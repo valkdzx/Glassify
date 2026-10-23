@@ -295,8 +295,8 @@ public final class SpectrumCapture {
         }
     }
 
-    /** In-place iterative radix-2 FFT. */
-    private static void fft(float[] re, float[] im) {
+    /** In-place iterative radix-2 FFT. Package-private for tests. */
+    static void fft(float[] re, float[] im) {
         int n = re.length;
         for (int i = 1, j = 0; i < n; i++) {
             int bit = n >> 1;
