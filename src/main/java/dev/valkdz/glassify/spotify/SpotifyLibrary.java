@@ -277,7 +277,8 @@ public final class SpotifyLibrary implements LibraryProvider {
         }
     }
 
-    private static void addTrack(List<Track> tracks, JsonElement element) {
+    /** Package-private for tests. */
+    static void addTrack(List<Track> tracks, JsonElement element) {
         if (!(element instanceof JsonObject track) || string(track, "uri") == null) {
             return;
         }

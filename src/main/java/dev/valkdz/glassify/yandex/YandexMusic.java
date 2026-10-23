@@ -193,7 +193,8 @@ public final class YandexMusic implements LibraryProvider {
         return JsonParser.parseString(response.body()).getAsJsonObject().get("result");
     }
 
-    private static List<Track> parseTracks(JsonArray array) {
+    /** Package-private for tests. */
+    static List<Track> parseTracks(JsonArray array) {
         List<Track> tracks = new ArrayList<>();
         for (JsonElement element : array) {
             JsonObject track = element.getAsJsonObject();
