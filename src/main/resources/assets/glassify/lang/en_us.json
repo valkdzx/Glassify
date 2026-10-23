@@ -101,5 +101,7 @@
   "glassify.position.top_left": "Top left",
   "glassify.position.top_right": "Top right",
   "glassify.position.bottom_left": "Bottom left",
-  "glassify.position.bottom_right": "Bottom right"
+  "glassify.position.bottom_right": "Bottom right",
+  "glassify.lyrics.loading": "Loading lyrics…",
+  "glassify.lyrics.none": "No lyrics for this track"
 }

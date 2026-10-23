@@ -35,6 +35,7 @@ public class PlayerScreen extends Screen {
     private static final int BUTTON_GAP = 4;
     private static final int PANEL_RADIUS = 14;
     private static final int GEAR_SIZE = 16;
+    private static final int LYRICS_GAP = 8;
 
     private static final int COLOR_GREEN = 0xFF1DB954;
     private static final int COLOR_WHITE = 0xFFFFFFFF;
@@ -50,7 +51,10 @@ public class PlayerScreen extends Screen {
     private int infoX;
     private int infoWidth;
     private final Timeline timeline = new Timeline();
-    private final LyricLine lyric = new LyricLine();
+    private final LyricsPanel lyricsPanel = new LyricsPanel();
+    /** The lyrics panel right of the player (when lyrics are on in the settings). */
+    private boolean lyricsShown;
+    private int lyricsX;
 
     private IconButton shuffleButton;
     private IconButton previousButton;
@@ -75,7 +79,10 @@ public class PlayerScreen extends Screen {
     @Override
     protected void init() {
         font = UiFont.get();
-        left = (width - PANEL_WIDTH) / 2;
+        lyricsShown = GlassifyConfig.get().showLyrics && width >= PANEL_WIDTH + LYRICS_GAP + LyricsPanel.WIDTH + 16;
+        int total = PANEL_WIDTH + (lyricsShown ? LYRICS_GAP + LyricsPanel.WIDTH : 0);
+        left = (width - total) / 2;
+        lyricsX = left + PANEL_WIDTH + LYRICS_GAP;
         top = (height - PANEL_HEIGHT) / 2;
         infoX = left + PADDING + COVER_SIZE + PADDING;
         infoWidth = left + PANEL_WIDTH - PADDING - infoX;
@@ -145,7 +152,8 @@ public class PlayerScreen extends Screen {
     }
 
     private void beginTransform(GuiGraphicsExtractor graphics) {
-        animation.begin(graphics, left + PANEL_WIDTH / 2f, top + PANEL_HEIGHT / 2f);
+        float total = PANEL_WIDTH + (lyricsShown ? LYRICS_GAP + LyricsPanel.WIDTH : 0);
+        animation.begin(graphics, left + total / 2f, top + PANEL_HEIGHT / 2f);
     }
 
     private void endTransform(GuiGraphicsExtractor graphics) {
@@ -253,6 +261,13 @@ public class PlayerScreen extends Screen {
         if (cover != null) {
             IslandRendering.coverBackground(graphics, cover, left, top, PANEL_WIDTH, PANEL_HEIGHT, 0.55f * alpha);
         }
+        if (lyricsShown) {
+            IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT,
+                    PANEL_RADIUS, alpha);
+            if (cover != null) {
+                IslandRendering.coverBackground(graphics, cover, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT, 0.45f * alpha);
+            }
+        }
         endTransform(graphics);
     }
 
@@ -261,6 +276,9 @@ public class PlayerScreen extends Screen {
         beginTransform(graphics);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         extractPlayer(graphics, mouseX, mouseY);
+        if (lyricsShown) {
+            lyricsPanel.draw(graphics, font, service.state(), lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT, mouseX, mouseY, alpha);
+        }
         extractStatusLine(graphics);
         endTransform(graphics);
     }
@@ -297,14 +315,6 @@ public class PlayerScreen extends Screen {
         }
 
         extractTimeline(graphics, state, mouseX, mouseY);
-        if (GlassifyConfig.get().showLyrics) {
-            extractLyrics(graphics, state);
-        }
-    }
-
-    /** The current synced lyric line, crossfading when it changes. */
-    private void extractLyrics(GuiGraphicsExtractor graphics, MediaState state) {
-        lyric.draw(graphics, font, state, infoX + infoWidth / 2, timelineY() + 14, infoWidth, alpha);
     }
 
     /** Title and hint shown instead of a track: still connecting, failed, or the app isn't playing. */
@@ -344,7 +354,16 @@ public class PlayerScreen extends Screen {
         if (event.button() == 0 && timeline.mousePressed(event.x(), event.y())) {
             return true;
         }
+        if (event.button() == 0 && lyricsShown && lyricsPanel.click(event.x(), event.y(), service.state())) {
+            return true;
+        }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        return lyricsShown && lyricsPanel.scrolled(mouseX, mouseY, vertical)
+                || super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
 
     @Override

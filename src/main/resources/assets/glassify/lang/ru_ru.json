@@ -101,5 +101,7 @@
   "glassify.position.top_left": "Сверху слева",
   "glassify.position.top_right": "Сверху справа",
   "glassify.position.bottom_left": "Снизу слева",
-  "glassify.position.bottom_right": "Снизу справа"
+  "glassify.position.bottom_right": "Снизу справа",
+  "glassify.lyrics.loading": "Загрузка текста…",
+  "glassify.lyrics.none": "Текста для трека нет"
 }
