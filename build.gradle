@@ -35,6 +35,16 @@ test {
     useJUnitPlatform()
 }
 
+// Manual check of the WinRT / Core Audio layer against a running player (Windows only), without Minecraft.
+tasks.register("winrtCheck", JavaExec) {
+    group = "verification"
+    description = "Reads the current media session, cover, volume and spectrum through the raw WinRT calls."
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "dev.valkdz.glassify.media.windows.WinRtCheck"
+    jvmArgs "--enable-native-access=ALL-UNNAMED"
+    args(project.findProperty("source") ?: "spotify")
+}
+
 processResources {
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version
