@@ -54,7 +54,8 @@ public class MainClient implements ClientModInitializer {
             }
         });
 
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "island"), new DynamicIsland());
+        DynamicIsland island = new DynamicIsland();
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "island"), island);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "now_playing"), new NowPlayingToast());
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "main"));
@@ -70,7 +71,11 @@ public class MainClient implements ClientModInitializer {
         KeyMapping previousTrack = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.glassify.previous", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 
-        ClientTickEvents.START_CLIENT_TICK.register(IslandScreen::keepMoving);
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (client.gui.screen() instanceof IslandScreen overlay) {
+                overlay.keepMoving(client);
+            }
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             GlassifyConfig config = GlassifyConfig.get();
             while (toggleIsland.consumeClick()) {
@@ -91,7 +96,7 @@ public class MainClient implements ClientModInitializer {
             // Holding the expand key opens the island controls (only in game, with something playing).
             if (expandIsland.isDown() && client.gui.screen() == null && client.level != null
                     && config.hudEnabled && media.state() != null) {
-                client.gui.setScreen(new IslandScreen(expandIsland));
+                client.gui.setScreen(new IslandScreen(island, expandIsland));
             }
         });
     }

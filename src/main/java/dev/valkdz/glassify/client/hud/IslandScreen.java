@@ -16,41 +16,35 @@ import net.minecraft.network.chat.Component;
  * The island itself is still drawn by the HUD underneath.
  */
 public final class IslandScreen extends Screen {
-    private static IslandScreen current;
-
+    private final DynamicIsland island;
     private final KeyMapping holdKey;
     private double mouseX = -1;
     private double mouseY = -1;
 
-    public IslandScreen(KeyMapping holdKey) {
+    public IslandScreen(DynamicIsland island, KeyMapping holdKey) {
         super(Component.empty());
+        this.island = island;
         this.holdKey = holdKey;
     }
 
-    public static boolean isOpen() {
-        return current != null;
+    double mouseX() {
+        return mouseX;
     }
 
-    public static double mouseX() {
-        return current != null ? current.mouseX : -1;
-    }
-
-    public static double mouseY() {
-        return current != null ? current.mouseY : -1;
+    double mouseY() {
+        return mouseY;
     }
 
     @Override
     public void added() {
         super.added();
-        current = this;
+        island.attach(this);
     }
 
     @Override
     public void removed() {
-        DynamicIsland.release();
-        if (current == this) {
-            current = null;
-        }
+        island.release();
+        island.detach(this);
         super.removed();
     }
 
@@ -67,10 +61,7 @@ public final class IslandScreen extends Screen {
      * Opening a screen releases every key mapping and stops feeding them, which would stop the player.
      * While the island is held open, mirror the physical movement keys back onto their mappings each tick.
      */
-    public static void keepMoving(Minecraft client) {
-        if (current == null) {
-            return;
-        }
+    public void keepMoving(Minecraft client) {
         Options options = client.options;
         for (KeyMapping mapping : new KeyMapping[]{options.keyUp, options.keyDown, options.keyLeft, options.keyRight,
                 options.keyJump, options.keySprint, options.keyShift}) {
@@ -88,19 +79,19 @@ public final class IslandScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return event.button() == 0 && DynamicIsland.click(event.x(), event.y());
+        return event.button() == 0 && island.click(event.x(), event.y());
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         mouseX = event.x();
         mouseY = event.y();
-        return DynamicIsland.drag(event.x());
+        return island.drag(event.x());
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        return DynamicIsland.release();
+        return island.release();
     }
 
     @Override
