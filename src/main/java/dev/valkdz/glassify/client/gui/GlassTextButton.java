@@ -14,10 +14,16 @@ import java.util.function.Consumer;
 public class GlassTextButton extends AbstractButton {
     private final Consumer<GlassTextButton> action;
     private final HoverAnimation hover = new HoverAnimation();
+    private boolean selected;
 
     public GlassTextButton(int x, int y, int width, int height, Component message, Consumer<GlassTextButton> action) {
         super(x, y, width, height, message);
         this.action = action;
+    }
+
+    /** A selected button (the current tab) keeps its bubble lit. */
+    public void setSelected(boolean selected) {
+        this.selected = selected;
     }
 
     @Override
@@ -29,7 +35,7 @@ public class GlassTextButton extends AbstractButton {
     protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         float h = hover.update(isHovered() && active);
         IslandRendering.beginHoverScale(graphics, getX() + width / 2f, getY() + height / 2f, h);
-        IslandRendering.glassButton(graphics, getX(), getY(), width, height, h, active, alpha);
+        IslandRendering.glassButton(graphics, getX(), getY(), width, height, selected ? 1 : h, active, alpha);
         int a = Math.round(255 * Math.max(0, Math.min(1, alpha)));
         graphics.centeredText(Minecraft.getInstance().font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2,
                 a << 24 | (active ? 0xFFFFFF : 0x7F7F7F));

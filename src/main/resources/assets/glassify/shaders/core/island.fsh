@@ -136,6 +136,12 @@ float iconDistance(vec2 p) {
     waves = max(waves, 0.06 - c.x);
     waves = max(waves, abs(c.y) - c.x * 1.1);
     return min(min(body, cone), waves);
+#elif ICON_ID == 9
+    // Library: three rows, like a list.
+    float rows = min(min(roundedBox(p - vec2(0.5, 0.28), vec2(0.30, 0.055), 0.055),
+                         roundedBox(p - vec2(0.5, 0.50), vec2(0.30, 0.055), 0.055)),
+                     roundedBox(p - vec2(0.42, 0.72), vec2(0.22, 0.055), 0.055));
+    return rows;
 #else
     // Gear: a toothed ring around a hole.
     vec2 c = p - vec2(0.5);

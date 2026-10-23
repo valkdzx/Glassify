@@ -87,7 +87,10 @@ public class PlayerScreen extends Screen {
         volumeSlider = addRenderableWidget(new GlassSlider(sliderX, top + PADDING + COVER_SIZE + 12, sliderWidth, 16,
                 Icon.VOLUME, null, state != null && state.hasVolume() ? state.volume() / 100.0 : 1.0,
                 v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
-        // The gear opens all settings.
+        // The list icon opens the Yandex Music library, the gear all settings.
+        addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 2 * GEAR_SIZE - 4, top + PADDING - 2, GEAR_SIZE,
+                Icon.LIBRARY, Component.translatable("glassify.library.title"),
+                () -> minecraft.gui.setScreen(new LibraryScreen(this))));
         addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - GEAR_SIZE, top + PADDING - 2, GEAR_SIZE,
                 Icon.SETTINGS, Component.translatable("glassify.settings.title"),
                 () -> minecraft.gui.setScreen(new SettingsScreen(this))));
@@ -241,7 +244,7 @@ public class PlayerScreen extends Screen {
 
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
         // The first two lines stop short of the settings gear in the corner.
-        int besideGear = infoWidth - GEAR_SIZE - 4;
+        int besideGear = infoWidth - 2 * GEAR_SIZE - 8;
         graphics.text(font, boldEllipsized(title, besideGear), infoX, textY, fade(COLOR_WHITE), false);
         if (state.artist() != null) {
             graphics.text(font, ellipsize(state.artist(), besideGear), infoX, textY + 12, fade(COLOR_GRAY), false);

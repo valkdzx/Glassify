@@ -44,7 +44,7 @@ public final class WindowsMediaBridge {
         void run(SmtcClient client, Pointer session, String processName);
     }
 
-    private final String sourceApp;
+    private volatile String sourceApp;
     private final int intervalMs;
     private final Listener listener;
     private final LinkedBlockingQueue<Command> commands = new LinkedBlockingQueue<>();
@@ -58,6 +58,11 @@ public final class WindowsMediaBridge {
         this.sourceApp = sourceApp;
         this.intervalMs = intervalMs;
         this.listener = listener;
+    }
+
+    /** Takes effect the next time the bridge starts. */
+    public void setSourceApp(String sourceApp) {
+        this.sourceApp = sourceApp;
     }
 
     public synchronized boolean isRunning() {

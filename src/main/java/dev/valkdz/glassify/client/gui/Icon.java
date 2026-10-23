@@ -16,7 +16,8 @@ public enum Icon {
     REPEAT(5),
     REPEAT_ONE(6),
     VOLUME(7),
-    SETTINGS(8);
+    SETTINGS(8),
+    LIBRARY(9);
 
     private final RenderPipeline pipeline;
 
