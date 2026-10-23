@@ -25,6 +25,8 @@ public class MiniPlayerWidget extends AbstractWidget {
     public static final int HEIGHT = 52;
     private static final int PADDING = 7;
     private static final int COVER = 24;
+    /** The timeline row sits under the cover row. */
+    private static final int TIMELINE_TOP = PADDING + COVER + 6;
     private static final int BUTTON_SIZE = 18;
     private static final int BUTTON_SPACING = 19;
 
@@ -63,7 +65,7 @@ public class MiniPlayerWidget extends AbstractWidget {
             graphics.text(font, GuiText.fit(font, state.artist(), textWidth, false), textX, coverY + 14, CoverArt.INSTANCE.secondaryText(), false);
         }
 
-        timeline.draw(graphics, font, state, x + PADDING, y + 37, width - 2 * PADDING, mouseX, mouseY, 1);
+        timeline.draw(graphics, font, state, x + PADDING, y + TIMELINE_TOP, width - 2 * PADDING, mouseX, mouseY, 1);
 
         playIcon.set(state.playing() ? Icon.PAUSE : Icon.PLAY);
         int[] iconSizes = {11, 13, 11};

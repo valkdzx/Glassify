@@ -39,6 +39,24 @@ public final class DynamicIsland implements HudElement {
     /** After a pause the island stays a little before it hides, like a Live Activity. */
     private static final long PAUSED_LINGER_MS = 8000;
 
+    // Layout, in GUI pixels from the island's top-left. Compact values morph into the expanded ones.
+    private static final float COMPACT_PADDING = 4;
+    private static final float EXPANDED_PADDING = 12;
+    private static final float COMPACT_COVER = 12;
+    private static final float EXPANDED_COVER = 30;
+    private static final float EXPANDED_COVER_TOP = 11;
+    private static final float TEXT_GAP = 9;
+    private static final float TIMELINE_TOP = 52;
+    private static final float CONTROLS_CENTER = 77;
+    private static final float COMPACT_BARS_INSET = 6;
+    private static final float EXPANDED_BARS_INSET = 14;
+    private static final float COMPACT_BAR_WIDTH = 2;
+    private static final float EXPANDED_BAR_WIDTH = 2.5f;
+    private static final float COMPACT_BAR_GAP = 1;
+    private static final float EXPANDED_BAR_GAP = 1.5f;
+    private static final float COMPACT_BAR_HEIGHT = 10;
+    private static final float EXPANDED_BAR_HEIGHT = 14;
+
     private static final int COMPACT_BARS = 5;
     private static final int EXPANDED_BARS = 6;
     // Fallback animation when only the overall level is known (no spectrum capture).
@@ -151,23 +169,23 @@ public final class DynamicIsland implements HudElement {
 
         // Compact: cover and bars centred vertically. Expanded (iOS media player): cover top-left,
         // bars top-right, then the timeline row and the big transport buttons.
-        float coverSize = lerp(12, 30, e);
-        float coverX = x + lerp(4, 12, e);
-        float coverY = lerp(y + (COMPACT_HEIGHT - 12) / 2f, y + 11, e);
+        float coverSize = lerp(COMPACT_COVER, EXPANDED_COVER, e);
+        float coverX = x + lerp(COMPACT_PADDING, EXPANDED_PADDING, e);
+        float coverY = lerp(y + (COMPACT_HEIGHT - COMPACT_COVER) / 2f, y + EXPANDED_COVER_TOP, e);
         int barCount = e > 0.5f ? EXPANDED_BARS : COMPACT_BARS;
-        float barWidth = lerp(2, 2.5f, e);
-        float barGap = lerp(1, 1.5f, e);
+        float barWidth = lerp(COMPACT_BAR_WIDTH, EXPANDED_BAR_WIDTH, e);
+        float barGap = lerp(COMPACT_BAR_GAP, EXPANDED_BAR_GAP, e);
         float barsWidth = barCount * barWidth + (barCount - 1) * barGap;
-        float barsX = x + width - lerp(6, 14, e) - barsWidth;
+        float barsX = x + width - lerp(COMPACT_BARS_INSET, EXPANDED_BARS_INSET, e) - barsWidth;
         float barsCenterY = coverY + coverSize / 2f;
         updateBars(service.spectrum(), service.peak(), shown.playing(), barCount, dt, now);
 
         float detailAlpha = visibility * clamp01((e - 0.55f) / 0.45f);
         float controlsAlpha = visibility * clamp01((e - 0.65f) / 0.35f);
-        float textX = coverX + coverSize + 9;
+        float textX = coverX + coverSize + TEXT_GAP;
         float textRight = barsX - 10;
-        float timelineY = y + 52;
-        List<Control> layout = controlsAlpha > 0.05f ? layoutControls(x + width / 2f, y + 77, service) : List.of();
+        float timelineY = y + TIMELINE_TOP;
+        List<Control> layout = controlsAlpha > 0.05f ? layoutControls(x + width / 2f, y + CONTROLS_CENTER, service) : List.of();
 
         // Shapes are drawn in physical pixels so the animation moves smoothly instead of in GUI-pixel steps.
         graphics.pose().pushMatrix();
@@ -179,7 +197,7 @@ public final class DynamicIsland implements HudElement {
         IslandRendering.glass(graphics, IslandRendering.Glass.ISLAND, px, py, pw, ph, EXPANDED_CORNER * scale,
                 visibility, Math.round(scale));
         drawBars(graphics, barCount, barsX * scale, barsCenterY * scale, barWidth * scale, barGap * scale,
-                lerp(10, 14, e) * scale, withAlpha(accent, visibility));
+                lerp(COMPACT_BAR_HEIGHT, EXPANDED_BAR_HEIGHT, e) * scale, withAlpha(accent, visibility));
 
         int coverPx = Math.round(coverSize * scale);
         int coverLeft = Math.round(coverX * scale);
@@ -201,7 +219,8 @@ public final class DynamicIsland implements HudElement {
         if (detailAlpha > 0.05f) {
             extractTitle(graphics, font, Math.round(textX), Math.round(coverY + 4), Math.round(textRight), detailAlpha);
             // Same draggable timeline as /player; it only takes input while IslandScreen (Alt) is open.
-            timeline.draw(graphics, font, shown, Math.round(x + 12), Math.round(timelineY), Math.round(width - 24),
+            timeline.draw(graphics, font, shown, Math.round(x + EXPANDED_PADDING), Math.round(timelineY),
+                    Math.round(width - 2 * EXPANDED_PADDING),
                     (int) mouseX(), (int) mouseY(), detailAlpha);
             timelineVisible = detailAlpha > 0.9f;
         }
