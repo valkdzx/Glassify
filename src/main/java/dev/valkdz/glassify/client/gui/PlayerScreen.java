@@ -4,7 +4,9 @@ import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
+import dev.valkdz.glassify.library.LibraryProvider;
 import dev.valkdz.glassify.lyrics.Lyrics;
+import dev.valkdz.glassify.spotify.SpotifyLibrary;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
 import net.minecraft.ChatFormatting;
@@ -55,6 +57,11 @@ public class PlayerScreen extends Screen {
     private IconButton nextButton;
     private IconButton repeatButton;
     private GlassSlider volumeSlider;
+    private IconButton likeButton;
+    /** Spotify track behind the current Windows media track, for the heart; looked up when the track changes. */
+    private volatile LibraryProvider.Track likeTrack;
+    private volatile boolean liked;
+    private String likeKey;
 
     private long openedAt;
     private long closingAt = -1;
@@ -96,7 +103,10 @@ public class PlayerScreen extends Screen {
         volumeSlider = addRenderableWidget(new GlassSlider(sliderX, top + PADDING + COVER_SIZE + 12, sliderWidth, 16,
                 Icon.VOLUME, null, state != null && state.hasVolume() ? state.volume() / 100.0 : 1.0,
                 v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
-        // The list icon opens the Yandex Music library, the gear all settings.
+        // The heart saves the playing track to Spotify's liked songs (when logged in to the Spotify library).
+        likeButton = addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 3 * GEAR_SIZE - 8, top + PADDING - 2, GEAR_SIZE,
+                Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), this::toggleLike));
+        // The list icon opens the library, the gear all settings.
         addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 2 * GEAR_SIZE - 4, top + PADDING - 2, GEAR_SIZE,
                 Icon.LIBRARY, Component.translatable("glassify.library.title"),
                 () -> minecraft.gui.setScreen(new LibraryScreen(this))));
@@ -196,10 +206,58 @@ public class PlayerScreen extends Screen {
         repeatButton.setHighlighted(repeat == MediaState.RepeatMode.LIST || repeat == MediaState.RepeatMode.TRACK);
         repeatButton.setTooltip(has && !repeatButton.active ? unsupported : null);
 
+        updateLike(state);
         volumeSlider.active = has && state.hasVolume();
         if (has && state.hasVolume() && !volumeSlider.isDragging()) {
             volumeSlider.sync(state.volume() / 100.0);
         }
+    }
+
+    private boolean likeAvailable() {
+        return SpotifyLibrary.get().isLoggedIn() && "spotify".equals(GlassifyConfig.get().sourceApp);
+    }
+
+    private void updateLike(MediaState state) {
+        likeButton.visible = likeAvailable();
+        likeButton.active = likeTrack != null;
+        likeButton.setIcon(liked ? Icon.HEART : Icon.HEART_OUTLINE);
+        likeButton.setHighlighted(liked);
+        String key = state != null ? state.key() : null;
+        if (!likeButton.visible || java.util.Objects.equals(key, likeKey)) {
+            return;
+        }
+        likeKey = key;
+        likeTrack = null;
+        liked = false;
+        if (key == null) {
+            return;
+        }
+        SpotifyLibrary spotify = SpotifyLibrary.get();
+        spotify.currentTrack().thenCompose(track -> {
+            if (track == null) {
+                return java.util.concurrent.CompletableFuture.completedFuture(false);
+            }
+            likeTrack = track;
+            return spotify.isLiked(track);
+        }).whenComplete((isLiked, failure) -> {
+            if (failure == null && isLiked != null) {
+                liked = isLiked;
+            }
+        });
+    }
+
+    private void toggleLike() {
+        LibraryProvider.Track track = likeTrack;
+        if (track == null) {
+            return;
+        }
+        boolean target = !liked;
+        liked = target;
+        SpotifyLibrary.get().setLiked(track, target).whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                liked = !target;
+            }
+        });
     }
 
     @Override
@@ -251,7 +309,7 @@ public class PlayerScreen extends Screen {
 
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
         // The first two lines stop short of the settings gear in the corner.
-        int besideGear = infoWidth - 2 * GEAR_SIZE - 8;
+        int besideGear = infoWidth - 3 * GEAR_SIZE - 12;
         graphics.text(font, GuiText.bold(font, title, besideGear), infoX, textY, fade(COLOR_WHITE), false);
         if (state.artist() != null) {
             graphics.text(font, GuiText.plain(font, state.artist(), besideGear), infoX, textY + 12, fade(CoverArt.INSTANCE.secondaryText()), false);

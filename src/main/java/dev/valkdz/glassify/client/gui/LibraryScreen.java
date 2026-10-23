@@ -38,7 +38,7 @@ public class LibraryScreen extends Screen {
     private static final long NOTICE_MS = 4000;
     private static final long SEARCH_DELAY_MS = 300;
 
-    private enum Tab { LIKED, PLAYLISTS, SEARCH }
+    private enum Tab { LIKED, PLAYLISTS, SEARCH, QUEUE }
 
     private final Screen parent;
     private final GlassifyConfig config = GlassifyConfig.get();
@@ -109,6 +109,9 @@ public class LibraryScreen extends Screen {
         // Tabs are sized to their labels so nothing overflows or overlaps.
         int tabX = x;
         for (Tab t : Tab.values()) {
+            if (t == Tab.QUEUE && !provider.hasQueue()) {
+                continue;
+            }
             Component label = Component.translatable("glassify.library.tab." + t.name().toLowerCase());
             int tabWidth = font.width(label) + 22;
             GlassTextButton button = addRenderableWidget(new GlassTextButton(tabX, top + PADDING, tabWidth, TAB_HEIGHT,
@@ -252,7 +255,8 @@ public class LibraryScreen extends Screen {
                 }
             });
         } else {
-            track(openPlaylist != null ? provider.playlistTracks(openPlaylist) : provider.likedTracks());
+            track(tab == Tab.QUEUE ? provider.queue()
+                    : openPlaylist != null ? provider.playlistTracks(openPlaylist) : provider.likedTracks());
         }
     }
 

@@ -142,6 +142,21 @@ float iconDistance(vec2 p) {
                          roundedBox(p - vec2(0.5, 0.50), vec2(0.30, 0.055), 0.055)),
                      roundedBox(p - vec2(0.42, 0.72), vec2(0.22, 0.055), 0.055));
     return rows;
+#elif ICON_ID == 10 || ICON_ID == 11
+    // Heart (iq's exact heart SDF), filled for 10 and outlined for 11. Mapped so the tip sits low.
+    vec2 h = vec2(abs(p.x - 0.5), 0.88 - p.y) * 1.55;
+    float heart;
+    if (h.y + h.x > 1.0) {
+        heart = length(h - vec2(0.25, 0.75)) - 0.35355;
+    } else {
+        heart = sqrt(min(dot(h - vec2(0.0, 1.0), h - vec2(0.0, 1.0)),
+                         dot(h - 0.5 * max(h.x + h.y, 0.0), h - 0.5 * max(h.x + h.y, 0.0)))) * sign(h.x - h.y);
+    }
+    heart /= 1.55;
+#if ICON_ID == 11
+    heart = abs(heart) - STROKE * 0.8;
+#endif
+    return heart;
 #else
     // Gear: a toothed ring around a hole.
     vec2 c = p - vec2(0.5);

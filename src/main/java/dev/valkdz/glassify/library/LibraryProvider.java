@@ -28,6 +28,15 @@ public interface LibraryProvider {
 
     CompletableFuture<List<Track>> search(String query);
 
+    default boolean hasQueue() {
+        return false;
+    }
+
+    /** The upcoming tracks; only called when {@link #hasQueue()}. */
+    default CompletableFuture<List<Track>> queue() {
+        return CompletableFuture.completedFuture(List.of());
+    }
+
     /** Whether clicking a track can start it. */
     boolean canPlay();
 

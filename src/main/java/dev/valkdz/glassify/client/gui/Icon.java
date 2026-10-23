@@ -17,7 +17,9 @@ public enum Icon {
     REPEAT_ONE(6),
     VOLUME(7),
     SETTINGS(8),
-    LIBRARY(9);
+    LIBRARY(9),
+    HEART(10),
+    HEART_OUTLINE(11);
 
     private final RenderPipeline pipeline;
 

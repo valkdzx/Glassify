@@ -72,5 +72,7 @@
   "glassify.settings.lyrics_on": "Lyrics: on",
   "glassify.settings.lyrics_off": "Lyrics: off",
   "glassify.settings.cover_bg_on": "Cover glow: on",
-  "glassify.settings.cover_bg_off": "Cover glow: off"
+  "glassify.settings.cover_bg_off": "Cover glow: off",
+  "glassify.library.tab.queue": "Queue",
+  "glassify.button.like": "Like"
 }
