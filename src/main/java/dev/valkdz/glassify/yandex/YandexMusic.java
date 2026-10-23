@@ -4,6 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.valkdz.glassify.library.Http;
+import dev.valkdz.glassify.library.LibraryProvider;
 
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -19,16 +21,11 @@ import java.util.concurrent.Executors;
  * Read-only access to a Yandex Music library through the unofficial api.music.yandex.net (the API the
  * official apps use). Everything is async on one background thread.
  */
-public final class YandexMusic {
+public final class YandexMusic implements LibraryProvider {
     private static final String API = "https://api.music.yandex.net";
     private static final int LIKES_LIMIT = 200;
     private static YandexMusic instance;
 
-    public record Track(String id, String title, String artists, long durationMs, String coverUrl) {
-    }
-
-    public record Playlist(String owner, String kind, String title, int trackCount, String coverUrl) {
-    }
 
     private final YandexAuth auth = new YandexAuth();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
@@ -54,12 +51,35 @@ public final class YandexMusic {
         return displayName;
     }
 
+    @Override
+    public String nameKey() {
+        return "glassify.library.provider.yandex";
+    }
+
+    @Override
+    public boolean isLoggedIn() {
+        return auth.isLoggedIn();
+    }
+
+    /** Yandex Music can't be started from outside its app, so the library is read only. */
+    @Override
+    public boolean canPlay() {
+        return false;
+    }
+
+    @Override
+    public CompletableFuture<Void> play(Track track, Playlist context, boolean fromLiked) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Yandex Music playback"));
+    }
+
+    @Override
     public void logout() {
         auth.logout();
         uid = null;
         displayName = null;
     }
 
+    @Override
     public CompletableFuture<List<Track>> likedTracks() {
         return async(() -> {
             JsonObject library = call("GET", "/users/" + uid() + "/likes/tracks", null).getAsJsonObject().getAsJsonObject("library");
@@ -84,15 +104,17 @@ public final class YandexMusic {
         });
     }
 
+    @Override
     public CompletableFuture<List<Playlist>> playlists() {
         return async(() -> {
             List<Playlist> result = new ArrayList<>();
             for (JsonElement element : call("GET", "/users/" + uid() + "/playlists/list", null).getAsJsonArray()) {
                 JsonObject playlist = element.getAsJsonObject();
                 JsonObject owner = playlist.getAsJsonObject("owner");
+                String ownerUid = owner != null && owner.has("uid") ? owner.get("uid").getAsString() : uid();
                 result.add(new Playlist(
-                        owner != null && owner.has("uid") ? owner.get("uid").getAsString() : uid(),
-                        string(playlist, "kind"),
+                        ownerUid + "/" + string(playlist, "kind"),
+                        null,
                         string(playlist, "title"),
                         playlist.has("trackCount") ? playlist.get("trackCount").getAsInt() : 0,
                         playlistCover(playlist)));
@@ -101,9 +123,11 @@ public final class YandexMusic {
         });
     }
 
+    @Override
     public CompletableFuture<List<Track>> playlistTracks(Playlist playlist) {
         return async(() -> {
-            JsonObject json = call("GET", "/users/" + playlist.owner() + "/playlists/" + playlist.kind(), null).getAsJsonObject();
+            String[] ref = playlist.ref().split("/", 2);
+            JsonObject json = call("GET", "/users/" + ref[0] + "/playlists/" + ref[1], null).getAsJsonObject();
             JsonArray tracks = new JsonArray();
             if (json.get("tracks") instanceof JsonArray entries) {
                 for (JsonElement entry : entries) {
@@ -116,6 +140,7 @@ public final class YandexMusic {
         });
     }
 
+    @Override
     public CompletableFuture<List<Track>> search(String query) {
         return async(() -> {
             JsonObject result = call("GET", "/search?type=track&page=0&text=" + encode(query), null).getAsJsonObject();
@@ -185,7 +210,7 @@ public final class YandexMusic {
             if (cover == null && track.get("albums") instanceof JsonArray albums && !albums.isEmpty()) {
                 cover = string(albums.get(0).getAsJsonObject(), "coverUri");
             }
-            tracks.add(new Track(string(track, "id"), string(track, "title"), String.join(", ", artists),
+            tracks.add(new Track(string(track, "id"), null, string(track, "title"), String.join(", ", artists),
                     track.has("durationMs") ? track.get("durationMs").getAsLong() : 0, coverUrl(cover)));
         }
         return tracks;
@@ -219,10 +244,5 @@ public final class YandexMusic {
 
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-
-    /** Downloads cover bytes; used by the library screen's image cache. */
-    public static byte[] downloadImage(String url) throws IOException {
-        return Http.download(url);
     }
 }

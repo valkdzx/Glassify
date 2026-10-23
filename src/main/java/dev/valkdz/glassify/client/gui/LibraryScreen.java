@@ -1,6 +1,9 @@
 package dev.valkdz.glassify.client.gui;
 
 import dev.valkdz.glassify.client.render.IslandRendering;
+import dev.valkdz.glassify.config.GlassifyConfig;
+import dev.valkdz.glassify.library.LibraryProvider;
+import dev.valkdz.glassify.spotify.SpotifyLibrary;
 import dev.valkdz.glassify.yandex.YandexAuth;
 import dev.valkdz.glassify.yandex.YandexMusic;
 import net.minecraft.ChatFormatting;
@@ -18,28 +21,32 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Yandex Music library on a glass panel: liked tracks, playlists (with their tracks) and search.
- * Read only for now; playback stays in the Yandex Music app and is shown through Windows media.
+ * Music library on a glass panel, for Spotify (official Web API; click a track to play it, Premium) and
+ * Yandex Music (unofficial API; read only): liked tracks, playlists (with their tracks) and search.
  */
 public class LibraryScreen extends Screen {
-    private static final int PANEL_WIDTH = 340;
-    private static final int PANEL_HEIGHT = 236;
+    private static final int PANEL_WIDTH = 360;
+    private static final int PANEL_HEIGHT = 240;
     private static final int PADDING = 10;
     private static final int ROW_HEIGHT = 26;
     private static final int COVER = 20;
     private static final long FADE_MS = 220;
+    private static final long NOTICE_MS = 4000;
 
     private enum Tab { LIKED, PLAYLISTS, SEARCH }
 
     private final Screen parent;
-    private final YandexMusic yandex = YandexMusic.get();
+    private final GlassifyConfig config = GlassifyConfig.get();
+    private LibraryProvider provider;
     private Tab tab = Tab.LIKED;
-    private YandexMusic.Playlist openPlaylist;
+    private LibraryProvider.Playlist openPlaylist;
 
-    private volatile List<YandexMusic.Track> tracks = List.of();
-    private volatile List<YandexMusic.Playlist> playlists = List.of();
+    private volatile List<LibraryProvider.Track> tracks = List.of();
+    private volatile List<LibraryProvider.Playlist> playlists = List.of();
     private volatile boolean loading;
     private volatile String error;
+    private volatile Component notice;
+    private volatile long noticeAt;
     private CompletableFuture<?> request;
     private String lastQuery = "";
 
@@ -55,6 +62,7 @@ public class LibraryScreen extends Screen {
     public LibraryScreen(Screen parent) {
         super(Component.translatable("glassify.library.title"));
         this.parent = parent;
+        this.provider = "yandex".equals(config.libraryProvider) ? YandexMusic.get() : SpotifyLibrary.get();
     }
 
     @Override
@@ -63,25 +71,40 @@ public class LibraryScreen extends Screen {
         top = (height - PANEL_HEIGHT) / 2;
         listTop = top + 40;
         listBottom = top + PANEL_HEIGHT - PADDING;
+        searchBox = null;
 
-        YandexAuth auth = yandex.auth();
-        if (!auth.isLoggedIn()) {
-            initLogin(auth);
+        int x = left + PADDING;
+        addRenderableWidget(new GlassTextButton(x, top + PADDING, 74, 18, Component.translatable(provider.nameKey()), b -> {
+            provider = provider instanceof SpotifyLibrary ? YandexMusic.get() : SpotifyLibrary.get();
+            config.libraryProvider = provider instanceof SpotifyLibrary ? "spotify" : "yandex";
+            config.save();
+            tab = Tab.LIKED;
+            openPlaylist = null;
+            tracks = List.of();
+            playlists = List.of();
+            request = null;
+            loginError = null;
+            rebuildWidgets();
+        }));
+
+        if (!provider.isLoggedIn()) {
+            initLogin();
             return;
         }
 
-        int x = left + PADDING;
-        int tabWidth = 86;
+        int tabX = x + 82;
+        int tabWidth = 72;
         Tab[] tabs = Tab.values();
         for (int i = 0; i < tabs.length; i++) {
             Tab t = tabs[i];
-            GlassTextButton button = addRenderableWidget(new GlassTextButton(x + i * (tabWidth + 4), top + PADDING, tabWidth, 18,
+            GlassTextButton button = addRenderableWidget(new GlassTextButton(tabX + i * (tabWidth + 4), top + PADDING, tabWidth, 18,
                     Component.translatable("glassify.library.tab." + t.name().toLowerCase()), b -> selectTab(t)));
             button.setSelected(t == tab);
         }
-        addRenderableWidget(new GlassTextButton(left + PANEL_WIDTH - PADDING - 50, top + PADDING, 50, 18,
+        addRenderableWidget(new GlassTextButton(left + PANEL_WIDTH - PADDING - 46, top + PADDING, 46, 18,
                 Component.translatable("glassify.library.logout"), b -> {
-                    yandex.logout();
+                    provider.logout();
+                    request = null;
                     rebuildWidgets();
                 }));
 
@@ -108,30 +131,46 @@ public class LibraryScreen extends Screen {
         }
     }
 
-    private void initLogin(YandexAuth auth) {
+    /** Yandex logs in with a device code, Spotify with a browser link caught on 127.0.0.1. */
+    private void initLogin() {
         int buttonWidth = 170;
         int x = left + (PANEL_WIDTH - buttonWidth) / 2;
-        YandexAuth.DeviceLogin login = auth.pending();
-        if (login == null) {
+        String url = null;
+        String code = null;
+        if (provider instanceof YandexMusic yandex && yandex.auth().pending() != null) {
+            url = yandex.auth().pending().verificationUrl();
+            code = yandex.auth().pending().userCode();
+        } else if (provider instanceof SpotifyLibrary spotify && spotify.auth().pending() != null) {
+            url = spotify.auth().pending().url();
+        }
+        if (url == null) {
             addRenderableWidget(new GlassTextButton(x, top + 120, buttonWidth, 20,
-                    Component.translatable("glassify.library.login"), b -> startLogin()));
+                    Component.translatable(provider instanceof SpotifyLibrary ? "glassify.library.login_spotify" : "glassify.library.login"),
+                    b -> startLogin()));
             return;
         }
+        String openUrl = url;
+        String copied = code != null ? code : url;
         addRenderableWidget(new GlassTextButton(x, top + 140, buttonWidth, 20,
-                Component.translatable("glassify.library.open_device"), b -> Util.getPlatform().openUri(login.verificationUrl())));
+                Component.translatable("glassify.library.open_device"), b -> Util.getPlatform().openUri(openUrl)));
         addRenderableWidget(new GlassTextButton(x, top + 164, buttonWidth, 20,
-                Component.translatable("glassify.library.copy_code"), b -> {
-                    minecraft.keyboardHandler.setClipboard(login.userCode());
+                Component.translatable(code != null ? "glassify.library.copy_code" : "glassify.library.copy_link"), b -> {
+                    minecraft.keyboardHandler.setClipboard(copied);
                     b.setMessage(Component.translatable("glassify.library.copied"));
                 }));
     }
 
     private void startLogin() {
         try {
-            YandexAuth.DeviceLogin login = yandex.auth().startLogin();
+            CompletableFuture<Void> result;
+            if (provider instanceof YandexMusic yandex) {
+                result = yandex.auth().startLogin().result();
+            } else {
+                result = ((SpotifyLibrary) provider).auth().startLogin().result();
+            }
             loginError = null;
-            login.result().whenComplete((ignored, failure) -> minecraft.execute(() -> {
-                if (failure != null && !login.result().isCancelled()) {
+            result.whenComplete((ignored, failure) -> minecraft.execute(() -> {
+                if (failure != null && !result.isCancelled()) {
                     loginError = failure.getMessage();
                 }
                 request = null;
@@ -168,9 +207,9 @@ public class LibraryScreen extends Screen {
                 request = CompletableFuture.completedFuture(null);
                 return;
             }
-            track(yandex.search(query));
+            track(provider.search(query));
         } else if (tab == Tab.PLAYLISTS && openPlaylist == null) {
-            CompletableFuture<List<YandexMusic.Playlist>> future = yandex.playlists();
+            CompletableFuture<List<LibraryProvider.Playlist>> future = provider.playlists();
             request = future;
             loading = true;
             future.whenComplete((result, failure) -> {
@@ -185,11 +224,11 @@ public class LibraryScreen extends Screen {
                 }
             });
         } else {
-            track(openPlaylist != null ? yandex.playlistTracks(openPlaylist) : yandex.likedTracks());
+            track(openPlaylist != null ? provider.playlistTracks(openPlaylist) : provider.likedTracks());
         }
     }
 
-    private void track(CompletableFuture<List<YandexMusic.Track>> future) {
+    private void track(CompletableFuture<List<LibraryProvider.Track>> future) {
         request = future;
         loading = true;
         future.whenComplete((result, failure) -> {
@@ -211,6 +250,24 @@ public class LibraryScreen extends Screen {
             cause = cause.getCause();
         }
         return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+    }
+
+    private void play(LibraryProvider.Track track) {
+        if (!provider.canPlay() || track.uri() == null) {
+            showNotice(Component.translatable("glassify.library.read_only"));
+            return;
+        }
+        showNotice(Component.translatable("glassify.library.starting", track.title()));
+        provider.play(track, openPlaylist, tab == Tab.LIKED && openPlaylist == null).whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                showNotice(Component.translatable("glassify.library.error", rootMessage(failure)));
+            }
+        });
+    }
+
+    private void showNotice(Component text) {
+        notice = text;
+        noticeAt = System.currentTimeMillis();
     }
 
     @Override
@@ -241,7 +298,7 @@ public class LibraryScreen extends Screen {
             }
         }
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, 14, alpha);
-        if (searchBox != null && tab == Tab.SEARCH && yandex.auth().isLoggedIn()) {
+        if (searchBox != null) {
             IslandRendering.glassButton(graphics, left + PADDING, top + 40, PANEL_WIDTH - 2 * PADDING, 18, 0, true, alpha);
         }
     }
@@ -250,13 +307,17 @@ public class LibraryScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int a = Math.round(255 * alpha()) << 24;
-        if (!yandex.auth().isLoggedIn()) {
+        if (!provider.isLoggedIn()) {
             extractLogin(graphics, a);
             return;
         }
         if (openPlaylist != null) {
-            graphics.text(font, ellipsize(openPlaylist.title(), PANEL_WIDTH - 2 * PADDING - 70, true),
+            graphics.text(font, ellipsize(openPlaylist.title() == null ? "" : openPlaylist.title(), PANEL_WIDTH - 2 * PADDING - 70, true),
                     left + PADDING + 68, listTop - 16, a | 0xFFFFFF, false);
+        }
+        Component currentNotice = notice;
+        if (currentNotice != null && System.currentTimeMillis() - noticeAt < NOTICE_MS) {
+            graphics.centeredText(font, currentNotice, left + PANEL_WIDTH / 2, top + PANEL_HEIGHT + 6, a | 0xFFFFFF);
         }
         if (loading) {
             centered(graphics, Component.translatable("glassify.library.loading"), a | 0xB3B3B3);
@@ -277,12 +338,13 @@ public class LibraryScreen extends Screen {
 
     private void extractLogin(GuiGraphicsExtractor graphics, int a) {
         int centerX = left + PANEL_WIDTH / 2;
-        graphics.centeredText(font, Component.translatable("glassify.library.login_title").withStyle(ChatFormatting.BOLD),
-                centerX, top + 40, a | 0xFFFFFF);
-        graphics.textWithWordWrap(font, Component.translatable("glassify.library.login_hint"),
+        boolean spotify = provider instanceof SpotifyLibrary;
+        graphics.centeredText(font, Component.translatable(spotify ? "glassify.library.login_title_spotify" : "glassify.library.login_title")
+                .withStyle(ChatFormatting.BOLD), centerX, top + 40, a | 0xFFFFFF);
+        graphics.textWithWordWrap(font, Component.translatable(spotify ? "glassify.library.login_hint_spotify" : "glassify.library.login_hint"),
                 left + 30, top + 58, PANEL_WIDTH - 60, a | 0xB3B3B3, false);
-        YandexAuth.DeviceLogin login = yandex.auth().pending();
-        if (login != null) {
+        if (provider instanceof YandexMusic yandex && yandex.auth().pending() != null) {
+            YandexAuth.DeviceLogin login = yandex.auth().pending();
             graphics.centeredText(font, Component.translatable("glassify.library.enter_code", login.verificationUrl()),
                     centerX, top + 96, a | 0xB3B3B3);
             graphics.pose().pushMatrix();
@@ -290,6 +352,8 @@ public class LibraryScreen extends Screen {
             graphics.pose().scale(2, 2);
             graphics.centeredText(font, Component.literal(login.userCode()).withStyle(ChatFormatting.BOLD), 0, 0, a | 0xFFFFFF);
             graphics.pose().popMatrix();
+        } else if (provider instanceof SpotifyLibrary library && library.auth().pending() != null) {
+            graphics.centeredText(font, Component.translatable("glassify.library.waiting_browser"), centerX, top + 112, a | 0xB3B3B3);
         }
         if (loginError != null) {
             graphics.centeredText(font, Component.translatable("glassify.library.error", loginError), centerX,
@@ -298,7 +362,7 @@ public class LibraryScreen extends Screen {
     }
 
     private void extractTracks(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int a) {
-        List<YandexMusic.Track> list = tracks;
+        List<LibraryProvider.Track> list = tracks;
         if (list.isEmpty()) {
             centered(graphics, Component.translatable(tab == Tab.SEARCH ? "glassify.library.search_empty" : "glassify.library.empty"),
                     a | 0x9A9A9E);
@@ -309,14 +373,14 @@ public class LibraryScreen extends Screen {
             if (y + ROW_HEIGHT < listTop || y > listBottom) {
                 continue;
             }
-            YandexMusic.Track track = list.get(i);
+            LibraryProvider.Track track = list.get(i);
             extractRow(graphics, y, mouseX, mouseY, a, track.coverUrl(), track.title(), track.artists(),
                     Timeline.formatTime(track.durationMs()));
         }
     }
 
     private void extractPlaylists(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int a) {
-        List<YandexMusic.Playlist> list = playlists;
+        List<LibraryProvider.Playlist> list = playlists;
         if (list.isEmpty()) {
             centered(graphics, Component.translatable("glassify.library.empty"), a | 0x9A9A9E);
             return;
@@ -326,7 +390,7 @@ public class LibraryScreen extends Screen {
             if (y + ROW_HEIGHT < listTop || y > listBottom) {
                 continue;
             }
-            YandexMusic.Playlist playlist = list.get(i);
+            LibraryProvider.Playlist playlist = list.get(i);
             extractRow(graphics, y, mouseX, mouseY, a, playlist.coverUrl(), playlist.title(),
                     Component.translatable("glassify.library.track_count", playlist.trackCount()).getString(), "›");
         }
@@ -382,17 +446,25 @@ public class LibraryScreen extends Screen {
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
-        if (event.button() != 0 || loading || tab != Tab.PLAYLISTS || openPlaylist != null
-                || event.y() < listTop || event.y() >= listBottom) {
+        if (event.button() != 0 || loading || !provider.isLoggedIn() || event.y() < listTop || event.y() >= listBottom
+                || event.x() < left + PADDING || event.x() >= left + PANEL_WIDTH - PADDING) {
             return false;
         }
         int index = (int) Math.floor((event.y() - listTop - 2 + scroll) / ROW_HEIGHT);
-        List<YandexMusic.Playlist> list = playlists;
+        if (tab == Tab.PLAYLISTS && openPlaylist == null) {
+            List<LibraryProvider.Playlist> list = playlists;
+            if (index >= 0 && index < list.size()) {
+                openPlaylist = list.get(index);
+                scroll = 0;
+                request = null;
+                rebuildWidgets();
+                return true;
+            }
+            return false;
+        }
+        List<LibraryProvider.Track> list = tracks;
         if (index >= 0 && index < list.size()) {
-            openPlaylist = list.get(index);
-            scroll = 0;
-            request = null;
-            rebuildWidgets();
+            play(list.get(index));
             return true;
         }
         return false;

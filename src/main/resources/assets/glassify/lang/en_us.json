@@ -54,5 +54,14 @@
   "glassify.library.enter_code": "Enter this code at %s",
   "glassify.library.open_device": "Open the login page",
   "glassify.library.copy_code": "Copy code",
-  "glassify.library.copied": "Copied!"
+  "glassify.library.copied": "Copied!",
+  "glassify.library.provider.spotify": "Spotify",
+  "glassify.library.provider.yandex": "Yandex",
+  "glassify.library.login_spotify": "Log in to Spotify",
+  "glassify.library.login_title_spotify": "Spotify library",
+  "glassify.library.login_hint_spotify": "Log in to browse your liked songs, playlists and search. Clicking a track starts it in Spotify (Premium).",
+  "glassify.library.copy_link": "Copy login link",
+  "glassify.library.waiting_browser": "Allow access in your browser...",
+  "glassify.library.read_only": "Tracks can't be started from here for this service",
+  "glassify.library.starting": "Playing: %s"
 }

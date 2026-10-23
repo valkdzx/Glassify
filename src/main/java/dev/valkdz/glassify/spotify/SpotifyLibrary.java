@@ -1,0 +1,279 @@
+package dev.valkdz.glassify.spotify;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.valkdz.glassify.library.Http;
+import dev.valkdz.glassify.library.LibraryProvider;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Spotify library through the official Web API. Browsing works for any account; starting a track uses
+ * PUT /me/player/play, which Spotify only allows with Premium.
+ */
+public final class SpotifyLibrary implements LibraryProvider {
+    private static final String API = "https://api.spotify.com/v1";
+    private static final int LIKED_LIMIT = 200;
+    private static final int PAGE = 50;
+    private static SpotifyLibrary instance;
+
+    private final SpotifyAuth auth = new SpotifyAuth();
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "Glassify-Spotify");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private volatile String userId;
+
+    public static synchronized SpotifyLibrary get() {
+        if (instance == null) {
+            instance = new SpotifyLibrary();
+        }
+        return instance;
+    }
+
+    public SpotifyAuth auth() {
+        return auth;
+    }
+
+    @Override
+    public String nameKey() {
+        return "glassify.library.provider.spotify";
+    }
+
+    @Override
+    public boolean isLoggedIn() {
+        return auth.isLoggedIn();
+    }
+
+    @Override
+    public void logout() {
+        auth.logout();
+        userId = null;
+    }
+
+    @Override
+    public boolean canPlay() {
+        return true;
+    }
+
+    @Override
+    public CompletableFuture<List<Track>> likedTracks() {
+        return async(() -> {
+            List<Track> tracks = new ArrayList<>();
+            for (int offset = 0; offset < LIKED_LIMIT; offset += PAGE) {
+                JsonObject page = get("/me/tracks?limit=" + PAGE + "&offset=" + offset);
+                JsonArray items = page.getAsJsonArray("items");
+                for (JsonElement item : items) {
+                    addTrack(tracks, item.getAsJsonObject().get("track"));
+                }
+                if (items.size() < PAGE) {
+                    break;
+                }
+            }
+            return tracks;
+        });
+    }
+
+    @Override
+    public CompletableFuture<List<Playlist>> playlists() {
+        return async(() -> {
+            List<Playlist> playlists = new ArrayList<>();
+            for (JsonElement element : get("/me/playlists?limit=" + PAGE).getAsJsonArray("items")) {
+                if (!(element instanceof JsonObject playlist)) {
+                    continue;
+                }
+                // Since February 2026 the track count lives under "items" (formerly "tracks").
+                JsonObject counts = playlist.get("items") instanceof JsonObject items ? items
+                        : playlist.get("tracks") instanceof JsonObject old ? old : null;
+                int total = counts != null && counts.has("total") ? counts.get("total").getAsInt() : 0;
+                playlists.add(new Playlist(string(playlist, "id"), string(playlist, "uri"), string(playlist, "name"),
+                        total, image(playlist.get("images"))));
+            }
+            return playlists;
+        });
+    }
+
+    @Override
+    public CompletableFuture<List<Track>> playlistTracks(Playlist playlist) {
+        return async(() -> {
+            List<Track> tracks = new ArrayList<>();
+            JsonObject page = get("/playlists/" + playlist.ref() + "/items?limit=100");
+            for (JsonElement element : page.getAsJsonArray("items")) {
+                JsonObject entry = element.getAsJsonObject();
+                addTrack(tracks, entry.has("item") ? entry.get("item") : entry.get("track"));
+            }
+            return tracks;
+        });
+    }
+
+    @Override
+    public CompletableFuture<List<Track>> search(String query) {
+        return async(() -> {
+            List<Track> tracks = new ArrayList<>();
+            JsonObject result = get("/search?type=track&limit=10&q=" + URLEncoder.encode(query, StandardCharsets.UTF_8));
+            if (result.get("tracks") instanceof JsonObject found) {
+                for (JsonElement item : found.getAsJsonArray("items")) {
+                    addTrack(tracks, item);
+                }
+            }
+            return tracks;
+        });
+    }
+
+    /** Plays inside the playlist or the liked songs when possible, so "next" continues through that list. */
+    @Override
+    public CompletableFuture<Void> play(Track track, Playlist context, boolean fromLiked) {
+        return async(() -> {
+            JsonObject body = new JsonObject();
+            String contextUri = context != null ? context.uri() : fromLiked ? "spotify:user:" + userId() + ":collection" : null;
+            if (contextUri != null) {
+                body.addProperty("context_uri", contextUri);
+                JsonObject offset = new JsonObject();
+                offset.addProperty("uri", track.uri());
+                body.add("offset", offset);
+            } else {
+                JsonArray uris = new JsonArray();
+                uris.add(track.uri());
+                body.add("uris", uris);
+            }
+            try {
+                send("PUT", "/me/player/play", body.toString());
+            } catch (SpotifyException e) {
+                if (e.status != 404) {
+                    throw e;
+                }
+                // No active device: wake up the first available one with this track.
+                send("PUT", "/me/player/play?device_id=" + firstDevice(), body.toString());
+            }
+            return null;
+        });
+    }
+
+    private String firstDevice() throws IOException {
+        JsonArray devices = get("/me/player/devices").getAsJsonArray("devices");
+        String fallback = null;
+        for (JsonElement element : devices) {
+            JsonObject device = element.getAsJsonObject();
+            if ("computer".equals(string(device, "type") == null ? null : string(device, "type").toLowerCase(Locale.ROOT))) {
+                return string(device, "id");
+            }
+            if (fallback == null) {
+                fallback = string(device, "id");
+            }
+        }
+        if (fallback == null) {
+            throw new IOException("Open Spotify on any device first");
+        }
+        return fallback;
+    }
+
+    private String userId() throws IOException {
+        if (userId == null) {
+            userId = string(get("/me"), "id");
+        }
+        return userId;
+    }
+
+    private static final class SpotifyException extends IOException {
+        final int status;
+
+        SpotifyException(int status, String message) {
+            super(message);
+            this.status = status;
+        }
+    }
+
+    @FunctionalInterface
+    private interface Task<T> {
+        T run() throws IOException;
+    }
+
+    private <T> CompletableFuture<T> async(Task<T> task) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return task.run();
+            } catch (IOException e) {
+                throw new RuntimeException(e.getMessage(), e);
+            }
+        }, worker);
+    }
+
+    private JsonObject get(String path) throws IOException {
+        return JsonParser.parseString(send("GET", path, null)).getAsJsonObject();
+    }
+
+    private String send(String method, String path, String jsonBody) throws IOException {
+        for (int attempt = 0; ; attempt++) {
+            Map<String, String> headers = jsonBody != null
+                    ? Map.of("Authorization", "Bearer " + auth.accessToken(), "Content-Type", "application/json")
+                    : Map.of("Authorization", "Bearer " + auth.accessToken());
+            Http.Response response = Http.request(method, API + path, headers,
+                    jsonBody != null ? jsonBody : method.equals("GET") ? null : "");
+            if (response.status() == 401 && attempt == 0) {
+                auth.invalidate();
+                continue;
+            }
+            if (response.status() >= 400) {
+                throw new SpotifyException(response.status(), errorMessage(response));
+            }
+            return response.body().isBlank() ? "{}" : response.body();
+        }
+    }
+
+    private static String errorMessage(Http.Response response) {
+        try {
+            JsonObject error = JsonParser.parseString(response.body()).getAsJsonObject().getAsJsonObject("error");
+            String reason = error.has("reason") ? error.get("reason").getAsString() : null;
+            if ("PREMIUM_REQUIRED".equals(reason)) {
+                return "Spotify Premium is required to start tracks";
+            }
+            return error.has("message") ? error.get("message").getAsString() : "HTTP " + response.status();
+        } catch (RuntimeException e) {
+            return "HTTP " + response.status();
+        }
+    }
+
+    private static void addTrack(List<Track> tracks, JsonElement element) {
+        if (!(element instanceof JsonObject track) || string(track, "uri") == null) {
+            return;
+        }
+        List<String> artists = new ArrayList<>();
+        if (track.get("artists") instanceof JsonArray list) {
+            for (JsonElement artist : list) {
+                String name = string(artist.getAsJsonObject(), "name");
+                if (name != null) {
+                    artists.add(name);
+                }
+            }
+        }
+        String cover = track.get("album") instanceof JsonObject album ? image(album.get("images"))
+                : image(track.get("images"));
+        tracks.add(new Track(string(track, "id"), string(track, "uri"), string(track, "name"), String.join(", ", artists),
+                track.has("duration_ms") ? track.get("duration_ms").getAsLong() : 0, cover));
+    }
+
+    /** The smallest image is plenty for a 20 px list cover. */
+    private static String image(JsonElement images) {
+        if (!(images instanceof JsonArray array) || array.isEmpty()) {
+            return null;
+        }
+        return string(array.get(array.size() - 1).getAsJsonObject(), "url");
+    }
+
+    private static String string(JsonObject json, String key) {
+        JsonElement value = json.get(key);
+        return value == null || value.isJsonNull() ? null : value.getAsString();
+    }
+}

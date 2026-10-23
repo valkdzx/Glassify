@@ -28,6 +28,13 @@ public final class GlassifyConfig {
     public float glassBlur = 0.32f;
     /** Glass tint, 0..1: 0 is clear glass, 1 strongly tinted (like the iOS clear / tinted setting). */
     public float glassTint = 0.5f;
+    /**
+     * Spotify app Client ID for the library (PKCE login, no secret). The app needs the redirect URI
+     * http://127.0.0.1:8888/callback; its owner must have Premium while it is in development mode.
+     */
+    public String spotifyClientId = "";
+    /** Library service shown first: "spotify" or "yandex". */
+    public String libraryProvider = "spotify";
     /** Gap between the top of the screen and the island, in GUI pixels. */
     public int islandOffset = 4;
 

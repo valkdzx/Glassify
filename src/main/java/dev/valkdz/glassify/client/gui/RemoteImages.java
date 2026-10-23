@@ -1,7 +1,7 @@
 package dev.valkdz.glassify.client.gui;
 
 import dev.valkdz.glassify.Glassify;
-import dev.valkdz.glassify.yandex.YandexMusic;
+import dev.valkdz.glassify.library.Http;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
@@ -59,7 +59,7 @@ public final class RemoteImages {
         loading.add(url);
         CompletableFuture.supplyAsync(() -> {
             try {
-                return CoverArt.decode(YandexMusic.downloadImage(url));
+                return CoverArt.decode(Http.download(url));
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
