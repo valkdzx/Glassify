@@ -211,6 +211,12 @@ public class PlayerScreen extends Screen {
         updateAnimation();
         beginTransform(graphics);
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, PANEL_RADIUS, alpha);
+        // The album's colors seep through the glass, like Apple Music.
+        Identifier cover = service.state() != null && GlassifyConfig.get().coverBackground
+                ? CoverArt.INSTANCE.current(service.thumbnail()) : null;
+        if (cover != null) {
+            IslandRendering.coverBackground(graphics, cover, left, top, PANEL_WIDTH, PANEL_HEIGHT, 0.55f * alpha);
+        }
         endTransform(graphics);
     }
 

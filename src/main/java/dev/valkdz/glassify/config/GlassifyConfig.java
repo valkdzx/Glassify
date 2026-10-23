@@ -35,6 +35,8 @@ public final class GlassifyConfig {
     public String spotifyClientId = "";
     /** Library service shown first: "spotify" or "yandex". */
     public String libraryProvider = "spotify";
+    /** Blurred album cover behind the player panel. */
+    public boolean coverBackground = true;
     /** Show time-synced lyrics (from lrclib.net) in the player. */
     public boolean showLyrics = true;
     /** Gap between the top of the screen and the island, in GUI pixels. */

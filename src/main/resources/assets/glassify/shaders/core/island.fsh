@@ -231,6 +231,25 @@ void main() {
     float d = iconDistance(texCoord0) * min(size.x, size.y);
     vec4 result = vertexColor;
     result.a *= clamp(0.5 - d, 0.0, 1.0);
+#elif defined(MODE_COVER_BG)
+    // Album cover as a soft, heavily blurred backdrop for a panel (Apple Music style), masked to the panel shape.
+    vec2 halfSize = size * 0.5;
+    float d = roundedBox(p, halfSize, max(min(halfSize.x, halfSize.y) * CORNER_RATIO, 1.0));
+    vec3 sum = vec3(0.0);
+    float weight = 0.0;
+    for (int ring = 1; ring <= 3; ring++) {
+        float radius = 0.045 * float(ring);
+        for (int i = 0; i < 8; i++) {
+            float angle = 6.2831853 * (float(i) + 0.5 * float(ring)) / 8.0;
+            sum += texture(Sampler0, clamp(texCoord0 + vec2(cos(angle), sin(angle)) * radius, 0.0, 1.0)).rgb;
+            weight += 1.0;
+        }
+    }
+    sum += texture(Sampler0, texCoord0).rgb * 2.0;
+    vec3 blurred = sum / (weight + 2.0);
+    float luma = dot(blurred, vec3(0.299, 0.587, 0.114));
+    blurred = mix(vec3(luma), blurred, 1.3) * 0.72;
+    vec4 result = vec4(blurred, vertexColor.a * clamp(0.5 - d, 0.0, 1.0));
 #elif defined(MODE_TEXTURE)
     float radius = min(size.x, size.y) * ARTWORK_RADIUS;
     float d = roundedBox(p, size * 0.5, radius);

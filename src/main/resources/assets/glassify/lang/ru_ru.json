@@ -69,6 +69,8 @@
   "key.glassify.play_pause": "Пауза / Играть",
   "key.glassify.next": "Следующий трек",
   "key.glassify.previous": "Предыдущий трек",
-  "glassify.settings.lyrics_on": "Текст песни: вкл",
-  "glassify.settings.lyrics_off": "Текст песни: выкл"
+  "glassify.settings.lyrics_on": "Текст: вкл",
+  "glassify.settings.lyrics_off": "Текст: выкл",
+  "glassify.settings.cover_bg_on": "Фон обложки: вкл",
+  "glassify.settings.cover_bg_off": "Фон обложки: выкл"
 }
