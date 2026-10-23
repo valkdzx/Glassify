@@ -103,5 +103,10 @@
   "glassify.position.bottom_left": "Bottom left",
   "glassify.position.bottom_right": "Bottom right",
   "glassify.lyrics.loading": "Loading lyrics…",
-  "glassify.lyrics.none": "No lyrics for this track"
+  "glassify.lyrics.none": "No lyrics for this track",
+  "glassify.library.albums": "Albums",
+  "glassify.library.tracks": "Tracks",
+  "glassify.library.media": "Your Library",
+  "glassify.library.search_prompt": "Start typing to search",
+  "glassify.library.nothing_playing": "Nothing playing"
 }
