@@ -39,6 +39,10 @@ public final class GlassifyConfig {
     public boolean coverBackground = true;
     /** Show time-synced lyrics (from lrclib.net) in the player. */
     public boolean showLyrics = true;
+    /** Look of the island and panels: "liquid_glass" or an opaque color theme (see Theme). */
+    public String theme = "liquid_glass";
+    /** Draw the mod's text with Inter instead of the Minecraft font. */
+    public boolean interFont = false;
     /** Gap between the top of the screen and the island, in GUI pixels. */
     public int islandOffset = 4;
 

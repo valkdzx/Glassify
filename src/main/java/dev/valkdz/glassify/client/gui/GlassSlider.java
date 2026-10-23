@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import net.minecraft.client.Minecraft;
@@ -84,7 +85,7 @@ public class GlassSlider extends AbstractSliderButton {
 
     @Override
     public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        Font font = Minecraft.getInstance().font;
+        Font font = UiFont.get();
         float a = Math.max(0, Math.min(1, alpha));
         int textColor = Anim.withAlpha(active ? 0xFFFFFFFF : 0xFF7F7F7F, a);
         int centerY = getY() + height / 2;

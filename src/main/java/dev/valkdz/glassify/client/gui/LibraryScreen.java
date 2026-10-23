@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.hud.NowPlayingToast;
 import dev.valkdz.glassify.client.render.IslandRendering;
@@ -9,6 +10,7 @@ import dev.valkdz.glassify.spotify.SpotifyLibrary;
 import dev.valkdz.glassify.yandex.YandexAuth;
 import dev.valkdz.glassify.yandex.YandexMusic;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -19,7 +21,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 import java.io.IOException;
+import dev.valkdz.glassify.media.MediaService;
+import dev.valkdz.glassify.media.MediaState;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -27,6 +32,13 @@ import java.util.concurrent.CompletableFuture;
  * Yandex Music (unofficial API; read only): liked tracks, playlists (with their tracks) and search.
  */
 public class LibraryScreen extends Screen {
+    /** Hides Screen.font: the mod font (Minecraft or Inter), refreshed in init. */
+    private Font font = UiFont.get();
+    private static final long PRESS_MS = 260;
+    /** Width of the now-playing bars that replace the duration of the current track. */
+    private static final int NOW_PLAYING_WIDTH = 10;
+    private int pressedIndex = -1;
+    private long pressedAt;
     private static final int PANEL_WIDTH = 420;
     private static final int PANEL_HEIGHT = 280;
     private static final int PADDING = 12;
@@ -83,6 +95,7 @@ public class LibraryScreen extends Screen {
 
     @Override
     protected void init() {
+        font = UiFont.get();
         left = (width - PANEL_WIDTH) / 2;
         top = (height - PANEL_HEIGHT) / 2;
         listTop = top + PADDING + TAB_HEIGHT + 10;
@@ -475,8 +488,8 @@ public class LibraryScreen extends Screen {
                 continue;
             }
             LibraryProvider.Track track = list.get(i);
-            extractRow(graphics, y, mouseX, mouseY, a, track.coverUrl(), track.title(), track.artists(),
-                    Timeline.formatTime(track.durationMs()), provider.canPlay() && track.uri() != null);
+            extractRow(graphics, i, y, mouseX, mouseY, a, track.coverUrl(), track.title(), track.artists(),
+                    Timeline.formatTime(track.durationMs()), provider.canPlay() && track.uri() != null, isPlaying(track));
         }
     }
 
@@ -492,18 +505,53 @@ public class LibraryScreen extends Screen {
                 continue;
             }
             LibraryProvider.Playlist playlist = list.get(i);
-            extractRow(graphics, y, mouseX, mouseY, a, playlist.coverUrl(), playlist.title(),
-                    Component.translatable("glassify.library.track_count", playlist.trackCount()).getString(), "›", false);
+            extractRow(graphics, i, y, mouseX, mouseY, a, playlist.coverUrl(), playlist.title(),
+                    Component.translatable("glassify.library.track_count", playlist.trackCount()).getString(), "›", false, false);
         }
     }
 
-    private void extractRow(GuiGraphicsExtractor graphics, int y, int mouseX, int mouseY, int a, String coverUrl,
-                            String title, String subtitle, String right, boolean playable) {
+    /** Whether the track is the one Windows reports as playing (matched by title and artist). */
+    private static boolean isPlaying(LibraryProvider.Track track) {
+        MediaState state = MediaService.get().state();
+        if (state == null || state.title() == null || track.title() == null || !state.title().equalsIgnoreCase(track.title())) {
+            return false;
+        }
+        return state.artist() == null || track.artists() == null
+                || track.artists().toLowerCase(Locale.ROOT).contains(firstArtist(state.artist()).toLowerCase(Locale.ROOT));
+    }
+
+    private static String firstArtist(String artist) {
+        int comma = artist.indexOf(',');
+        return comma > 0 ? artist.substring(0, comma).trim() : artist;
+    }
+
+    /** How far a clicked row is pushed in: dips to 0.95 and springs back. */
+    private float pressScale(int index) {
+        if (index != pressedIndex) {
+            return 1;
+        }
+        float t = (System.currentTimeMillis() - pressedAt) / (float) PRESS_MS;
+        if (t >= 1) {
+            return 1;
+        }
+        return 1 - 0.05f * (float) Math.sin(Math.PI * Math.pow(t, 0.7));
+    }
+
+    private void extractRow(GuiGraphicsExtractor graphics, int index, int y, int mouseX, int mouseY, int a, String coverUrl,
+                            String title, String subtitle, String right, boolean playable, boolean current) {
         int x = left + PADDING;
         // Leave room for the scrollbar on the right.
         int rowWidth = PANEL_WIDTH - 2 * PADDING - SCROLLBAR_WIDTH - 6;
         boolean hovered = mouseX >= x && mouseX < x + rowWidth && mouseY >= y && mouseY < y + ROW_HEIGHT
                 && mouseY >= listTop && mouseY < listBottom;
+        IslandRendering.beginScale(graphics, x + rowWidth / 2f, y + ROW_HEIGHT / 2f, pressScale(index));
+        extractRowContent(graphics, x, y, rowWidth, hovered, a, coverUrl, title, subtitle, right, playable, current);
+        graphics.pose().popMatrix();
+    }
+
+    private void extractRowContent(GuiGraphicsExtractor graphics, int x, int y, int rowWidth, boolean hovered, int a,
+                                   String coverUrl, String title, String subtitle, String right, boolean playable,
+                                   boolean current) {
         if (hovered) {
             IslandRendering.glassButton(graphics, x - 2, y, rowWidth + 4, ROW_HEIGHT, 0, true, 0.6f);
         }
@@ -516,17 +564,36 @@ public class LibraryScreen extends Screen {
         }
         if (hovered && playable) {
             // Like Spotify: the cover dims and a play icon appears on it.
-            IslandRendering.shape(graphics, IslandRendering.GLASS_BUTTON, x + 3, coverY, COVER, COVER, (a >>> 25) << 24);
+            IslandRendering.shape(graphics, IslandRendering.SOLID_ARTWORK, x + 3, coverY, COVER, COVER, (a >>> 25) << 24);
             Icon.PLAY.draw(graphics, x + 3 + (COVER - 12) / 2, coverY + (COVER - 12) / 2, 12, a | 0xFFFFFF);
         }
         int textX = x + COVER + 12;
-        int rightWidth = font.width(right);
+        int rightWidth = current ? NOW_PLAYING_WIDTH : font.width(right);
         int textWidth = x + rowWidth - 8 - rightWidth - 8 - textX;
-        graphics.text(font, GuiText.fit(font, title == null ? "?" : title, textWidth, true), textX, y + 5, a | 0xFFFFFF, false);
+        // The playing track's title takes the cover color, like Spotify's green.
+        int titleColor = current ? CoverArt.INSTANCE.accent() & 0xFFFFFF : 0xFFFFFF;
+        graphics.text(font, GuiText.fit(font, title == null ? "?" : title, textWidth, true), textX, y + 5, a | titleColor, false);
         if (subtitle != null && !subtitle.isEmpty()) {
             graphics.text(font, GuiText.fit(font, subtitle, textWidth, false), textX, y + 17, a | 0xDCDCE0, false);
         }
-        graphics.text(font, right, x + rowWidth - 8 - rightWidth, y + 11, a | 0xDCDCE0, false);
+        if (current) {
+            extractNowPlaying(graphics, x + rowWidth - 8 - rightWidth, y + ROW_HEIGHT / 2, a);
+        } else {
+            graphics.text(font, right, x + rowWidth - 8 - rightWidth, y + 11, a | 0xDCDCE0, false);
+        }
+    }
+
+    /** Spotify-style "now playing" bars; they rest low while paused. */
+    private void extractNowPlaying(GuiGraphicsExtractor graphics, int x, int centerY, int a) {
+        MediaState state = MediaService.get().state();
+        boolean playing = state != null && state.playing();
+        double time = System.currentTimeMillis() / 1000.0;
+        int color = a | (CoverArt.INSTANCE.accent() & 0xFFFFFF);
+        for (int i = 0; i < 3; i++) {
+            float level = playing ? 0.35f + 0.65f * (float) Math.abs(Math.sin(time * (5.1 + i * 1.7) + i * 1.3)) : 0.3f;
+            int barHeight = Math.max(2, Math.round(10 * level));
+            IslandRendering.shape(graphics, IslandRendering.SOLID, x + i * 4, centerY + 5 - barHeight, 2, barHeight, color);
+        }
     }
 
     private int searchBoxY() {
@@ -591,6 +658,7 @@ public class LibraryScreen extends Screen {
         if (tab == Tab.PLAYLISTS && openPlaylist == null) {
             List<LibraryProvider.Playlist> list = playlists;
             if (index >= 0 && index < list.size()) {
+                press(index);
                 openPlaylist = list.get(index);
                 scroll = 0;
         scrollTarget = 0;
@@ -602,10 +670,16 @@ public class LibraryScreen extends Screen {
         }
         List<LibraryProvider.Track> list = tracks;
         if (index >= 0 && index < list.size()) {
+            press(index);
             play(list.get(index));
             return true;
         }
         return false;
+    }
+
+    private void press(int index) {
+        pressedIndex = index;
+        pressedAt = System.currentTimeMillis();
     }
 
     @Override

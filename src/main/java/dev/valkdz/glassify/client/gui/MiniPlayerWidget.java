@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.media.MediaService;
@@ -46,7 +47,7 @@ public class MiniPlayerWidget extends AbstractWidget {
         if (state == null) {
             return;
         }
-        Font font = Minecraft.getInstance().font;
+        Font font = UiFont.get();
         int x = getX();
         int y = getY();
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, x, y, width, height, 14, 1);
