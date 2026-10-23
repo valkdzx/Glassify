@@ -135,6 +135,50 @@ public final class YandexMusic implements LibraryProvider {
     }
 
     @Override
+    public CompletableFuture<List<Album>> searchAlbums(String query) {
+        return async(() -> {
+            JsonObject result = call("GET", "/search?type=album&page=0&text=" + encode(query), null).getAsJsonObject();
+            return result.get("albums") instanceof JsonObject albums && albums.get("results") instanceof JsonArray found
+                    ? parseAlbums(found) : List.of();
+        });
+    }
+
+    @Override
+    public CompletableFuture<List<Track>> albumTracks(Album album) {
+        return async(() -> {
+            JsonObject result = call("GET", "/albums/" + album.ref() + "/with-tracks", null).getAsJsonObject();
+            List<Track> tracks = new ArrayList<>();
+            // Tracks come in volumes (discs).
+            if (result.get("volumes") instanceof JsonArray volumes) {
+                for (JsonElement volume : volumes) {
+                    tracks.addAll(parseTracks(volume.getAsJsonArray()));
+                }
+            }
+            return tracks;
+        });
+    }
+
+    /** Album objects of /search; package-private for tests. */
+    static List<Album> parseAlbums(JsonArray array) {
+        List<Album> albums = new ArrayList<>();
+        for (JsonElement element : array) {
+            JsonObject album = element.getAsJsonObject();
+            List<String> artists = new ArrayList<>();
+            if (album.get("artists") instanceof JsonArray list) {
+                for (JsonElement artist : list) {
+                    String name = string(artist.getAsJsonObject(), "name");
+                    if (name != null) {
+                        artists.add(name);
+                    }
+                }
+            }
+            albums.add(new Album(string(album, "id"), null, string(album, "title"), String.join(", ", artists),
+                    coverUrl(string(album, "coverUri"))));
+        }
+        return albums;
+    }
+
+    @Override
     public CompletableFuture<List<Track>> search(String query) {
         return async(() -> {
             JsonObject result = call("GET", "/search?type=track&page=0&text=" + encode(query), null).getAsJsonObject();

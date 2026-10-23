@@ -13,6 +13,14 @@ public interface LibraryProvider {
     record Playlist(String ref, String uri, String title, int trackCount, String coverUrl) {
     }
 
+    /** @param ref what the service needs to load the album's tracks; uri plays it as a context (Spotify) */
+    record Album(String ref, String uri, String title, String artists, String coverUrl) {
+        /** The album as a play context, so the player continues through it. */
+        public Playlist asContext() {
+            return new Playlist(ref, uri, title, 0, coverUrl);
+        }
+    }
+
     /** Translation key of the service name. */
     String nameKey();
 
@@ -27,6 +35,14 @@ public interface LibraryProvider {
     CompletableFuture<List<Track>> playlistTracks(Playlist playlist);
 
     CompletableFuture<List<Track>> search(String query);
+
+    default CompletableFuture<List<Album>> searchAlbums(String query) {
+        return CompletableFuture.completedFuture(List.of());
+    }
+
+    default CompletableFuture<List<Track>> albumTracks(Album album) {
+        return CompletableFuture.completedFuture(List.of());
+    }
 
     default boolean hasQueue() {
         return false;
