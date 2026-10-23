@@ -228,7 +228,16 @@ void main() {
 #elif defined(MODE_TEXTURE)
     float radius = min(size.x, size.y) * ARTWORK_RADIUS;
     float d = roundedBox(p, size * 0.5, radius);
-    vec4 result = texture(Sampler0, texCoord0) * vertexColor;
+    // Covers are ~300 px but often drawn at a few dozen pixels, where plain linear filtering aliases badly.
+    // Average a 4x4 grid over the screen pixel's footprint in the texture (a box filter, like a downscaled image).
+    vec2 footprint = fwidth(texCoord0);
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            sum += texture(Sampler0, texCoord0 + ((vec2(float(i), float(j)) + 0.5) / 4.0 - 0.5) * footprint);
+        }
+    }
+    vec4 result = sum / 16.0 * vertexColor;
     result.a *= clamp(0.5 - d, 0.0, 1.0);
 #elif defined(MODE_SHADOW)
     vec2 halfSize = size * 0.5 - SHADOW_MARGIN;
