@@ -55,9 +55,11 @@ public final class DynamicIsland implements HudElement {
         }
     }
 
-    private static final List<Control> controls = new ArrayList<>();
-    private static final Timeline TIMELINE = new Timeline();
-    private static boolean timelineVisible;
+    private final List<Control> controls = new ArrayList<>();
+    private final Timeline timeline = new Timeline();
+    private boolean timelineVisible;
+    /** The Alt overlay while it is open: the island is expanded and takes mouse input through it. */
+    private IslandScreen screen;
     private final IconSwap playIcon = new IconSwap(Icon.PLAY);
     private final HoverAnimation[] controlHover = {new HoverAnimation(), new HoverAnimation(), new HoverAnimation()};
 
@@ -69,9 +71,27 @@ public final class DynamicIsland implements HudElement {
     private long lastPlayingAt;
     private long lastFrame;
 
+    void attach(IslandScreen overlay) {
+        screen = overlay;
+    }
+
+    void detach(IslandScreen overlay) {
+        if (screen == overlay) {
+            screen = null;
+        }
+    }
+
+    private double mouseX() {
+        return screen != null ? screen.mouseX() : -1;
+    }
+
+    private double mouseY() {
+        return screen != null ? screen.mouseY() : -1;
+    }
+
     /** Clicks from {@link IslandScreen}; returns true when a control or the timeline was hit. */
-    public static boolean click(double mouseX, double mouseY) {
-        if (timelineVisible && TIMELINE.mousePressed(mouseX, mouseY)) {
+    boolean click(double mouseX, double mouseY) {
+        if (timelineVisible && timeline.mousePressed(mouseX, mouseY)) {
             return true;
         }
         for (Control control : controls) {
@@ -83,13 +103,13 @@ public final class DynamicIsland implements HudElement {
         return false;
     }
 
-    public static boolean drag(double mouseX) {
-        return TIMELINE.mouseDragged(mouseX);
+    boolean drag(double mouseX) {
+        return timeline.mouseDragged(mouseX);
     }
 
     /** Ends a timeline drag (also when Alt is let go mid-drag) and seeks. */
-    public static boolean release() {
-        return TIMELINE.mouseReleased();
+    boolean release() {
+        return timeline.mouseReleased();
     }
 
     @Override
@@ -105,7 +125,7 @@ public final class DynamicIsland implements HudElement {
         if (state != null && state.playing()) {
             lastPlayingAt = now;
         }
-        boolean expanded = state != null && IslandScreen.isOpen();
+        boolean expanded = state != null && screen != null;
         boolean show = state != null && (expanded || now - lastPlayingAt < PAUSED_LINGER_MS);
         if (state != null) {
             // Keep drawing the last track while fading out.
@@ -172,7 +192,7 @@ public final class DynamicIsland implements HudElement {
         for (int i = 0; i < layout.size(); i++) {
             Control control = layout.get(i);
             // Like iOS the transport buttons have no background; a soft glass bubble fades in on hover.
-            float hover = controlHover[i].update(control.contains(IslandScreen.mouseX(), IslandScreen.mouseY()));
+            float hover = controlHover[i].update(control.contains(mouseX(), mouseY()));
             IslandRendering.hoverBubble(graphics, Math.round(control.x() * scale), Math.round(control.y() * scale),
                     Math.round(control.size() * scale), Math.round(control.size() * scale), hover, controlsAlpha);
         }
@@ -181,8 +201,8 @@ public final class DynamicIsland implements HudElement {
         if (detailAlpha > 0.05f) {
             extractTitle(graphics, font, Math.round(textX), Math.round(coverY + 4), Math.round(textRight), detailAlpha);
             // Same draggable timeline as /player; it only takes input while IslandScreen (Alt) is open.
-            TIMELINE.draw(graphics, font, shown, Math.round(x + 12), Math.round(timelineY), Math.round(width - 24),
-                    (int) IslandScreen.mouseX(), (int) IslandScreen.mouseY(), detailAlpha);
+            timeline.draw(graphics, font, shown, Math.round(x + 12), Math.round(timelineY), Math.round(width - 24),
+                    (int) mouseX(), (int) mouseY(), detailAlpha);
             timelineVisible = detailAlpha > 0.9f;
         }
         if (controlsAlpha > 0.05f) {
