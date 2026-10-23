@@ -28,6 +28,14 @@ public final class GlassifyConfig {
     public float glassBlur = 0.32f;
     /** Glass tint, 0..1: 0 is clear glass, 1 strongly tinted (like the iOS clear / tinted setting). */
     public float glassTint = 0.5f;
+    /** Colour fringing at the glass rim, 0..1 (1 = strong prism effect). */
+    public float glassDispersion = 0.36f;
+    /** Colour saturation of what is seen through the glass, 0..1 (0.5 = slightly boosted). */
+    public float glassSaturation = 0.5f;
+    /** Brightness of the rim light and sheen, 0..1 (0.5 = default, 0 = none). */
+    public float glassRim = 0.5f;
+    /** Shadow under the island and panels, 0..1 (0.5 = default). */
+    public float glassShadow = 0.5f;
     /**
      * Spotify app Client ID for the library (PKCE login, no secret). The app needs the redirect URI
      * http://127.0.0.1:8888/callback; its owner must have Premium while it is in development mode.
@@ -43,6 +51,10 @@ public final class GlassifyConfig {
     public String theme = "liquid_glass";
     /** Draw the mod's text with Inter instead of the Minecraft font. */
     public boolean interFont = false;
+    /** Island placement: "top", "top_left", "top_right", "bottom_left" or "bottom_right" (see IslandPosition). */
+    public String islandPosition = "top";
+    /** Show the album cover in the compact island; off leaves only the equalizer. */
+    public boolean islandCover = true;
     /** Gap between the top of the screen and the island, in GUI pixels. */
     public int islandOffset = 4;
 

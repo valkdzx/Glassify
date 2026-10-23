@@ -27,6 +27,10 @@ public final class Timeline {
     public void draw(GuiGraphicsExtractor graphics, Font font, MediaState state, int x, int y, int width,
                      int mouseX, int mouseY, float alpha) {
         this.y = y;
+        if (!state.hasTimeline()) {
+            barLeft = barRight = Integer.MIN_VALUE / 2;
+            return;
+        }
         long duration = state.durationMs();
         long shown = dragging ? (long) (dragFraction * duration) : state.currentProgress();
         String elapsed = formatTime(shown);

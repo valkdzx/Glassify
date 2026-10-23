@@ -86,5 +86,20 @@
   "glassify.theme.wine": "Вино",
   "glassify.theme.amethyst": "Аметист",
   "glassify.theme.album": "Цвет обложки",
-  "key.glassify.open_player": "Открыть плеер"
+  "key.glassify.open_player": "Открыть плеер",
+  "glassify.settings.tab.glass": "Стекло",
+  "glassify.settings.tab.island": "Остров",
+  "glassify.settings.tab.general": "Общее",
+  "glassify.settings.dispersion": "Призма",
+  "glassify.settings.saturation": "Насыщенность",
+  "glassify.settings.rim": "Блики",
+  "glassify.settings.shadow": "Тень",
+  "glassify.settings.island_cover_on": "Обложка: вкл",
+  "glassify.settings.island_cover_off": "Обложка: выкл",
+  "glassify.settings.position": "Положение: %s",
+  "glassify.position.top": "Сверху по центру",
+  "glassify.position.top_left": "Сверху слева",
+  "glassify.position.top_right": "Сверху справа",
+  "glassify.position.bottom_left": "Снизу слева",
+  "glassify.position.bottom_right": "Снизу справа"
 }

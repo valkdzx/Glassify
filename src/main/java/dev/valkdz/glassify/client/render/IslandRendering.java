@@ -100,16 +100,20 @@ public final class IslandRendering {
         int blurLevel = Math.round(clamp01(blur) * 15);
         int tintLevel = Math.round(clamp01(config.glassTint) * 15);
         int params = corner << 16 | refraction << 8 | blurLevel << 4 | tintLevel;
+        // Integer UV offsets carry the rest (the shader takes the fraction for the shape).
+        float extraU = level(config.glassDispersion) << 4 | level(config.glassSaturation);
+        float extraV = level(config.glassRim);
+        float shadow = clamp01(config.glassShadow) * 2;
 
         shape(graphics, SHADOW_MORPH, x - SHADOW_MARGIN, y - SHADOW_MARGIN + shadowOffset, width + 2 * SHADOW_MARGIN,
-                height + 2 * SHADOW_MARGIN, Math.round(a * (kind == Glass.PANEL ? 0.28f : 0.22f)) << 24 | params);
+                height + 2 * SHADOW_MARGIN, Math.min(255, Math.round(a * shadow * (kind == Glass.PANEL ? 0.28f : 0.22f))) << 24 | params);
         Theme theme = Theme.current();
         if (theme.opaque()) {
-            graphics.blit(LIQUID_OPAQUE, fillTexture(theme.fill()), x, y, 0, 0, width, height, 1, 1, 1, 1, a << 24 | params);
+            graphics.blit(LIQUID_OPAQUE, fillTexture(theme.fill()), x, y, extraU, extraV, width, height, 1, 1, 1, 1, a << 24 | params);
             return;
         }
         Identifier backdrop = Backdrop.prepare() ? Backdrop.ID : solidTexture(BLACK);
-        graphics.blit(kind == Glass.PANEL ? LIQUID_PANEL : LIQUID_ISLAND, backdrop, x, y, 0, 0, width, height,
+        graphics.blit(kind == Glass.PANEL ? LIQUID_PANEL : LIQUID_ISLAND, backdrop, x, y, extraU, extraV, width, height,
                 1, 1, 1, 1, a << 24 | params);
     }
 
@@ -186,6 +190,11 @@ public final class IslandRendering {
     /** Draws a whole texture into the rectangle with rounded corners. */
     public static void roundedTexture(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int size, int color) {
         graphics.blit(ROUNDED_TEXTURE, texture, x, y, 0, 0, size, size, size, size, size, size, color);
+    }
+
+    /** 0..1 to the shader's 4-bit levels. */
+    private static int level(float value) {
+        return Math.round(clamp01(value) * 15);
     }
 
     private static int channel(float value) {

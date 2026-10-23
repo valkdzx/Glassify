@@ -86,5 +86,20 @@
   "glassify.theme.wine": "Wine",
   "glassify.theme.amethyst": "Amethyst",
   "glassify.theme.album": "Album color",
-  "key.glassify.open_player": "Open player"
+  "key.glassify.open_player": "Open player",
+  "glassify.settings.tab.glass": "Glass",
+  "glassify.settings.tab.island": "Island",
+  "glassify.settings.tab.general": "General",
+  "glassify.settings.dispersion": "Prism",
+  "glassify.settings.saturation": "Saturation",
+  "glassify.settings.rim": "Highlights",
+  "glassify.settings.shadow": "Shadow",
+  "glassify.settings.island_cover_on": "Cover: on",
+  "glassify.settings.island_cover_off": "Cover: off",
+  "glassify.settings.position": "Position: %s",
+  "glassify.position.top": "Top center",
+  "glassify.position.top_left": "Top left",
+  "glassify.position.top_right": "Top right",
+  "glassify.position.bottom_left": "Bottom left",
+  "glassify.position.bottom_right": "Bottom right"
 }
