@@ -93,7 +93,15 @@ public final class Backdrop {
                     && texture.getFormat() == source.getFormat()) {
                 return false;
             }
-            releaseTextures();
+            // Closed by hand: AbstractTexture.releaseTextures() only exists since 26.2.
+            if (textureView != null) {
+                textureView.close();
+                textureView = null;
+            }
+            if (texture != null) {
+                texture.close();
+                texture = null;
+            }
             GpuDevice device = RenderSystem.getDevice();
             texture = device.createTexture(() -> "glassify backdrop",
                     GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, source.getFormat(), width, height, 1, 1);
