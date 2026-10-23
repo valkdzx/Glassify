@@ -38,7 +38,7 @@ public class MainClient implements ClientModInitializer {
         });
         IslandRendering.init();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-                dispatcher.register(ClientCommands.literal("player").executes(command -> {
+                dispatcher.register(ClientCommands.literal("glassify").executes(command -> {
                     Minecraft client = command.getSource().getClient();
                     // Chat closes itself after running the command, so open the screen on the next tick.
                     client.schedule(() -> client.gui.setScreen(new PlayerScreen()));
