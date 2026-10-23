@@ -1,5 +1,7 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.GuiText;
+import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
@@ -132,7 +134,7 @@ public class PlayerScreen extends Screen {
             }
         } else {
             float t = Math.min(1, (now - openedAt) / (float) OPEN_MS);
-            panelScale = 0.88f + 0.12f * easeOutBack(t);
+            panelScale = 0.88f + 0.12f * Anim.easeOutBack(t);
             float fadeT = Math.min(1, t * 1.6f);
             alpha = 1 - (1 - fadeT) * (1 - fadeT) * (1 - fadeT);
         }
@@ -141,13 +143,6 @@ public class PlayerScreen extends Screen {
                 widget.setAlpha(alpha);
             }
         }
-    }
-
-    private static float easeOutBack(float t) {
-        float c1 = 1.4f;
-        float c3 = c1 + 1;
-        float x = t - 1;
-        return 1 + c3 * x * x * x + c1 * x * x;
     }
 
     /** Scales everything drawn until {@link #endTransform} around the panel centre. */
@@ -245,12 +240,12 @@ public class PlayerScreen extends Screen {
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
         // The first two lines stop short of the settings gear in the corner.
         int besideGear = infoWidth - 2 * GEAR_SIZE - 8;
-        graphics.text(font, boldEllipsized(title, besideGear), infoX, textY, fade(COLOR_WHITE), false);
+        graphics.text(font, GuiText.bold(font, title, besideGear), infoX, textY, fade(COLOR_WHITE), false);
         if (state.artist() != null) {
-            graphics.text(font, ellipsize(state.artist(), besideGear), infoX, textY + 12, fade(CoverArt.INSTANCE.secondaryText()), false);
+            graphics.text(font, GuiText.plain(font, state.artist(), besideGear), infoX, textY + 12, fade(CoverArt.INSTANCE.secondaryText()), false);
         }
         if (state.album() != null) {
-            graphics.text(font, ellipsize(state.album(), infoWidth), infoX, textY + 24, fade(CoverArt.INSTANCE.secondaryText() & 0xFFFFFF | 0xB0000000), false);
+            graphics.text(font, GuiText.plain(font, state.album(), infoWidth), infoX, textY + 24, fade(CoverArt.INSTANCE.secondaryText() & 0xFFFFFF | 0xB0000000), false);
         }
 
         extractTimeline(graphics, state, mouseX, mouseY);
@@ -284,7 +279,7 @@ public class PlayerScreen extends Screen {
         if (status == null) {
             return;
         }
-        String line = ellipsize(status.text().getString(), PANEL_WIDTH - 2 * PADDING);
+        String line = GuiText.plain(font, status.text().getString(), PANEL_WIDTH - 2 * PADDING);
         graphics.text(font, line, left + PADDING, top + PANEL_HEIGHT - 12, fade(COLOR_ERROR), false);
     }
 
@@ -315,24 +310,4 @@ public class PlayerScreen extends Screen {
         return top + PADDING + 48;
     }
 
-    /** Bold text is a pixel wider per glyph, so measure the styled text, not the plain string. */
-    private Component boldEllipsized(String text, int maxWidth) {
-        Component full = Component.literal(text).withStyle(ChatFormatting.BOLD);
-        if (font.width(full) <= maxWidth) {
-            return full;
-        }
-        String cut = text;
-        while (!cut.isEmpty() && font.width(Component.literal(cut + "...").withStyle(ChatFormatting.BOLD)) > maxWidth) {
-            cut = cut.substring(0, cut.length() - 1);
-        }
-        return Component.literal(cut.stripTrailing() + "...").withStyle(ChatFormatting.BOLD);
-    }
-
-    private String ellipsize(String text, int maxWidth) {
-        if (font.width(text) <= maxWidth) {
-            return text;
-        }
-        String ellipsis = "...";
-        return font.plainSubstrByWidth(text, maxWidth - font.width(ellipsis)) + ellipsis;
-    }
 }

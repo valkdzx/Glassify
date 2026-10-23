@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.render;
 
+import static dev.valkdz.glassify.client.util.Anim.clamp01;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.valkdz.glassify.Glassify;
@@ -168,10 +169,6 @@ public final class IslandRendering {
 
     private static int channel(float value) {
         return Math.round(clamp01(value) * 255);
-    }
-
-    private static float clamp01(float value) {
-        return Math.max(0, Math.min(1, value));
     }
 
     private static Identifier solidTexture(Identifier id) {

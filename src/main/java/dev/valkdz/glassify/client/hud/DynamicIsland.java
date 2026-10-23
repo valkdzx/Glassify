@@ -1,5 +1,7 @@
 package dev.valkdz.glassify.client.hud;
 
+import dev.valkdz.glassify.client.util.GuiText;
+import static dev.valkdz.glassify.client.util.Anim.*;
 import dev.valkdz.glassify.client.gui.CoverArt;
 import dev.valkdz.glassify.client.gui.HoverAnimation;
 import dev.valkdz.glassify.client.gui.IconSwap;
@@ -233,10 +235,10 @@ public final class DynamicIsland implements HudElement {
         if (shown.artist() != null) {
             title += " \u2022 " + shown.artist();
         }
-        graphics.text(font, boldEllipsized(font, title, maxWidth),
+        graphics.text(font, GuiText.bold(font, title, maxWidth),
                 textX, top, withAlpha(0xFFFFFFFF, alpha), false);
         if (shown.album() != null) {
-            graphics.text(font, ellipsize(font, shown.album(), maxWidth), textX, top + 12, withAlpha(CoverArt.INSTANCE.secondaryText(), alpha), false);
+            graphics.text(font, GuiText.plain(font, shown.album(), maxWidth), textX, top + 12, withAlpha(CoverArt.INSTANCE.secondaryText(), alpha), false);
         }
     }
 
@@ -275,40 +277,4 @@ public final class DynamicIsland implements HudElement {
         }
     }
 
-    /** Bold text is a pixel wider per glyph, so measure the styled text, not the plain string. */
-    private static Component boldEllipsized(Font font, String text, int maxWidth) {
-        Component full = Component.literal(text).withStyle(ChatFormatting.BOLD);
-        if (font.width(full) <= maxWidth) {
-            return full;
-        }
-        String cut = text;
-        while (!cut.isEmpty() && font.width(Component.literal(cut + "...").withStyle(ChatFormatting.BOLD)) > maxWidth) {
-            cut = cut.substring(0, cut.length() - 1);
-        }
-        return Component.literal(cut.stripTrailing() + "...").withStyle(ChatFormatting.BOLD);
-    }
-
-    private static String ellipsize(Font font, String text, int maxWidth) {
-        if (font.width(text) <= maxWidth) {
-            return text;
-        }
-        return font.plainSubstrByWidth(text, maxWidth - font.width("...")) + "...";
-    }
-
-    private static float approach(float current, float target, float dt, float speed) {
-        return current + (target - current) * (1 - (float) Math.exp(-speed * dt));
-    }
-
-    private static float lerp(float from, float to, float t) {
-        return from + (to - from) * t;
-    }
-
-    private static float clamp01(float value) {
-        return Math.max(0, Math.min(1, value));
-    }
-
-    private static int withAlpha(int argb, float alpha) {
-        int a = Math.round((argb >>> 24) * clamp01(alpha));
-        return a << 24 | argb & 0xFFFFFF;
-    }
 }

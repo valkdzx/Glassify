@@ -1,5 +1,7 @@
 package dev.valkdz.glassify.client.hud;
 
+import dev.valkdz.glassify.client.util.GuiText;
+import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.gui.RemoteImages;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
@@ -45,13 +47,13 @@ public final class NowPlayingToast implements HudElement {
             return;
         }
         // In with a little overshoot, out with a quick ease-in.
-        float t = age < SLIDE_MS ? easeOutBack(age / (float) SLIDE_MS)
+        float t = age < SLIDE_MS ? Anim.easeOutBack(age / (float) SLIDE_MS, 1.3f)
                 : age > SHOW_MS ? 1 - easeIn((age - SHOW_MS) / (float) SLIDE_MS) : 1;
         float alpha = Math.max(0, Math.min(1, age < SLIDE_MS ? age / (float) SLIDE_MS * 1.5f : t));
 
         Font font = Minecraft.getInstance().font;
         Component label = Component.translatable("glassify.toast.now_playing");
-        Component name = Component.literal(ellipsize(font, title)).withStyle(ChatFormatting.BOLD);
+        Component name = GuiText.bold(font, title, MAX_TEXT);
         int textWidth = Math.max(font.width(label), font.width(name));
         int width = 6 + COVER + 7 + textWidth + 10;
         float x = (graphics.guiWidth() - width) / 2f;
@@ -71,23 +73,6 @@ public final class NowPlayingToast implements HudElement {
         int textX = coverX + COVER + 7;
         graphics.text(font, label, textX, Math.round(y + 5), a | 0xDCDCE0, false);
         graphics.text(font, name, textX, Math.round(y + 15), a | 0xFFFFFF, false);
-    }
-
-    private static String ellipsize(Font font, String text) {
-        if (font.width(Component.literal(text).withStyle(ChatFormatting.BOLD)) <= MAX_TEXT) {
-            return text;
-        }
-        String cut = text;
-        while (cut.length() > 1 && font.width(Component.literal(cut + "...").withStyle(ChatFormatting.BOLD)) > MAX_TEXT) {
-            cut = cut.substring(0, cut.length() - 1);
-        }
-        return cut.stripTrailing() + "...";
-    }
-
-    private static float easeOutBack(float t) {
-        float c1 = 1.3f;
-        float x = t - 1;
-        return 1 + (c1 + 1) * x * x * x + c1 * x * x;
     }
 
     private static float easeIn(float t) {
