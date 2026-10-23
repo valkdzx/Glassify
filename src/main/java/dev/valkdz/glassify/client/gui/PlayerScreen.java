@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.MainClient;
 import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.util.Anim;
@@ -15,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -124,6 +126,16 @@ public class PlayerScreen extends Screen {
     public void removed() {
         service.stopWatching();
         super.removed();
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        // The open-player key (X) toggles: pressed in the player it closes it again.
+        if (MainClient.openPlayer != null && MainClient.openPlayer.matches(event)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(event);
     }
 
     /** Esc and the close key play a short fade-out first; the screen is removed when it ends. */

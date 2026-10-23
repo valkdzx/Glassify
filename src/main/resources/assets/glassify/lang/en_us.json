@@ -85,5 +85,6 @@
   "glassify.theme.forest": "Forest",
   "glassify.theme.wine": "Wine",
   "glassify.theme.amethyst": "Amethyst",
-  "glassify.theme.album": "Album color"
+  "glassify.theme.album": "Album color",
+  "key.glassify.open_player": "Open player"
 }
