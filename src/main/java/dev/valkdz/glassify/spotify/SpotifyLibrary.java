@@ -147,6 +147,68 @@ public final class SpotifyLibrary implements LibraryProvider {
         });
     }
 
+    @Override
+    public boolean hasQueue() {
+        return true;
+    }
+
+    @Override
+    public CompletableFuture<List<Track>> queue() {
+        return async(() -> {
+            List<Track> tracks = new ArrayList<>();
+            JsonObject json = get("/me/player/queue");
+            if (json.get("queue") instanceof JsonArray queue) {
+                for (JsonElement item : queue) {
+                    addTrack(tracks, item);
+                }
+            }
+            return tracks;
+        });
+    }
+
+    /** The track Spotify is playing right now (any device), or null. */
+    public CompletableFuture<Track> currentTrack() {
+        return async(() -> {
+            List<Track> tracks = new ArrayList<>();
+            JsonObject json = get("/me/player/currently-playing");
+            addTrack(tracks, json.get("item"));
+            return tracks.isEmpty() ? null : tracks.getFirst();
+        });
+    }
+
+    /**
+     * Whether the track is in the user's liked songs. Uses the 2026 /me/library endpoints and falls back to the
+     * older per-type /me/tracks routes if those are refused.
+     */
+    public CompletableFuture<Boolean> isLiked(Track track) {
+        return async(() -> {
+            String body;
+            try {
+                body = send("GET", "/me/library/contains?uris=" + encode(track.uri()), null);
+            } catch (SpotifyException e) {
+                body = send("GET", "/me/tracks/contains?ids=" + encode(track.id()), null);
+            }
+            JsonElement result = JsonParser.parseString(body);
+            return result.isJsonArray() && !result.getAsJsonArray().isEmpty() && result.getAsJsonArray().get(0).getAsBoolean();
+        });
+    }
+
+    public CompletableFuture<Void> setLiked(Track track, boolean liked) {
+        return async(() -> {
+            String method = liked ? "PUT" : "DELETE";
+            try {
+                send(method, "/me/library?uris=" + encode(track.uri()), "");
+            } catch (SpotifyException e) {
+                send(method, "/me/tracks?ids=" + encode(track.id()), "");
+            }
+            return null;
+        });
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
     /** Plays inside the playlist or the liked songs when possible, so "next" continues through that list. */
     @Override
     public CompletableFuture<Void> play(Track track, Playlist context, boolean fromLiked) {
