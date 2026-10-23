@@ -26,6 +26,8 @@ public final class SpotifyLibrary implements LibraryProvider {
     private static final String API = "https://api.spotify.com/v1";
     private static final int LIKED_LIMIT = 200;
     private static final int PAGE = 50;
+    private static final int MAX_PLAYLISTS = 200;
+    private static final int MAX_PLAYLIST_TRACKS = 1000;
     private static SpotifyLibrary instance;
 
     private final SpotifyAuth auth = new SpotifyAuth();
@@ -90,7 +92,15 @@ public final class SpotifyLibrary implements LibraryProvider {
     public CompletableFuture<List<Playlist>> playlists() {
         return async(() -> {
             List<Playlist> playlists = new ArrayList<>();
-            for (JsonElement element : get("/me/playlists?limit=" + PAGE).getAsJsonArray("items")) {
+            List<JsonElement> all = new ArrayList<>();
+            for (int offset = 0; offset < MAX_PLAYLISTS; offset += PAGE) {
+                JsonArray items = get("/me/playlists?limit=" + PAGE + "&offset=" + offset).getAsJsonArray("items");
+                items.forEach(all::add);
+                if (items.size() < PAGE) {
+                    break;
+                }
+            }
+            for (JsonElement element : all) {
                 if (!(element instanceof JsonObject playlist)) {
                     continue;
                 }
@@ -109,10 +119,15 @@ public final class SpotifyLibrary implements LibraryProvider {
     public CompletableFuture<List<Track>> playlistTracks(Playlist playlist) {
         return async(() -> {
             List<Track> tracks = new ArrayList<>();
-            JsonObject page = get("/playlists/" + playlist.ref() + "/items?limit=100");
-            for (JsonElement element : page.getAsJsonArray("items")) {
-                JsonObject entry = element.getAsJsonObject();
-                addTrack(tracks, entry.has("item") ? entry.get("item") : entry.get("track"));
+            for (int offset = 0; offset < MAX_PLAYLIST_TRACKS; offset += 100) {
+                JsonArray items = get("/playlists/" + playlist.ref() + "/items?limit=100&offset=" + offset).getAsJsonArray("items");
+                for (JsonElement element : items) {
+                    JsonObject entry = element.getAsJsonObject();
+                    addTrack(tracks, entry.has("item") ? entry.get("item") : entry.get("track"));
+                }
+                if (items.size() < 100) {
+                    break;
+                }
             }
             return tracks;
         });
@@ -225,10 +240,27 @@ public final class SpotifyLibrary implements LibraryProvider {
                 auth.invalidate();
                 continue;
             }
+            if (response.status() == 429 && attempt < 2) {
+                // Rate limited: wait as asked (capped, we're on a background thread) and try again.
+                sleep(Math.clamp(response.retryAfter(), 1, 5) * 1000L);
+                continue;
+            }
+            if (response.status() == 429) {
+                throw new SpotifyException(429, "Spotify is rate limiting requests, try again in a moment");
+            }
             if (response.status() >= 400) {
                 throw new SpotifyException(response.status(), errorMessage(response));
             }
             return response.body().isBlank() ? "{}" : response.body();
+        }
+    }
+
+    private static void sleep(long ms) throws IOException {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted");
         }
     }
 

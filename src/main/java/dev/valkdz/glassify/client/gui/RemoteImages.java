@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -21,6 +22,7 @@ import java.util.concurrent.Executors;
 public final class RemoteImages {
     public static final RemoteImages INSTANCE = new RemoteImages();
     private static final int MAX_IMAGES = 96;
+    private static final long RETRY_MS = 60_000;
 
     private final ExecutorService loader = Executors.newFixedThreadPool(3, runnable -> {
         Thread thread = new Thread(runnable, "Glassify-Images");
@@ -38,7 +40,8 @@ public final class RemoteImages {
         }
     };
     private final Set<String> loading = new HashSet<>();
-    private final Set<String> failed = new HashSet<>();
+    /** url -> when it failed; retried after RETRY_MS so a network hiccup doesn't hide a cover forever. */
+    private final Map<String, Long> failed = new HashMap<>();
     private int counter;
 
     private RemoteImages() {
@@ -49,7 +52,12 @@ public final class RemoteImages {
             return null;
         }
         Identifier id = textures.get(url);
-        if (id == null && !loading.contains(url) && !failed.contains(url)) {
+        Long failedAt = failed.get(url);
+        if (failedAt != null && System.currentTimeMillis() - failedAt > RETRY_MS) {
+            failed.remove(url);
+            failedAt = null;
+        }
+        if (id == null && failedAt == null && !loading.contains(url)) {
             load(url);
         }
         return id;
@@ -67,7 +75,10 @@ public final class RemoteImages {
             loading.remove(url);
             if (error != null) {
                 Glassify.LOGGER.debug("Failed to load image {}", url, error);
-                failed.add(url);
+                if (failed.size() > MAX_IMAGES * 4) {
+                    failed.clear();
+                }
+                failed.put(url, System.currentTimeMillis());
                 return;
             }
             Identifier id = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "remote/" + (counter++));
