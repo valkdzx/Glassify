@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
  */
 public class SettingsScreen extends Screen {
     private static final int PANEL_WIDTH = 280;
-    private static final int PANEL_HEIGHT = 200;
+    private static final int PANEL_HEIGHT = 224;
     private static final int PADDING = 12;
     private static final int ROW = 22;
     private static final long FADE_MS = 220;
@@ -70,6 +70,10 @@ public class SettingsScreen extends Screen {
             dev.valkdz.glassify.media.MediaService.get().changeSource(config.sourceApp);
             button.setMessage(sourceLabel());
         }));
+        addRenderableWidget(new GlassTextButton(x, y + 6 * ROW + 6, w, 20, libraryLabel(), button -> {
+            config.libraryProvider = "yandex".equals(config.libraryProvider) ? "spotify" : "yandex";
+            button.setMessage(libraryLabel());
+        }));
         addRenderableWidget(new GlassTextButton(left + (PANEL_WIDTH - 90) / 2, top + PANEL_HEIGHT - 28, 90, 20,
                 Component.translatable("gui.done"), button -> onClose()));
     }
@@ -84,6 +88,11 @@ public class SettingsScreen extends Screen {
     public void onClose() {
         config.save();
         minecraft.gui.setScreen(parent);
+    }
+
+    private Component libraryLabel() {
+        return Component.translatable("glassify.settings.library", Component.translatable(
+                "yandex".equals(config.libraryProvider) ? "glassify.settings.source.yandex" : "glassify.settings.source.spotify"));
     }
 
     private Component sourceLabel() {

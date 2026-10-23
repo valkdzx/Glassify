@@ -63,5 +63,7 @@
   "glassify.library.copy_link": "Скопировать ссылку",
   "glassify.library.waiting_browser": "Разрешите доступ в браузере...",
   "glassify.library.read_only": "Для этого сервиса запуск треков отсюда недоступен",
-  "glassify.library.starting": "Запускаю: %s"
+  "glassify.library.starting": "Запускаю: %s",
+  "glassify.settings.library": "Библиотека: %s",
+  "glassify.toast.now_playing": "Сейчас играет"
 }
