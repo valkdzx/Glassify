@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.lyrics;
 
+import dev.valkdz.glassify.Workers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -15,8 +16,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,11 +33,6 @@ public final class Lyrics {
     public record Line(long timeMs, String text) {
     }
 
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "Glassify-Lyrics");
-        thread.setDaemon(true);
-        return thread;
-    });
     private final Map<String, List<Line>> cache = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, List<Line>> eldest) {
@@ -76,7 +70,7 @@ public final class Lyrics {
                 synchronized (this) {
                     pending.remove(key);
                 }
-            }, worker));
+            }, Workers.IO));
         }
         return null;
     }

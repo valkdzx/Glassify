@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.yandex;
 
+import dev.valkdz.glassify.Workers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -14,8 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Read-only access to a Yandex Music library through the unofficial api.music.yandex.net (the API the
@@ -28,11 +27,6 @@ public final class YandexMusic implements LibraryProvider {
 
 
     private final YandexAuth auth = new YandexAuth();
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "Glassify-Yandex");
-        thread.setDaemon(true);
-        return thread;
-    });
     private volatile String uid;
     private volatile String displayName;
 
@@ -163,7 +157,7 @@ public final class YandexMusic implements LibraryProvider {
             } catch (IOException e) {
                 throw new RuntimeException(e.getMessage(), e);
             }
-        }, worker);
+        }, Workers.IO);
     }
 
     /** The account uid is needed for library URLs; fetched once per login. */

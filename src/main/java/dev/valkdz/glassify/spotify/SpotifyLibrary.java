@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.spotify;
 
+import dev.valkdz.glassify.Workers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -15,8 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Spotify library through the official Web API. Browsing works for any account; starting a track uses
@@ -31,11 +30,6 @@ public final class SpotifyLibrary implements LibraryProvider {
     private static SpotifyLibrary instance;
 
     private final SpotifyAuth auth = new SpotifyAuth();
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "Glassify-Spotify");
-        thread.setDaemon(true);
-        return thread;
-    });
     private volatile String userId;
 
     public static synchronized SpotifyLibrary get() {
@@ -284,7 +278,7 @@ public final class SpotifyLibrary implements LibraryProvider {
             } catch (IOException e) {
                 throw new RuntimeException(e.getMessage(), e);
             }
-        }, worker);
+        }, Workers.IO);
     }
 
     private JsonObject get(String path) throws IOException {

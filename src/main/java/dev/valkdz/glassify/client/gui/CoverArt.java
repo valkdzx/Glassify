@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.Workers;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
@@ -19,8 +20,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Turns the thumbnail Windows reports (PNG or JPEG) into a texture. Decoding goes through stb directly
@@ -32,11 +31,6 @@ public final class CoverArt {
     private static final int DEFAULT_ACCENT = 0xFF1DB954;
     private static final float CROSSFADE_MS = 350;
 
-    private static final ExecutorService DECODER = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "Glassify-Covers");
-        thread.setDaemon(true);
-        return thread;
-    });
 
     private MediaService.Thumbnail current;
     private MediaService.Thumbnail loading;
@@ -89,7 +83,7 @@ public final class CoverArt {
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
-        }, DECODER).whenComplete((image, error) -> Minecraft.getInstance().execute(() -> {
+        }, Workers.IO).whenComplete((image, error) -> Minecraft.getInstance().execute(() -> {
             if (thumbnail != loading) {
                 // A newer track arrived while this one was decoding.
                 if (image != null) {

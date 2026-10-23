@@ -1,13 +1,12 @@
 package dev.valkdz.glassify.media;
 
+import dev.valkdz.glassify.Workers;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
 import java.util.Objects;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -31,11 +30,6 @@ public final class MediaService {
     }
 
     private final WindowsMediaBridge bridge;
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "Glassify-Scheduler");
-        thread.setDaemon(true);
-        return thread;
-    });
 
     private volatile Connection connection;
     private volatile String failure;
@@ -111,6 +105,11 @@ public final class MediaService {
     public void startWatching() {
         guiOpen = true;
         updateWatching();
+    }
+
+    /** Stops the Windows media thread (and its spectrum capture) when the game closes. */
+    public void shutdown() {
+        bridge.stop();
     }
 
     public void stopWatching() {
@@ -209,7 +208,7 @@ public final class MediaService {
         if (volumeTask != null) {
             volumeTask.cancel(false);
         }
-        volumeTask = scheduler.schedule(() -> bridge.setVolume(clamped), 60, TimeUnit.MILLISECONDS);
+        volumeTask = Workers.SCHEDULER.schedule(() -> bridge.setVolume(clamped), 60, TimeUnit.MILLISECONDS);
     }
 
     private void applyOptimistic(MediaState predicted) {
@@ -279,7 +278,7 @@ public final class MediaService {
             if (restarts++ < MAX_RESTARTS) {
                 Glassify.LOGGER.warn("Windows media connection failed ({}), retrying", message);
                 connection = Connection.STARTING;
-                scheduler.schedule(bridge::start, 2, TimeUnit.SECONDS);
+                Workers.SCHEDULER.schedule(bridge::start, 2, TimeUnit.SECONDS);
             } else {
                 connection = Connection.FAILED;
                 failure = message;
