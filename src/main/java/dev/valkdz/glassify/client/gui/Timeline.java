@@ -31,8 +31,11 @@ public final class Timeline {
         long shown = dragging ? (long) (dragFraction * duration) : state.currentProgress();
         String elapsed = formatTime(shown);
         String remaining = "-" + formatTime(Math.max(0, duration - shown));
-        barLeft = x + font.width(elapsed) + 6;
-        barRight = x + width - font.width(remaining) - 6;
+        // Digits differ in width (Inter has no fixed-width figures here), so the bar is laid out for the widest
+        // time this track can show; otherwise it would shift every second.
+        int slot = timeSlotWidth(font, duration);
+        barLeft = x + slot + 6;
+        barRight = x + width - slot - font.width("-") - 6;
 
         boolean seekable = state.canSeek() && duration > 0;
         float h = hover.update(seekable && (dragging || contains(mouseX, mouseY)));
@@ -107,6 +110,17 @@ public final class Timeline {
 
     private double fractionAt(double mouseX) {
         return Math.clamp((mouseX - barLeft) / Math.max(1, barRight - barLeft), 0.0, 1.0);
+    }
+
+    /** Width of the longest time for this duration, every digit taken as the widest one. */
+    private static int timeSlotWidth(Font font, long durationMs) {
+        String widest = "0";
+        for (char digit = '1'; digit <= '9'; digit++) {
+            if (font.width(String.valueOf(digit)) > font.width(widest)) {
+                widest = String.valueOf(digit);
+            }
+        }
+        return font.width(formatTime(durationMs).replaceAll("[0-9]", widest));
     }
 
     public static String formatTime(long ms) {
