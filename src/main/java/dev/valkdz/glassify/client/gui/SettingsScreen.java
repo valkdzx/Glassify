@@ -193,7 +193,7 @@ public class SettingsScreen extends Screen {
     private void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int a = Math.round(255 * alpha());
-        graphics.text(font, title.copy().withStyle(ChatFormatting.BOLD), left + PADDING, top + 9, a << 24 | 0xFFFFFF, false);
+        graphics.text(font, UiFont.bold(title.copy()), left + PADDING, top + 9, a << 24 | 0xFFFFFF, false);
         graphics.horizontalLine(left + 8, left + PANEL_WIDTH - 9, top + 20, Math.round(0x30 * alpha()) << 24 | 0xFFFFFF);
     }
 

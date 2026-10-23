@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.lyrics.Lyrics;
@@ -41,11 +42,11 @@ public final class LyricLine {
         String text = current >= 0 ? lines.get(current).text() : "";
         float t = Math.min(1, (System.currentTimeMillis() - changedAt) / (float) FADE_MS);
         if (t < 1 && !previous.isEmpty()) {
-            graphics.centeredText(font, Component.literal(GuiText.plain(font, previous, maxWidth)), centerX,
+            UiFont.centered(graphics, font, Component.literal(GuiText.plain(font, previous, maxWidth)), centerX,
                     Math.round(y - 4 * t), Anim.withAlpha(0xFFFFFFFF, (1 - t) * alpha));
         }
         if (!text.isEmpty()) {
-            graphics.centeredText(font, Component.literal(GuiText.plain(font, text, maxWidth)), centerX,
+            UiFont.centered(graphics, font, Component.literal(GuiText.plain(font, text, maxWidth)), centerX,
                     Math.round(y + 4 * (1 - t)), Anim.withAlpha(0xFFFFFFFF, t * alpha));
         }
     }
