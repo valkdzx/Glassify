@@ -70,9 +70,13 @@ public class SettingsScreen extends Screen {
             dev.valkdz.glassify.media.MediaService.get().changeSource(config.sourceApp);
             button.setMessage(sourceLabel());
         }));
-        addRenderableWidget(new GlassTextButton(x, y + 7 * ROW + 6, w, 20, lyricsLabel(), button -> {
+        addRenderableWidget(new GlassTextButton(x, y + 7 * ROW + 6, w / 2 - 4, 20, lyricsLabel(), button -> {
             config.showLyrics = !config.showLyrics;
             button.setMessage(lyricsLabel());
+        }));
+        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y + 7 * ROW + 6, w / 2 - 4, 20, coverLabel(), button -> {
+            config.coverBackground = !config.coverBackground;
+            button.setMessage(coverLabel());
         }));
         addRenderableWidget(new GlassTextButton(x, y + 6 * ROW + 6, w, 20, libraryLabel(), button -> {
             config.libraryProvider = "yandex".equals(config.libraryProvider) ? "spotify" : "yandex";
@@ -92,6 +96,10 @@ public class SettingsScreen extends Screen {
     public void onClose() {
         config.save();
         minecraft.gui.setScreen(parent);
+    }
+
+    private Component coverLabel() {
+        return Component.translatable(config.coverBackground ? "glassify.settings.cover_bg_on" : "glassify.settings.cover_bg_off");
     }
 
     private Component lyricsLabel() {

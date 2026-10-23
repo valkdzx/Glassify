@@ -34,6 +34,8 @@ public final class IslandRendering {
     public static final RenderPipeline SHADOW = register("shadow", "MODE_SHADOW");
     public static final RenderPipeline SOLID = register("solid", "MODE_SOLID");
     public static final RenderPipeline ROUNDED_TEXTURE = register("rounded_texture", "MODE_TEXTURE");
+    /** Blurred album cover behind a panel; the corner ratio matches the /player panel (14 px on 156 px). */
+    public static final RenderPipeline COVER_BACKGROUND = register("cover_background", "MODE_COVER_BG", "CORNER_RATIO", 0.18f);
 
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "white");
     /** Stand-in backdrop while no world copy exists: the glass then looks like dark smoked glass. */
@@ -160,6 +162,12 @@ public final class IslandRendering {
     /** Soft shadow under a stadium shape at the given rectangle. */
     public static void shadow(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
         shape(graphics, SHADOW, x - SHADOW_MARGIN, y - SHADOW_MARGIN, width + 2 * SHADOW_MARGIN, height + 2 * SHADOW_MARGIN, color);
+    }
+
+    /** Draws a texture stretched over the rectangle, heavily blurred and masked to a rounded panel. */
+    public static void coverBackground(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height, float alpha) {
+        graphics.blit(COVER_BACKGROUND, texture, x, y, 0, 0, width, height, width, height, width, height,
+                Math.round(clamp01(alpha) * 255) << 24 | 0xFFFFFF);
     }
 
     /** Draws a whole texture into the rectangle with rounded corners. */

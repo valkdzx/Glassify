@@ -60,6 +60,11 @@ public final class CoverArt {
         return 0xF0000000 | r << 16 | g << 8 | b;
     }
 
+    /** The texture of the current cover (no crossfade), or null. Must be called on the render thread. */
+    public Identifier current(MediaService.Thumbnail thumbnail) {
+        return get(thumbnail);
+    }
+
     /** A bright version of the cover's average color, used to tint the visualizer. */
     public int accent() {
         return accent;

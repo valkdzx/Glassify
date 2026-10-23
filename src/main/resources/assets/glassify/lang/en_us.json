@@ -70,5 +70,7 @@
   "key.glassify.next": "Next track",
   "key.glassify.previous": "Previous track",
   "glassify.settings.lyrics_on": "Lyrics: on",
-  "glassify.settings.lyrics_off": "Lyrics: off"
+  "glassify.settings.lyrics_off": "Lyrics: off",
+  "glassify.settings.cover_bg_on": "Cover glow: on",
+  "glassify.settings.cover_bg_off": "Cover glow: off"
 }
