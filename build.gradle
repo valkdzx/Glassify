@@ -13,6 +13,7 @@ base {
 
 
 repositories {
+    mavenCentral()
     // Add repositories to retrieve artifacts from in here.
     // You should only use this when depending on other mods because
     // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
@@ -26,6 +27,12 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Linux media (MPRIS) over D-Bus; pure Java (JDK unix sockets), bundled into the mod jar.
+    implementation "com.github.hypfvieh:dbus-java-core:${project.dbus_java_version}"
+    implementation "com.github.hypfvieh:dbus-java-transport-native-unixsocket:${project.dbus_java_version}"
+    include "com.github.hypfvieh:dbus-java-core:${project.dbus_java_version}"
+    include "com.github.hypfvieh:dbus-java-transport-native-unixsocket:${project.dbus_java_version}"
 
     testImplementation platform("org.junit:junit-bom:5.11.4")
     testImplementation "org.junit.jupiter:junit-jupiter"

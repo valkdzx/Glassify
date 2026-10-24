@@ -170,19 +170,6 @@ public final class SmtcClient implements AutoCloseable {
         }
     }
 
-    /** A readable name for an app id: "chrome.exe" -> "Chrome", "Microsoft.ZuneMusic_...!Microsoft.ZuneMusic" -> "ZuneMusic". */
-    public static String displayName(String appId) {
-        String name = processName(appId);
-        if (name == null || name.isEmpty()) {
-            return "?";
-        }
-        int dot = name.lastIndexOf('.');
-        if (dot >= 0 && dot < name.length() - 1) {
-            name = name.substring(dot + 1);
-        }
-        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
-    }
-
     public String appId(Pointer session) {
         return WinRt.getString(session, SESSION_GET_APP_ID, "SourceAppUserModelId");
     }

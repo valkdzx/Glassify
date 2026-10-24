@@ -13,7 +13,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Glue between the GUI and the Windows media bridge. Commands update the shown state right away
+ * Glue between the GUI and the system media bridge (Windows or Linux). Commands update the shown state right away
  * (optimistically) and the bridge confirms them a moment later.
  */
 public final class MediaService {
@@ -31,7 +31,7 @@ public final class MediaService {
     public record Thumbnail(String key, byte[] data) {
     }
 
-    private final WindowsMediaBridge bridge;
+    private final MediaBridge bridge;
 
     private volatile Connection connection;
     private volatile String failure;
@@ -48,8 +48,14 @@ public final class MediaService {
     private ScheduledFuture<?> volumeTask;
 
     private MediaService(GlassifyConfig config) {
-        connection = Util.getPlatform() == Util.OS.WINDOWS ? Connection.IDLE : Connection.UNSUPPORTED;
-        bridge = new WindowsMediaBridge(config.sourceApp, Math.max(100, config.pollIntervalMs), new BridgeListener());
+        int interval = Math.max(100, config.pollIntervalMs);
+        // Windows media (SMTC) on Windows, MPRIS over D-Bus on Linux; other systems have no bridge yet.
+        bridge = switch (Util.getPlatform()) {
+            case WINDOWS -> new WindowsMediaBridge(config.sourceApp, interval, new BridgeListener());
+            case LINUX -> new LinuxMediaBridge(config.sourceApp, interval, new BridgeListener());
+            default -> new UnsupportedBridge();
+        };
+        connection = bridge instanceof UnsupportedBridge ? Connection.UNSUPPORTED : Connection.IDLE;
     }
 
     public static synchronized void init() {
@@ -250,7 +256,7 @@ public final class MediaService {
         status = new Status(text, System.currentTimeMillis());
     }
 
-    private final class BridgeListener implements WindowsMediaBridge.Listener {
+    private final class BridgeListener implements MediaBridge.Listener {
         @Override
         public void onReady() {
             connection = Connection.READY;
