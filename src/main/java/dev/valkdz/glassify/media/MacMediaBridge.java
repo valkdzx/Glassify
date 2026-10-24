@@ -225,7 +225,12 @@ public final class MacMediaBridge implements MediaBridge {
             if (command != null) {
                 if (player != null) {
                     try {
-                        osascript("tell application \"" + player.app + "\" to " + command.script(player));
+                        // "tell application" launches the app if it isn't running, so guard every command the same
+                        // way poll() guards its reads - otherwise a command still in flight after the user quits
+                        // the player (e.g. the debounced volume write) silently relaunches it.
+                        osascript("if application \"" + player.app + "\" is running then\n"
+                                + "  tell application \"" + player.app + "\" to " + command.script(player) + "\n"
+                                + "end if");
                     } catch (IOException e) {
                         Glassify.LOGGER.debug("AppleScript command failed", e);
                         listener.onError(e.getMessage());
