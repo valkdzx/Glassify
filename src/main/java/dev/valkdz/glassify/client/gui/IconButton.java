@@ -16,6 +16,7 @@ public class IconButton extends AbstractButton {
     private final IconSwap icon;
     private boolean highlighted;
     private final HoverAnimation hover = new HoverAnimation();
+    private PressAnimation press = new PressAnimation(false);
 
     public IconButton(int x, int y, int size, Icon icon, Component narration, Runnable action) {
         super(x, y, size, size, narration);
@@ -28,19 +29,26 @@ public class IconButton extends AbstractButton {
         this.icon.set(icon);
     }
 
+    /** Bounce up instead of dipping when pressed (the heart). */
+    public IconButton popOnPress() {
+        press = new PressAnimation(true);
+        return this;
+    }
+
     public void setHighlighted(boolean highlighted) {
         this.highlighted = highlighted;
     }
 
     @Override
     public void onPress(InputWithModifiers input) {
+        press.press();
         action.run();
     }
 
     @Override
     protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         float h = hover.update(isHovered() && active);
-        IslandRendering.beginHoverScale(graphics, getX() + width / 2f, getY() + height / 2f, h);
+        IslandRendering.beginScale(graphics, getX() + width / 2f, getY() + height / 2f, (1 + 0.1f * h) * press.scale());
         IslandRendering.glassButton(graphics, getX(), getY(), width, height, h, active, alpha);
         int base = !active ? COLOR_INACTIVE : highlighted ? COLOR_HIGHLIGHT : COLOR_NORMAL;
         // Follow the widget alpha so the icons fade with their screen.

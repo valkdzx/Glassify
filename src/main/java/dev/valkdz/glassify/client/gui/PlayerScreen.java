@@ -52,6 +52,9 @@ public class PlayerScreen extends Screen {
     private int infoWidth;
     private final Timeline timeline = new Timeline();
     private final LyricsPanel lyricsPanel = new LyricsPanel();
+    private final Transition lyricsSlide = new Transition(320);
+    private float slideOffset;
+    private int ghostLyricsX = Integer.MIN_VALUE;
     /** The lyrics panel right of the player (when lyrics are on in the settings). */
     private boolean lyricsShown;
     private int lyricsX;
@@ -114,12 +117,19 @@ public class PlayerScreen extends Screen {
                     top + PADDING - 2, GEAR_SIZE, Icon.LYRICS, Component.translatable("glassify.library.lyrics"), () -> {
                         GlassifyConfig.get().lyricsPanel = !GlassifyConfig.get().lyricsPanel;
                         GlassifyConfig.get().save();
+                        // Slide the player from where it was to its new place; a closed panel fades out in place.
+                        int oldLeft = left;
+                        int oldLyricsX = lyricsX;
+                        boolean wasShown = lyricsShown;
                         rebuildWidgets();
+                        slideOffset = oldLeft - left;
+                        ghostLyricsX = wasShown && !lyricsShown ? oldLyricsX : Integer.MIN_VALUE;
+                        lyricsSlide.start();
                     }));
             lyricsButton.setHighlighted(lyricsShown);
         }
         likeButton = addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 3 * GEAR_SIZE - 8, top + PADDING - 2, GEAR_SIZE,
-                Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle));
+                Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle).popOnPress());
         // The list icon opens the library, the gear all settings.
         addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 2 * GEAR_SIZE - 4, top + PADDING - 2, GEAR_SIZE,
                 Icon.LIBRARY, Component.translatable("glassify.library.title"),
@@ -162,9 +172,22 @@ public class PlayerScreen extends Screen {
     private void beginTransform(GuiGraphicsExtractor graphics) {
         float total = PANEL_WIDTH + (lyricsShown ? LYRICS_GAP + LyricsPanel.WIDTH : 0);
         animation.begin(graphics, left + total / 2f, top + PANEL_HEIGHT / 2f);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(currentSlide(), 0);
+    }
+
+    /** Offset of the player while it slides to its new place after the lyrics panel was toggled. */
+    private float currentSlide() {
+        return slideOffset * (1 - lyricsSlide.value());
+    }
+
+    /** The lyrics panel fades in after being turned on. */
+    private float lyricsAlpha() {
+        return lyricsShown ? alpha * lyricsSlide.value(ghostLyricsX == Integer.MIN_VALUE ? 80 : 0) : 0;
     }
 
     private void endTransform(GuiGraphicsExtractor graphics) {
+        graphics.pose().popMatrix();
         animation.end(graphics);
     }
 
@@ -222,11 +245,19 @@ public class PlayerScreen extends Screen {
             IslandRendering.coverBackground(graphics, cover, left, top, PANEL_WIDTH, PANEL_HEIGHT, 0.55f * alpha);
         }
         if (lyricsShown) {
+            float panelAlpha = lyricsAlpha();
             IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT,
-                    PANEL_RADIUS, alpha);
+                    PANEL_RADIUS, panelAlpha);
             if (cover != null) {
-                IslandRendering.coverBackground(graphics, cover, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT, 0.45f * alpha);
+                IslandRendering.coverBackground(graphics, cover, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT, 0.45f * panelAlpha);
             }
+        } else if (ghostLyricsX != Integer.MIN_VALUE && !lyricsSlide.done(0)) {
+            // The closed panel stays where it was (undo the slide) and fades out.
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(-currentSlide(), 0);
+            IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, ghostLyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT,
+                    PANEL_RADIUS, alpha * (1 - lyricsSlide.value()));
+            graphics.pose().popMatrix();
         }
         endTransform(graphics);
     }
@@ -237,7 +268,8 @@ public class PlayerScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         extractPlayer(graphics, mouseX, mouseY);
         if (lyricsShown) {
-            lyricsPanel.draw(graphics, font, service.state(), lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT, mouseX, mouseY, alpha);
+            lyricsPanel.draw(graphics, font, service.state(), lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT, mouseX, mouseY,
+                    lyricsAlpha());
         }
         extractStatusLine(graphics);
         endTransform(graphics);
