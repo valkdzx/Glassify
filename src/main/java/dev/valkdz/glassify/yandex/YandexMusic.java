@@ -158,6 +158,21 @@ public final class YandexMusic implements LibraryProvider {
         });
     }
 
+    /** The artist's picture, popular tracks and albums, all from one brief-info call. */
+    @Override
+    public CompletableFuture<ArtistPage> artistPage(Artist artist) {
+        return async(() -> {
+            JsonObject info = call("GET", "/artists/" + artist.ref() + "/brief-info", null).getAsJsonObject();
+            String image = null;
+            if (info.get("artist") instanceof JsonObject details && details.get("cover") instanceof JsonObject cover) {
+                image = coverUrl(string(cover, "uri"));
+            }
+            List<Track> top = info.get("popularTracks") instanceof JsonArray popular ? parseTracks(popular) : List.of();
+            List<Album> albums = info.get("albums") instanceof JsonArray found ? parseAlbums(found) : List.of();
+            return new ArtistPage(artist, image, top, albums);
+        });
+    }
+
     /** Album objects of /search; package-private for tests. */
     static List<Album> parseAlbums(JsonArray array) {
         List<Album> albums = new ArrayList<>();
@@ -245,12 +260,26 @@ public final class YandexMusic implements LibraryProvider {
                     }
                 }
             }
+            List<Artist> artistList = new ArrayList<>();
+            if (track.get("artists") instanceof JsonArray list) {
+                for (JsonElement artist : list) {
+                    JsonObject object = artist.getAsJsonObject();
+                    if (string(object, "id") != null && string(object, "name") != null) {
+                        artistList.add(new Artist(string(object, "id"), string(object, "name")));
+                    }
+                }
+            }
+            Album album = null;
             String cover = string(track, "coverUri");
-            if (cover == null && track.get("albums") instanceof JsonArray albums && !albums.isEmpty()) {
-                cover = string(albums.get(0).getAsJsonObject(), "coverUri");
+            if (track.get("albums") instanceof JsonArray albums && !albums.isEmpty()) {
+                JsonObject first = albums.get(0).getAsJsonObject();
+                if (cover == null) {
+                    cover = string(first, "coverUri");
+                }
+                album = parseAlbums(albums).getFirst();
             }
             tracks.add(new Track(string(track, "id"), null, string(track, "title"), String.join(", ", artists),
-                    track.has("durationMs") ? track.get("durationMs").getAsLong() : 0, coverUrl(cover)));
+                    track.has("durationMs") ? track.get("durationMs").getAsLong() : 0, coverUrl(cover), artistList, album));
         }
         return tracks;
     }

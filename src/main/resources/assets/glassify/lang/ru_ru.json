@@ -108,5 +108,8 @@
   "glassify.library.tracks": "Треки",
   "glassify.library.media": "Медиатека",
   "glassify.library.search_prompt": "Начните вводить запрос",
-  "glassify.library.nothing_playing": "Ничего не играет"
+  "glassify.library.nothing_playing": "Ничего не играет",
+  "glassify.library.artist": "Исполнитель",
+  "glassify.library.popular": "Популярные треки",
+  "glassify.library.discography": "Дискография"
 }

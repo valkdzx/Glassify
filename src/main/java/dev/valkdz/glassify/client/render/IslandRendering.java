@@ -26,6 +26,8 @@ public final class IslandRendering {
     public static final RenderPipeline GLASS = register("glass", "MODE_GLASS");
     /** Rounded-square glass for buttons. */
     public static final RenderPipeline GLASS_BUTTON = register("glass_button", "MODE_GLASS", "CORNER_RATIO", 0.55f);
+    /** Glass bubble with a per-draw corner radius (red channel), for large areas like sidebars. */
+    public static final RenderPipeline GLASS_RECT = register("glass_rect", "MODE_GLASS", "DYNAMIC_CORNER", null);
     /** Liquid glass with per-draw corner, refraction and blur (packed into the vertex color, see the shader). */
     public static final RenderPipeline LIQUID_ISLAND = register("liquid_island", "MODE_LIQUID", "DYNAMIC_CORNER", null);
     public static final RenderPipeline LIQUID_PANEL = register("liquid_panel", "MODE_LIQUID", "DYNAMIC_CORNER", null,
@@ -146,6 +148,15 @@ public final class IslandRendering {
         // Hovering brightens the bubble; callers scale the whole button with beginHoverScale.
         float base = !active ? 0x10 : 0x24 + (0x4A - 0x24) * h;
         shape(graphics, GLASS_BUTTON, x, y, width, height, Math.round(base * clamp01(alpha)) << 24 | 0xFFFFFF);
+    }
+
+    /** Translucent glass area with a fixed corner {@code radius} (GUI or physical pixels, same space as the rest). */
+    public static void glassRect(GuiGraphicsExtractor graphics, int x, int y, int width, int height, float radius, float alpha) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        int corner = channel(radius / (Math.min(width, height) / 2f));
+        shape(graphics, GLASS_RECT, x, y, width, height, Math.round(0x24 * clamp01(alpha)) << 24 | corner << 16);
     }
 
     /**

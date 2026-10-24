@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.util.Anim;
@@ -57,12 +58,45 @@ public class LibraryScreen extends Screen {
     private static final int NOW_PLAYING_WIDTH = 10;
 
     /** What the middle shows. */
-    private enum Kind { LIKED, QUEUE, PLAYLIST, ALBUM, SEARCH }
+    private enum Kind { LIKED, QUEUE, PLAYLIST, ALBUM, ARTIST, SEARCH }
 
-    private record View(Kind kind, LibraryProvider.Playlist playlist, LibraryProvider.Album album) {
+    private record View(Kind kind, LibraryProvider.Playlist playlist, LibraryProvider.Album album, LibraryProvider.Artist artist) {
         static View of(Kind kind) {
-            return new View(kind, null, null);
+            return new View(kind, null, null, null);
         }
+
+        static View playlist(LibraryProvider.Playlist playlist) {
+            return new View(Kind.PLAYLIST, playlist, null, null);
+        }
+
+        static View album(LibraryProvider.Album album) {
+            return new View(Kind.ALBUM, null, album, null);
+        }
+
+        static View artist(LibraryProvider.Artist artist) {
+            return new View(Kind.ARTIST, null, null, artist);
+        }
+    }
+
+    /** A clickable area of the list, collected while drawing (later ones win, so links beat their row). */
+    private record Link(int x0, int y0, int x1, int y1, Runnable action) {
+        boolean contains(double x, double y) {
+            return x >= x0 && x < x1 && y >= y0 && y < y1;
+        }
+    }
+
+    /** One piece of the scrolling list: a section label, album cards or tracks. */
+    private sealed interface Block permits LabelBlock, CardsBlock, TracksBlock {
+    }
+
+    private record LabelBlock(Component text) implements Block {
+    }
+
+    /** @param wrap a grid (discography) instead of a single row (search) */
+    private record CardsBlock(List<LibraryProvider.Album> albums, boolean wrap) implements Block {
+    }
+
+    private record TracksBlock(List<LibraryProvider.Track> tracks) implements Block {
     }
 
     private final Screen parent;
@@ -70,8 +104,11 @@ public class LibraryScreen extends Screen {
     private final MediaService service = MediaService.get();
     private LibraryProvider provider;
     private View view = View.of(Kind.LIKED);
-    /** Where an album opened from the search returns to. */
-    private View back;
+    /** Views to go back to (an album or artist opened from a list); the sidebar starts over. */
+    private final java.util.ArrayDeque<View> history = new java.util.ArrayDeque<>();
+    private final List<Link> links = new java.util.ArrayList<>();
+    private volatile LibraryProvider.ArtistPage artistPage;
+    private LibraryProvider.Track pressedTrack;
 
     private volatile List<LibraryProvider.Track> tracks = List.of();
     private volatile List<LibraryProvider.Album> albums = List.of();
@@ -108,7 +145,6 @@ public class LibraryScreen extends Screen {
     private final Timeline timeline = new Timeline();
     private EditBox searchBox;
     private String loginError;
-    private int pressedIndex = -1;
     private long pressedAt;
 
     private IconButton shuffleButton;
@@ -149,7 +185,7 @@ public class LibraryScreen extends Screen {
         if (configured != provider) {
             provider = configured;
             view = View.of(Kind.LIKED);
-            back = null;
+            history.clear();
             tracks = List.of();
             albums = List.of();
             playlists = List.of();
@@ -170,7 +206,7 @@ public class LibraryScreen extends Screen {
         searchBox = addRenderableWidget(new EditBox(font, searchX + 8, top + 11, searchWidth - 16, 12,
                 Component.translatable("glassify.library.search")));
         searchBox.setBordered(false);
-        searchBox.setHint(Component.translatable("glassify.library.search_hint"));
+        // The hint is drawn by the screen (vanilla's has a heavy shadow).
         searchBox.setMaxLength(100);
         searchBox.setValue(query);
         searchBox.setResponder(this::onSearchChanged);
@@ -187,11 +223,9 @@ public class LibraryScreen extends Screen {
                     playlistsRequest = null;
                     rebuildWidgets();
                 }));
-        if (back != null && view.kind() == Kind.ALBUM) {
-            addRenderableWidget(new GlassTextButton(contentLeft, top + TOP_BAR + 2, 18, 18, Component.literal("‹"), b -> {
-                open(back);
-                back = null;
-            }));
+        if (!history.isEmpty()) {
+            addRenderableWidget(new GlassTextButton(contentLeft, top + TOP_BAR + 2, 18, 18, Component.literal("‹"),
+                    b -> show(history.pop())));
         }
 
         if (playlistsRequest == null) {
@@ -303,7 +337,15 @@ public class LibraryScreen extends Screen {
 
     // ---------------------------------------------------------------- loading
 
+    /** Opens a view from a link, remembering the current one for the back button. */
     private void open(View next) {
+        if (!next.equals(view)) {
+            history.push(view);
+            show(next);
+        }
+    }
+
+    private void show(View next) {
         view = next;
         scroll = 0;
         scrollTarget = 0;
@@ -319,7 +361,7 @@ public class LibraryScreen extends Screen {
         query = text;
         searchDueAt = System.currentTimeMillis() + SEARCH_DELAY_MS;
         if (view.kind() != Kind.SEARCH) {
-            back = null;
+            history.clear();
             view = View.of(Kind.SEARCH);
             scroll = 0;
             scrollTarget = 0;
@@ -339,7 +381,13 @@ public class LibraryScreen extends Screen {
         CompletableFuture<List<LibraryProvider.Playlist>> future = provider.playlists();
         playlistsRequest = future;
         future.whenComplete((result, failure) -> {
-            if (playlistsRequest == future && failure == null) {
+            if (playlistsRequest != future) {
+                return;
+            }
+            if (failure != null) {
+                Glassify.LOGGER.warn("Could not load the playlists", failure);
+                showNotice(Component.translatable("glassify.library.error", rootMessage(failure)));
+            } else {
                 playlists = result;
             }
         });
@@ -382,6 +430,25 @@ public class LibraryScreen extends Screen {
             }
             case QUEUE -> track(provider.queue());
             case PLAYLIST -> track(provider.playlistTracks(view.playlist()));
+            case ARTIST -> {
+                CompletableFuture<LibraryProvider.ArtistPage> future = provider.artistPage(view.artist());
+                request = future;
+                loading = true;
+                artistPage = null;
+                future.whenComplete((page, failure) -> {
+                    if (request != future) {
+                        return;
+                    }
+                    loading = false;
+                    if (failure != null) {
+                        error = rootMessage(failure);
+                    } else {
+                        artistPage = page;
+                        tracks = page.topTracks();
+                        albums = page.albums();
+                    }
+                });
+            }
             case ALBUM -> track(provider.albumTracks(view.album()));
             case LIKED -> track(provider.likedTracks());
         }
@@ -472,12 +539,11 @@ public class LibraryScreen extends Screen {
         animation.begin(graphics, left + panelWidth / 2f, top + panelHeight / 2f);
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, panelWidth, panelHeight, 14, alpha);
         if (searchBox != null) {
-            IslandRendering.glassButton(graphics, searchBox.getX() - 8, top + 6, searchBox.getWidth() + 16, 20, 0, true, alpha);
+            IslandRendering.glassRect(graphics, searchBox.getX() - 8, top + 6, searchBox.getWidth() + 16, 20, 10, alpha * 1.4f);
             // The library column and the player bar sit on slightly lighter glass, like Spotify's panels.
-            IslandRendering.glassButton(graphics, left + 6, top + TOP_BAR, SIDEBAR_WIDTH - 2, barTop - top - TOP_BAR - 4,
-                    0, true, alpha * 0.55f);
+            IslandRendering.glassRect(graphics, left + 6, top + TOP_BAR, SIDEBAR_WIDTH - 2, barTop - top - TOP_BAR - 4, 10, alpha);
         }
-        IslandRendering.glassButton(graphics, left + 6, barTop, panelWidth - 12, PLAYER_BAR - 6, 0, true, alpha * 0.55f);
+        IslandRendering.glassRect(graphics, left + 6, barTop, panelWidth - 12, PLAYER_BAR - 6, 10, alpha);
         animation.end(graphics);
     }
 
@@ -502,6 +568,10 @@ public class LibraryScreen extends Screen {
             return;
         }
         graphics.text(font, UiFont.bold(Component.translatable(provider.nameKey())), left + PADDING + 2, top + 12, a | 0xFFFFFF, false);
+        if (searchBox != null && searchBox.getValue().isEmpty()) {
+            graphics.text(font, Component.translatable("glassify.library.search_hint"), searchBox.getX(), searchBox.getY() + 2,
+                    Anim.withAlpha(0xFFDCDCE0, (a >>> 24) / 255f * 0.6f), false);
+        }
         extractSidebar(graphics, mouseX, mouseY, a);
         extractHeader(graphics, a);
 
@@ -517,6 +587,7 @@ public class LibraryScreen extends Screen {
             centered(graphics, Component.translatable("glassify.library.search_prompt"), a | 0xDCDCE0);
             return;
         }
+        links.clear();
         if (tracks.isEmpty() && albums.isEmpty()) {
             centered(graphics, Component.translatable(view.kind() == Kind.SEARCH ? "glassify.library.search_empty"
                     : "glassify.library.empty"), a | 0xDCDCE0);
@@ -527,14 +598,95 @@ public class LibraryScreen extends Screen {
         // moves in real screen pixels instead of 2-3 pixel steps.
         graphics.pose().pushMatrix();
         graphics.pose().translate(0, (float) -(scroll - Math.floor(scroll)));
-        int base = listTop - (int) Math.floor(scroll);
-        if (!albums.isEmpty()) {
-            extractAlbums(graphics, base, mouseX, mouseY, a);
+        int y = listTop - (int) Math.floor(scroll);
+        for (Block block : blocks()) {
+            switch (block) {
+                case LabelBlock label -> graphics.text(font, UiFont.bold(label.text().copy()), contentLeft, y + 4, a | 0xFFFFFF, false);
+                case CardsBlock cards -> extractCards(graphics, cards, y, mouseX, mouseY, a);
+                case TracksBlock list -> extractTracks(graphics, list.tracks(), y, mouseX, mouseY, a);
+            }
+            y += height(block);
         }
-        extractTracks(graphics, base + tracksStart(), mouseX, mouseY, a);
         graphics.pose().popMatrix();
         graphics.disableScissor();
         extractScrollbar(graphics, mouseX, mouseY, a);
+    }
+
+    /** What the list shows: search has albums then tracks, an artist popular tracks then the discography. */
+    private List<Block> blocks() {
+        List<Block> blocks = new java.util.ArrayList<>();
+        List<LibraryProvider.Track> shownTracks = tracks;
+        List<LibraryProvider.Album> shownAlbums = albums;
+        if (view.kind() == Kind.ARTIST) {
+            if (!shownTracks.isEmpty()) {
+                blocks.add(new LabelBlock(Component.translatable("glassify.library.popular")));
+                blocks.add(new TracksBlock(shownTracks));
+            }
+            if (!shownAlbums.isEmpty()) {
+                blocks.add(new LabelBlock(Component.translatable("glassify.library.discography")));
+                blocks.add(new CardsBlock(shownAlbums, true));
+            }
+            return blocks;
+        }
+        if (!shownAlbums.isEmpty()) {
+            blocks.add(new LabelBlock(Component.translatable("glassify.library.albums")));
+            blocks.add(new CardsBlock(shownAlbums, false));
+            if (!shownTracks.isEmpty()) {
+                blocks.add(new LabelBlock(Component.translatable("glassify.library.tracks")));
+            }
+        }
+        blocks.add(new TracksBlock(shownTracks));
+        return blocks;
+    }
+
+    private int height(Block block) {
+        return switch (block) {
+            case LabelBlock label -> SECTION_LABEL + 4;
+            case CardsBlock cards -> cardRows(cards) * (CARD_HEIGHT + 6);
+            case TracksBlock list -> list.tracks().size() * ROW_HEIGHT;
+        };
+    }
+
+    private int cardsPerRow() {
+        return Math.max(1, (contentRight - contentLeft - SCROLLBAR_WIDTH) / CARD_WIDTH);
+    }
+
+    private int cardRows(CardsBlock cards) {
+        return cards.wrap() ? (cards.albums().size() + cardsPerRow() - 1) / cardsPerRow() : 1;
+    }
+
+    /** Album cards: a row (search) or a grid (discography). Clicking one opens the album. */
+    private void extractCards(GuiGraphicsExtractor graphics, CardsBlock cards, int y, int mouseX, int mouseY, int a) {
+        int perRow = cardsPerRow();
+        int count = cards.wrap() ? cards.albums().size() : Math.min(cards.albums().size(), perRow);
+        for (int i = 0; i < count; i++) {
+            LibraryProvider.Album album = cards.albums().get(i);
+            int x = contentLeft + (i % perRow) * CARD_WIDTH;
+            int cardTop = y + 3 + (i / perRow) * (CARD_HEIGHT + 6);
+            if (cardTop + CARD_HEIGHT < listTop || cardTop > listBottom) {
+                continue;
+            }
+            boolean hovered = mouseY >= Math.max(cardTop, listTop) && mouseY < Math.min(cardTop + CARD_HEIGHT, listBottom)
+                    && mouseX >= x && mouseX < x + CARD_WIDTH - 4;
+            if (hovered) {
+                IslandRendering.glassButton(graphics, x - 3, cardTop - 3, CARD_COVER + 6, CARD_HEIGHT, 0, true, 0.6f);
+            }
+            extractTile(graphics, album.coverUrl(), null, x, cardTop, CARD_COVER, a);
+            graphics.text(font, GuiText.fit(font, album.title() == null ? "?" : album.title(), CARD_COVER, true), x,
+                    cardTop + CARD_COVER + 3, a | 0xFFFFFF, false);
+            graphics.text(font, GuiText.fit(font, album.artists(), CARD_COVER, false), x, cardTop + CARD_COVER + 13,
+                    a | 0xDCDCE0, false);
+            link(x - 3, cardTop - 3, x + CARD_COVER + 3, cardTop + CARD_HEIGHT - 3, () -> open(View.album(album)));
+        }
+    }
+
+    /** Registers a clickable area, clipped to the visible list. */
+    private void link(int x0, int y0, int x1, int y1, Runnable action) {
+        int top = Math.max(y0, listTop);
+        int bottom = Math.min(y1, listBottom);
+        if (bottom > top) {
+            links.add(new Link(x0, top, x1, bottom, action));
+        }
     }
 
     /** Smooth scrolling: both lists glide to the wheel / scrollbar target instead of jumping. */
@@ -574,7 +726,9 @@ public class LibraryScreen extends Screen {
                 extractTile(graphics, entry.coverUrl(), entry.icon(), x + 4, coverY, 20, a);
                 int textX = x + 30;
                 int textWidth = x + w - 4 - textX;
-                graphics.text(font, GuiText.fit(font, entry.title(), textWidth, false), textX, y + 4, a | 0xFFFFFF, false);
+                // Single-line entries (liked songs, queue) are centred on the cover.
+                int titleY = entry.subtitle() != null ? y + 4 : y + (SIDEBAR_ROW - 2 - 8) / 2;
+                graphics.text(font, GuiText.fit(font, entry.title(), textWidth, false), textX, titleY, a | 0xFFFFFF, false);
                 if (entry.subtitle() != null) {
                     graphics.text(font, GuiText.fit(font, entry.subtitle(), textWidth, false), textX, y + 14,
                             Anim.withAlpha(0xFFDCDCE0, (a >>> 24) / 255f * 0.7f), false);
@@ -613,7 +767,7 @@ public class LibraryScreen extends Screen {
                     null, null, Icon.LIBRARY));
         }
         for (LibraryProvider.Playlist playlist : playlists) {
-            entries.add(new SideEntry(new View(Kind.PLAYLIST, playlist, null), playlist.title() == null ? "?" : playlist.title(),
+            entries.add(new SideEntry(View.playlist(playlist), playlist.title() == null ? "?" : playlist.title(),
                     Component.translatable("glassify.library.track_count", playlist.trackCount()).getString(),
                     playlist.coverUrl(), null));
         }
@@ -630,7 +784,7 @@ public class LibraryScreen extends Screen {
 
     /** Cover, title and a line about the open list. */
     private void extractHeader(GuiGraphicsExtractor graphics, int a) {
-        int x = contentLeft + (back != null && view.kind() == Kind.ALBUM ? 24 : 0);
+        int x = contentLeft + (history.isEmpty() ? 0 : 24);
         int y = top + TOP_BAR + 2;
         String title;
         String subtitle;
@@ -657,6 +811,13 @@ public class LibraryScreen extends Screen {
                 subtitle = view.album().artists();
                 coverUrl = view.album().coverUrl();
             }
+            case ARTIST -> {
+                title = view.artist().name();
+                subtitle = Component.translatable("glassify.library.artist").getString();
+                LibraryProvider.ArtistPage page = artistPage;
+                coverUrl = page != null ? page.imageUrl() : null;
+                icon = Icon.LIBRARY;
+            }
             default -> {
                 title = Component.translatable("glassify.library.tab.search").getString();
                 subtitle = query.trim();
@@ -673,49 +834,14 @@ public class LibraryScreen extends Screen {
         }
     }
 
-    /** Search: a row of album cards above the tracks. */
-    private void extractAlbums(GuiGraphicsExtractor graphics, int y, int mouseX, int mouseY, int a) {
-        graphics.text(font, UiFont.bold(Component.translatable("glassify.library.albums")), contentLeft, y + 2, a | 0xFFFFFF, false);
-        List<LibraryProvider.Album> list = albums;
-        int cardsTop = y + SECTION_LABEL;
-        for (int i = 0; i < visibleCards(); i++) {
-            LibraryProvider.Album album = list.get(i);
-            int x = contentLeft + i * CARD_WIDTH;
-            boolean hovered = mouseY >= Math.max(cardsTop, listTop) && mouseY < Math.min(cardsTop + CARD_HEIGHT, listBottom)
-                    && mouseX >= x && mouseX < x + CARD_WIDTH - 4;
-            if (hovered) {
-                IslandRendering.glassButton(graphics, x - 3, cardsTop - 3, CARD_COVER + 6, CARD_HEIGHT, 0, true, 0.6f);
-            }
-            extractTile(graphics, album.coverUrl(), null, x, cardsTop, CARD_COVER, a);
-            graphics.text(font, GuiText.fit(font, album.title() == null ? "?" : album.title(), CARD_COVER, true), x,
-                    cardsTop + CARD_COVER + 3, a | 0xFFFFFF, false);
-            graphics.text(font, GuiText.fit(font, album.artists(), CARD_COVER, false), x, cardsTop + CARD_COVER + 13,
-                    a | 0xDCDCE0, false);
-        }
-        if (!tracks.isEmpty()) {
-            graphics.text(font, UiFont.bold(Component.translatable("glassify.library.tracks")), contentLeft,
-                    cardsTop + CARD_HEIGHT + 4, a | 0xFFFFFF, false);
-        }
-    }
-
-    private int visibleCards() {
-        return Math.min(albums.size(), Math.max(1, (contentRight - contentLeft - SCROLLBAR_WIDTH) / CARD_WIDTH));
-    }
-
-    /** Where the tracks start in the scrolling list: below the album cards when there are any. */
-    private int tracksStart() {
-        return albums.isEmpty() ? 2 : SECTION_LABEL + CARD_HEIGHT + 4 + SECTION_LABEL + 2;
-    }
-
-    private void extractTracks(GuiGraphicsExtractor graphics, int y0, int mouseX, int mouseY, int a) {
-        List<LibraryProvider.Track> list = tracks;
+    private void extractTracks(GuiGraphicsExtractor graphics, List<LibraryProvider.Track> list, int y0, int mouseX, int mouseY, int a) {
         for (int i = 0; i < list.size(); i++) {
             int y = y0 + i * ROW_HEIGHT;
             if (y + ROW_HEIGHT < listTop || y > listBottom) {
                 continue;
             }
             LibraryProvider.Track track = list.get(i);
-            extractRow(graphics, i, y, mouseX, mouseY, a, track, provider.canPlay() && track.uri() != null, isPlaying(track));
+            extractRow(graphics, y, mouseX, mouseY, a, track, provider.canPlay() && track.uri() != null, isPlaying(track));
         }
     }
 
@@ -735,8 +861,8 @@ public class LibraryScreen extends Screen {
     }
 
     /** How far a clicked row is pushed in: dips to 0.95 and springs back. */
-    private float pressScale(int index) {
-        if (index != pressedIndex) {
+    private float pressScale(LibraryProvider.Track track) {
+        if (track != pressedTrack) {
             return 1;
         }
         float t = (System.currentTimeMillis() - pressedAt) / (float) PRESS_MS;
@@ -751,13 +877,15 @@ public class LibraryScreen extends Screen {
         return contentRight - contentLeft - SCROLLBAR_WIDTH - 6;
     }
 
-    private void extractRow(GuiGraphicsExtractor graphics, int index, int y, int mouseX, int mouseY, int a,
+    private void extractRow(GuiGraphicsExtractor graphics, int y, int mouseX, int mouseY, int a,
                             LibraryProvider.Track track, boolean playable, boolean current) {
         int x = contentLeft;
         int rowWidth = rowWidth();
         boolean hovered = mouseX >= x && mouseX < x + rowWidth && mouseY >= y && mouseY < y + ROW_HEIGHT
                 && mouseY >= listTop && mouseY < listBottom;
-        IslandRendering.beginScale(graphics, x + rowWidth / 2f, y + ROW_HEIGHT / 2f, pressScale(index));
+        // The whole row (artwork and empty space) plays the track; the title and artists below are links on top.
+        link(x - 2, y, x + rowWidth + 2, y + ROW_HEIGHT, () -> press(track));
+        IslandRendering.beginScale(graphics, x + rowWidth / 2f, y + ROW_HEIGHT / 2f, pressScale(track));
         if (hovered) {
             IslandRendering.glassButton(graphics, x - 2, y, rowWidth + 4, ROW_HEIGHT, 0, true, 0.6f);
         }
@@ -774,17 +902,69 @@ public class LibraryScreen extends Screen {
         int textWidth = x + rowWidth - 8 - rightWidth - 8 - textX;
         // The playing track's title takes the cover color, like Spotify's green.
         int titleColor = current ? CoverArt.INSTANCE.accent() & 0xFFFFFF : 0xFFFFFF;
-        graphics.text(font, GuiText.fit(font, track.title() == null ? "?" : track.title(), textWidth, true), textX, y + 5,
-                a | titleColor, false);
-        if (track.artists() != null && !track.artists().isEmpty()) {
-            graphics.text(font, GuiText.fit(font, track.artists(), textWidth, false), textX, y + 17, a | 0xDCDCE0, false);
+        Component title = GuiText.fit(font, track.title() == null ? "?" : track.title(), textWidth, true);
+        // The title opens the track's album (unless that album is already open).
+        boolean albumLink = track.album() != null && !(view.kind() == Kind.ALBUM && track.album().ref().equals(view.album().ref()));
+        int titleWidth = font.width(title);
+        boolean titleHovered = albumLink && mouseX >= textX && mouseX < textX + titleWidth && mouseY >= y + 3 && mouseY < y + 14
+                && mouseY >= listTop && mouseY < listBottom;
+        graphics.text(font, titleHovered ? underlined(title) : title, textX, y + 5, a | titleColor, false);
+        if (albumLink) {
+            link(textX, y + 3, textX + titleWidth, y + 14, () -> open(View.album(track.album())));
         }
+        extractArtists(graphics, track, textX, y + 17, textWidth, mouseX, mouseY, a);
         if (current) {
             extractNowPlaying(graphics, x + rowWidth - 8 - rightWidth, y + ROW_HEIGHT / 2, a);
         } else {
             graphics.text(font, right, x + rowWidth - 8 - rightWidth, y + 11, a | 0xDCDCE0, false);
         }
         graphics.pose().popMatrix();
+    }
+
+    /** The artists, each one a link to its page and underlined on hover, like Spotify. */
+    private void extractArtists(GuiGraphicsExtractor graphics, LibraryProvider.Track track, int x, int y, int maxWidth,
+                                int mouseX, int mouseY, int a) {
+        List<LibraryProvider.Artist> artists = track.artistList();
+        int color = a | 0xDCDCE0;
+        if (artists.isEmpty()) {
+            if (track.artists() != null && !track.artists().isEmpty()) {
+                graphics.text(font, GuiText.fit(font, track.artists(), maxWidth, false), x, y, color, false);
+            }
+            return;
+        }
+        int end = x + maxWidth;
+        int cursor = x;
+        for (int i = 0; i < artists.size(); i++) {
+            LibraryProvider.Artist artist = artists.get(i);
+            String separator = i > 0 ? ", " : "";
+            if (!separator.isEmpty()) {
+                graphics.text(font, separator, cursor, y, color, false);
+                cursor += font.width(separator);
+            }
+            Component name = GuiText.fit(font, artist.name(), Math.max(0, end - cursor), false);
+            int width = font.width(name);
+            boolean self = view.kind() == Kind.ARTIST && artist.ref().equals(view.artist().ref());
+            boolean hovered = !self && mouseX >= cursor && mouseX < cursor + width && mouseY >= y - 2 && mouseY < y + 10
+                    && mouseY >= listTop && mouseY < listBottom;
+            graphics.text(font, hovered ? underlined(name) : name, cursor, y, hovered ? a | 0xFFFFFF : color, false);
+            if (!self) {
+                link(cursor, y - 2, cursor + width, y + 10, () -> open(View.artist(artist)));
+            }
+            cursor += width;
+            if (cursor >= end) {
+                break;
+            }
+        }
+    }
+
+    private static Component underlined(Component text) {
+        return text.copy().withStyle(style -> style.withUnderlined(true));
+    }
+
+    private void press(LibraryProvider.Track track) {
+        pressedTrack = track;
+        pressedAt = System.currentTimeMillis();
+        play(track);
     }
 
     /** Spotify-style "now playing" bars; they rest low while paused. */
@@ -861,7 +1041,7 @@ public class LibraryScreen extends Screen {
     // ---------------------------------------------------------------- scrollbar
 
     private double contentHeight() {
-        return tracksStart() + tracks.size() * ROW_HEIGHT + 4;
+        return blocks().stream().mapToInt(this::height).sum() + 4;
     }
 
     private double maxScroll() {
@@ -963,8 +1143,8 @@ public class LibraryScreen extends Screen {
             int index = (int) Math.floor((mouseY - sideTop() + sideScroll) / SIDEBAR_ROW);
             List<SideEntry> entries = sideEntries();
             if (index >= 0 && index < entries.size()) {
-                back = null;
-                open(entries.get(index).view());
+                history.clear();
+                show(entries.get(index).view());
                 return true;
             }
             return false;
@@ -981,23 +1161,12 @@ public class LibraryScreen extends Screen {
         if (loading || mouseY < listTop || mouseY >= listBottom || mouseX < contentLeft || mouseX >= scrollbarX() - 6) {
             return false;
         }
-        double listY = mouseY - listTop + scroll;
-        if (!albums.isEmpty() && listY >= SECTION_LABEL && listY < SECTION_LABEL + CARD_HEIGHT) {
-            int card = (int) Math.floor((mouseX - contentLeft) / CARD_WIDTH);
-            if (card >= 0 && card < visibleCards()) {
-                back = view;
-                open(new View(Kind.ALBUM, null, albums.get(card)));
+        // Links collected while drawing; the last one registered (title, artist) wins over its row.
+        for (int i = links.size() - 1; i >= 0; i--) {
+            if (links.get(i).contains(mouseX, mouseY)) {
+                links.get(i).action().run();
                 return true;
             }
-            return false;
-        }
-        int index = (int) Math.floor((listY - tracksStart()) / ROW_HEIGHT);
-        List<LibraryProvider.Track> list = tracks;
-        if (listY >= tracksStart() && index >= 0 && index < list.size()) {
-            pressedIndex = index;
-            pressedAt = System.currentTimeMillis();
-            play(list.get(index));
-            return true;
         }
         return false;
     }

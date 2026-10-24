@@ -239,11 +239,17 @@ void main() {
     vec2 screenSize = vec2(textureSize(Sampler0, 0));
     vec2 frag = gl_FragCoord.xy;
 
-    // Slight colour fringing where the bend is strong.
-    vec3 color = vec3(
-        blurredBackdrop(frag + offset * axis * (1.0 + dispersion), screenSize).r,
-        blurredBackdrop(frag + offset * axis, screenSize).g,
-        blurredBackdrop(frag + offset * axis * (1.0 - dispersion), screenSize).b);
+    // Slight colour fringing where the bend is strong. Away from the rim the three lookups would be the same,
+    // so the inside of big panels blurs once instead of three times (a full-screen panel is a lot of pixels).
+    vec3 color;
+    if (bend * REFRACTION * dispersion > 0.25) {
+        color = vec3(
+            blurredBackdrop(frag + offset * axis * (1.0 + dispersion), screenSize).r,
+            blurredBackdrop(frag + offset * axis, screenSize).g,
+            blurredBackdrop(frag + offset * axis * (1.0 - dispersion), screenSize).b);
+    } else {
+        color = blurredBackdrop(frag + offset * axis, screenSize);
+    }
 
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
     color = mix(vec3(luma), color, saturation);
@@ -312,9 +318,13 @@ void main() {
     result.a *= 1.0 - smoothstep(-SHADOW_MARGIN * 0.6, SHADOW_MARGIN, d);
 #else
     vec2 halfSize = size * 0.5;
-    float d = roundedBox(p, halfSize, max(min(halfSize.x, halfSize.y) * CORNER_RATIO, 1.0));
+    float d = roundedBox(p, halfSize, max(min(halfSize.x, halfSize.y) * CORNER, 1.0));
     float coverage = clamp(0.5 - d, 0.0, 1.0);
     vec4 result = vertexColor;
+#if defined(DYNAMIC_CORNER)
+    // The color carries the corner ratio here; the bubble itself is white.
+    result.rgb = vec3(1.0);
+#endif
 #if defined(MODE_GLASS)
     // Sheen on the upper part, fading out towards the middle.
     float sheen = pow(clamp(1.0 - texCoord0.y * 1.8, 0.0, 1.0), 2.0) * 0.16;
