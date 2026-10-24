@@ -136,5 +136,7 @@
   "glassify.settings.toast": "Now playing toast",
   "glassify.settings.toast_time": "Toast",
   "glassify.settings.auto_refresh": "Auto refresh",
-  "glassify.settings.animation_speed": "Animations"
+  "glassify.settings.animation_speed": "Animations",
+  "glassify.showcase.on": "Showcase mode on: names, covers and lyrics are made up. Turn off: /glassify showcase off",
+  "glassify.showcase.off": "Showcase mode off"
 }

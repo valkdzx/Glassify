@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.media;
 
+import dev.valkdz.glassify.showcase.Showcase;
 import java.util.List;
 import dev.valkdz.glassify.Workers;
 import dev.valkdz.glassify.Glassify;
@@ -72,8 +73,13 @@ public final class MediaService {
         return failure;
     }
 
-    /** @return the shown state, or null when the app has no media session. */
+    /** @return the shown state, or null when the app has no media session (invented names in showcase mode). */
     public MediaState state() {
+        return Showcase.state(rawState());
+    }
+
+    /** The real state, for the commands that build on it. */
+    private MediaState rawState() {
         MediaState pending = optimistic;
         if (pending != null && System.currentTimeMillis() < optimisticUntil) {
             return pending;
@@ -81,7 +87,16 @@ public final class MediaService {
         return state;
     }
 
+    private Thumbnail showcaseCover;
+
     public Thumbnail thumbnail() {
+        if (state != null && Showcase.enabled()) {
+            // One instance: the cover cache compares thumbnails by identity.
+            if (showcaseCover == null) {
+                showcaseCover = new Thumbnail("showcase", Showcase.whitePng());
+            }
+            return showcaseCover;
+        }
         return state != null ? thumbnail : null;
     }
 
@@ -161,7 +176,7 @@ public final class MediaService {
     // ---- Commands ----
 
     public void togglePlay() {
-        MediaState current = state();
+        MediaState current = rawState();
         if (current != null) {
             applyOptimistic(current.withPlaying(!current.playing()));
         }
@@ -177,7 +192,7 @@ public final class MediaService {
     }
 
     public void toggleShuffle() {
-        MediaState current = state();
+        MediaState current = rawState();
         if (current == null) {
             return;
         }
@@ -187,7 +202,7 @@ public final class MediaService {
     }
 
     public void cycleRepeat() {
-        MediaState current = state();
+        MediaState current = rawState();
         if (current == null) {
             return;
         }
@@ -197,7 +212,7 @@ public final class MediaService {
     }
 
     public void seek(long positionMs) {
-        MediaState current = state();
+        MediaState current = rawState();
         if (current != null) {
             applyOptimistic(current.withPosition(positionMs));
         }
@@ -207,7 +222,7 @@ public final class MediaService {
     /** Debounced, so dragging the slider doesn't flood the bridge. */
     public synchronized void setVolume(int percent) {
         int clamped = Math.clamp(percent, 0, 100);
-        MediaState current = state();
+        MediaState current = rawState();
         if (current != null) {
             applyOptimistic(current.withVolume(clamped));
         }

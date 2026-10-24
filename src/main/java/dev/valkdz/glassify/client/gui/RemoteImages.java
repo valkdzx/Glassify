@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.showcase.Showcase;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.valkdz.glassify.Workers;
 import dev.valkdz.glassify.Glassify;
@@ -62,6 +63,9 @@ public final class RemoteImages {
         if (url == null) {
             return null;
         }
+        if (Showcase.enabled()) {
+            url = Showcase.WHITE;
+        }
         nextFrame();
         Identifier id = textures.get(url);
         Long failedAt = failed.get(url);
@@ -103,7 +107,7 @@ public final class RemoteImages {
         loading.add(url);
         CompletableFuture.supplyAsync(() -> {
             try {
-                return CoverArt.decode(Http.download(url));
+                return CoverArt.decode(url.equals(Showcase.WHITE) ? Showcase.whitePng() : Http.download(url));
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }

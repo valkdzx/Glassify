@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.lyrics;
 
+import dev.valkdz.glassify.showcase.Showcase;
 import dev.valkdz.glassify.Workers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -52,6 +53,10 @@ public final class Lyrics {
     public synchronized List<Line> lines(String title, String artist, long durationMs) {
         if (title == null) {
             return List.of();
+        }
+        if (Showcase.enabled()) {
+            // Real lyrics would give the song away.
+            return Showcase.lyrics(title, durationMs);
         }
         String key = title + "|" + artist;
         List<Line> cached = cache.get(key);
