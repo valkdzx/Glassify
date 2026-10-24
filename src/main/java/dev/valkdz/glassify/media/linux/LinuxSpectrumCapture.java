@@ -18,13 +18,14 @@ import java.util.concurrent.TimeUnit;
 /**
  * Captures what one Linux app plays for the island's equalizer, through PulseAudio's tools (also served by
  * PipeWire): {@code pactl} finds the app's playback stream, {@code parec --monitor-stream} records just that
- * stream as raw float samples. Without a matching stream it records the default output's monitor instead (all
- * system sound). Needs pulseaudio-utils; without it {@link #isWorking()} turns false and the island animates
- * without a spectrum.
+ * stream as raw float samples. Without a matching stream (or without pulseaudio-utils) {@link #isWorking()} turns
+ * false and the island animates without a spectrum; the bridge tries again a little later.
  */
 public final class LinuxSpectrumCapture {
     private static final int SAMPLE_RATE = 44100;
     private static final long ANALYZE_INTERVAL_NS = TimeUnit.MILLISECONDS.toNanos(16);
+
+    private static volatile String lastLogged;
 
     private final String app;
     private final SpectrumAnalyzer analyzer = new SpectrumAnalyzer(SAMPLE_RATE);
@@ -68,13 +69,12 @@ public final class LinuxSpectrumCapture {
     private void run() {
         try {
             Integer stream = findStream(app);
-            List<String> command = new ArrayList<>(List.of("parec", "--raw", "--format=float32le",
-                    "--rate=" + SAMPLE_RATE, "--channels=1", "--latency-msec=30"));
-            if (stream != null) {
-                command.add("--monitor-stream=" + stream);
-            } else {
-                command.add("--device=@DEFAULT_MONITOR@");
+            if (stream == null) {
+                // Never fall back to the whole output: that would show Minecraft's own sounds.
+                return;
             }
+            List<String> command = List.of("parec", "--raw", "--format=float32le", "--rate=" + SAMPLE_RATE,
+                    "--channels=1", "--latency-msec=30", "--monitor-stream=" + stream);
             process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             Glassify.LOGGER.debug("Capturing {} for the spectrum: {}", app, command);
             read(process.getInputStream());
@@ -116,7 +116,35 @@ public final class LinuxSpectrumCapture {
         try (InputStream output = pactl.getInputStream()) {
             json = new String(output.readAllBytes(), StandardCharsets.UTF_8);
         }
-        return matchStream(json, app);
+        Integer stream = matchStream(json, app);
+        if (stream == null) {
+            // Retried every few seconds: only log when what pactl sees changes.
+            String seen = describeStreams(json);
+            if (!seen.equals(lastLogged)) {
+                lastLogged = seen;
+                Glassify.LOGGER.info("No playback stream of '{}' for the equalizer; pactl lists: {}", app, seen);
+            }
+        }
+        return stream;
+    }
+
+    /** "index: name (binary)" of every stream, for the log. */
+    private static String describeStreams(String json) {
+        try {
+            List<String> streams = new ArrayList<>();
+            for (JsonElement element : JsonParser.parseString(json).getAsJsonArray()) {
+                JsonObject input = element.getAsJsonObject();
+                JsonObject props = input.has("properties") ? input.getAsJsonObject("properties") : new JsonObject();
+                streams.add(input.get("index") + ": " + text(props, "application.name") + " (" + text(props, "application.process.binary") + ")");
+            }
+            return streams.toString();
+        } catch (RuntimeException e) {
+            return json.length() > 200 ? json.substring(0, 200) : json;
+        }
+    }
+
+    private static String text(JsonObject props, String key) {
+        return props.has(key) ? props.get(key).getAsString() : "?";
     }
 
     /** Package-private for tests. */
