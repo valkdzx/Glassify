@@ -72,6 +72,11 @@ public final class UiFont {
         return GlassifyConfig.get().interFont && !failed;
     }
 
+    /** Whether {@code font} is the Inter font from {@link #get} (for the soft text shadow). */
+    public static boolean isInter(Font font) {
+        return font != null && font == inter;
+    }
+
     public static Font get() {
         Font vanilla = Minecraft.getInstance().font;
         if (!useInter()) {

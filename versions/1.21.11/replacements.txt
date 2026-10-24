@@ -18,3 +18,5 @@ KeyMappingHelper\.registerKeyMapping => KeyBindingHelper.registerKeyBinding
 \bKeyMappingHelper\b => KeyBindingHelper
 \bClientCommands\b => ClientCommandManager
 Screens\.getWidgets\( => Screens.getButtons(
+# The text overload the soft Inter shadow hooks into
+"text\(Lnet => "drawString(Lnet

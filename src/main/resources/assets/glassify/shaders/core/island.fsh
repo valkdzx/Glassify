@@ -162,6 +162,17 @@ float iconDistance(vec2 p) {
     float body = length(p - vec2(0.5, 0.60)) - 0.24;
     float tip = triangle(p, vec2(0.5, 0.12), vec2(0.285, 0.50), vec2(0.715, 0.50));
     return min(body, tip);
+#elif ICON_ID == 14
+    // Close: a cross.
+    return min(segment(p, vec2(0.28, 0.28), vec2(0.72, 0.72)), segment(p, vec2(0.72, 0.28), vec2(0.28, 0.72))) - STROKE * 1.1;
+#elif ICON_ID == 15
+    // Lyrics: a microphone, like Spotify's lyrics button.
+    float head = roundedBox(p - vec2(0.5, 0.34), vec2(0.12, 0.2), 0.12);
+    vec2 c = p - vec2(0.5, 0.40);
+    float arc = max(abs(length(c) - 0.22) - STROKE, -c.y);
+    float stem = segment(p, vec2(0.5, 0.62), vec2(0.5, 0.82)) - STROKE;
+    float base = segment(p, vec2(0.36, 0.84), vec2(0.64, 0.84)) - STROKE;
+    return min(min(head, arc), min(stem, base));
 #elif ICON_ID == 13
     // Island: a pill with a small cover dot inside.
     float pill = abs(roundedBox(p - vec2(0.5), vec2(0.38, 0.17), 0.17)) - STROKE;

@@ -64,9 +64,6 @@ public class PlayerScreen extends Screen {
     private GlassSlider volumeSlider;
     private IconButton likeButton;
     /** Spotify track behind the current Windows media track, for the heart; looked up when the track changes. */
-    private volatile LibraryProvider.Track likeTrack;
-    private volatile boolean liked;
-    private String likeKey;
 
     private final ScreenAnimation animation = new ScreenAnimation();
     /** The animation's alpha for this frame. */
@@ -111,7 +108,7 @@ public class PlayerScreen extends Screen {
                 v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
         // The heart saves the playing track to Spotify's liked songs (when logged in to the Spotify library).
         likeButton = addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 3 * GEAR_SIZE - 8, top + PADDING - 2, GEAR_SIZE,
-                Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), this::toggleLike));
+                Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle));
         // The list icon opens the library, the gear all settings.
         addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 2 * GEAR_SIZE - 4, top + PADDING - 2, GEAR_SIZE,
                 Icon.LIBRARY, Component.translatable("glassify.library.title"),
@@ -190,59 +187,11 @@ public class PlayerScreen extends Screen {
         repeatButton.setHighlighted(repeat == MediaState.RepeatMode.LIST || repeat == MediaState.RepeatMode.TRACK);
         repeatButton.setTooltip(has && !repeatButton.active ? unsupported : null);
 
-        updateLike(state);
+        LikeController.INSTANCE.update(likeButton, state);
         volumeSlider.active = has && state.hasVolume();
         if (has && state.hasVolume() && !volumeSlider.isDragging()) {
             volumeSlider.sync(state.volume() / 100.0);
         }
-    }
-
-    private boolean likeAvailable() {
-        return SpotifyLibrary.get().isLoggedIn() && "spotify".equals(GlassifyConfig.get().sourceApp);
-    }
-
-    private void updateLike(MediaState state) {
-        likeButton.visible = likeAvailable();
-        likeButton.active = likeTrack != null;
-        likeButton.setIcon(liked ? Icon.HEART : Icon.HEART_OUTLINE);
-        likeButton.setHighlighted(liked);
-        String key = state != null ? state.key() : null;
-        if (!likeButton.visible || java.util.Objects.equals(key, likeKey)) {
-            return;
-        }
-        likeKey = key;
-        likeTrack = null;
-        liked = false;
-        if (key == null) {
-            return;
-        }
-        SpotifyLibrary spotify = SpotifyLibrary.get();
-        spotify.currentTrack().thenCompose(track -> {
-            if (track == null) {
-                return java.util.concurrent.CompletableFuture.completedFuture(false);
-            }
-            likeTrack = track;
-            return spotify.isLiked(track);
-        }).whenComplete((isLiked, failure) -> {
-            if (failure == null && isLiked != null) {
-                liked = isLiked;
-            }
-        });
-    }
-
-    private void toggleLike() {
-        LibraryProvider.Track track = likeTrack;
-        if (track == null) {
-            return;
-        }
-        boolean target = !liked;
-        liked = target;
-        SpotifyLibrary.get().setLiked(track, target).whenComplete((ignored, failure) -> {
-            if (failure != null) {
-                dev.valkdz.glassify.Glassify.LOGGER.warn("Could not change the like on {}", track.uri(), failure);
-                liked = !target;
-            }
-        });
     }
 
     @Override
