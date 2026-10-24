@@ -1,5 +1,7 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.Anim;
+
 /**
  * Smooth 0..1 hover amount driven by real frame time, so hover highlights ease in and out
  * instead of popping. Call {@link #update} once per frame.
@@ -15,7 +17,7 @@ public final class HoverAnimation {
         float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1e9f);
         lastFrame = now;
         float target = hovered ? 1 : 0;
-        value += (target - value) * (1 - (float) Math.exp(-SPEED * dt));
+        value = Anim.approach(value, target, dt, SPEED);
         if (Math.abs(target - value) < 0.002f) {
             value = target;
         }

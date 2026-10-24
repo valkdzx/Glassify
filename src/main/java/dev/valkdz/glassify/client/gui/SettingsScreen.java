@@ -40,6 +40,7 @@ public class SettingsScreen extends Screen {
     private enum Tab {
         GLASS("glassify.settings.tab.glass", Icon.GLASS),
         ISLAND("glassify.settings.tab.island", Icon.ISLAND),
+        PLAYER("glassify.settings.tab.player", Icon.PLAY),
         GENERAL("glassify.settings.tab.general", Icon.SETTINGS);
 
         final String key;
@@ -80,7 +81,7 @@ public class SettingsScreen extends Screen {
         int w = PANEL_WIDTH - 2 * PADDING;
 
         // Tabs: glass look, the island, everything else.
-        int tabWidth = (w - 2 * TAB_GAP) / 3;
+        int tabWidth = (w - 3 * TAB_GAP) / 4;
         Tab[] tabs = Tab.values();
         for (int i = 0; i < tabs.length; i++) {
             Tab tab = tabs[i];
@@ -102,6 +103,7 @@ public class SettingsScreen extends Screen {
         switch (tab) {
             case GLASS -> initGlass(x, y, w);
             case ISLAND -> initIsland(x, y, w);
+            case PLAYER -> initPlayer(x, y, w);
             case GENERAL -> initGeneral(x, y, w);
         }
         content.clear();
@@ -153,24 +155,47 @@ public class SettingsScreen extends Screen {
 
     private void initIsland(int x, int y, int w) {
         int half = w / 2 - 4;
-        addRenderableWidget(new GlassTextButton(x, y, half, 20, islandLabel(), button -> {
-            config.hudEnabled = !config.hudEnabled;
-            button.setMessage(islandLabel());
-        }));
-        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y, half, 20, islandCoverLabel(), button -> {
-            config.islandCover = !config.islandCover;
-            button.setMessage(islandCoverLabel());
-        }));
+        int right = x + w / 2 + 4;
+        toggle(x, y, half, "glassify.settings.island", () -> config.hudEnabled, v -> config.hudEnabled = v);
+        toggle(right, y, half, "glassify.settings.island_cover", () -> config.islandCover, v -> config.islandCover = v);
         addRenderableWidget(new GlassTextButton(x, y + ROW + 2, w, 20, positionLabel(), button -> {
             config.islandPosition = IslandPosition.current().next().id();
             button.setMessage(positionLabel());
         }));
-        slider(x, y + 2 * ROW + 8, w, "glassify.settings.offset", config.islandOffset / 40.0,
+        slider(x, y + 2 * ROW + 6, w, "glassify.settings.offset", config.islandOffset / 40.0,
                 v -> Math.round(v * 40) + "px", v -> config.islandOffset = (int) Math.round(v * 40), true);
+        int row = y + 3 * ROW + 4;
+        toggle(x, row, half, "glassify.settings.hover_expand", () -> config.islandHoverExpand, v -> config.islandHoverExpand = v);
+        toggle(right, row, half, "glassify.settings.boss_bars", () -> config.bossBarShift, v -> config.bossBarShift = v);
+        toggle(x, row + ROW + 2, half, "glassify.settings.island_lyrics", () -> config.islandLyrics, v -> config.islandLyrics = v);
+        // How long it stays after pausing: 0..30 s, the far right keeps it always visible.
+        slider(x, row + 2 * ROW + 6, w, "glassify.settings.linger", config.islandLingerSeconds / (double) GlassifyConfig.ISLAND_ALWAYS,
+                v -> Math.round(v * GlassifyConfig.ISLAND_ALWAYS) >= GlassifyConfig.ISLAND_ALWAYS
+                        ? Component.translatable("glassify.settings.linger_always").getString() : Math.round(v * GlassifyConfig.ISLAND_ALWAYS) + "s",
+                v -> config.islandLingerSeconds = (int) Math.round(v * GlassifyConfig.ISLAND_ALWAYS), true);
+        // Equalizer sensitivity 50..200%.
+        slider(x, row + 3 * ROW + 6, w, "glassify.settings.equalizer", (config.equalizerGain - 0.5) / 1.5,
+                v -> Math.round((0.5 + v * 1.5) * 100) + "%", v -> config.equalizerGain = (float) (0.5 + v * 1.5), true);
+    }
+
+    private void initPlayer(int x, int y, int w) {
+        int half = w / 2 - 4;
+        int right = x + w / 2 + 4;
+        toggle(x, y, half, "glassify.settings.lyrics", () -> config.showLyrics, v -> config.showLyrics = v);
+        toggle(right, y, half, "glassify.settings.lyrics_panel", () -> config.lyricsPanel, v -> config.lyricsPanel = v);
+        toggle(x, y + ROW + 2, half, "glassify.settings.cover_bg", () -> config.coverBackground, v -> config.coverBackground = v);
+        toggle(right, y + ROW + 2, half, "glassify.settings.pause_player", () -> config.pauseMiniPlayer, v -> config.pauseMiniPlayer = v);
+        slider(x, y + 2 * ROW + 6, w, "glassify.settings.cover_strength", config.coverBackgroundStrength,
+                SettingsScreen::percent, v -> config.coverBackgroundStrength = (float) v, true);
+        toggle(x, y + 3 * ROW + 4, w, "glassify.settings.toast", () -> config.nowPlayingToast, v -> config.nowPlayingToast = v);
+        // Toast duration 1..10 s.
+        slider(x, y + 4 * ROW + 8, w, "glassify.settings.toast_time", (config.toastSeconds - 1) / 9.0,
+                v -> Math.round(1 + v * 9) + "s", v -> config.toastSeconds = (int) Math.round(1 + v * 9), true);
     }
 
     private void initGeneral(int x, int y, int w) {
         int half = w / 2 - 4;
+        int right = x + w / 2 + 4;
         addRenderableWidget(new GlassTextButton(x, y, w, 20, sourceLabel(), button -> {
             List<String> sources = sources();
             int current = sources.indexOf(config.sourceApp == null ? "" : config.sourceApp);
@@ -182,26 +207,23 @@ public class SettingsScreen extends Screen {
             config.libraryProvider = "yandex".equals(config.libraryProvider) ? "spotify" : "yandex";
             button.setMessage(libraryLabel());
         }));
-        addRenderableWidget(new GlassTextButton(x, y + 2 * (ROW + 2), half, 20, lyricsLabel(), button -> {
-            config.showLyrics = !config.showLyrics;
-            button.setMessage(lyricsLabel());
-        }));
-        addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y + 2 * (ROW + 2), half, 20, coverLabel(), button -> {
-            config.coverBackground = !config.coverBackground;
-            button.setMessage(coverLabel());
-        }));
-        addRenderableWidget(new GlassTextButton(x, y + 3 * (ROW + 2), w, 20, fontLabel(), button -> {
+        addRenderableWidget(new GlassTextButton(x, y + 2 * (ROW + 2), half, 20, fontLabel(), button -> {
             config.interFont = !config.interFont;
             rebuildWidgets();
         }));
+        toggle(right, y + 2 * (ROW + 2), half, "glassify.settings.auto_refresh", () -> config.libraryAutoRefresh,
+                v -> config.libraryAutoRefresh = v);
+        // Animation speed 50..200%.
+        slider(x, y + 3 * (ROW + 2) + 2, w, "glassify.settings.animation_speed", (config.animationSpeed - 0.5) / 1.5,
+                v -> Math.round((0.5 + v * 1.5) * 100) + "%", v -> config.animationSpeed = (float) (0.5 + v * 1.5), true);
         // Logging out of the library services lives here, not in the library.
-        GlassTextButton spotify = addRenderableWidget(new GlassTextButton(x, y + 4 * (ROW + 2), half, 20,
+        GlassTextButton spotify = addRenderableWidget(new GlassTextButton(x, y + 4 * (ROW + 2) + 4, half, 20,
                 Component.translatable("glassify.settings.logout_spotify"), button -> {
                     SpotifyLibrary.get().logout();
                     rebuildWidgets();
                 }));
         spotify.active = SpotifyLibrary.get().isLoggedIn();
-        GlassTextButton yandex = addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y + 4 * (ROW + 2), half, 20,
+        GlassTextButton yandex = addRenderableWidget(new GlassTextButton(right, y + 4 * (ROW + 2) + 4, half, 20,
                 Component.translatable("glassify.settings.logout_yandex"), button -> {
                     YandexMusic.get().logout();
                     rebuildWidgets();
@@ -209,15 +231,25 @@ public class SettingsScreen extends Screen {
         yandex.active = YandexMusic.get().isLoggedIn();
     }
 
+    /** An on / off button labelled "<name>: on" / "<name>: off". */
+    private void toggle(int x, int y, int w, String key, java.util.function.BooleanSupplier get,
+                        java.util.function.Consumer<Boolean> set) {
+        addRenderableWidget(new GlassTextButton(x, y, w, 20, toggleLabel(key, get.getAsBoolean()), button -> {
+            set.accept(!get.getAsBoolean());
+            button.setMessage(toggleLabel(key, get.getAsBoolean()));
+        }));
+    }
+
+    private static Component toggleLabel(String key, boolean on) {
+        return Component.translatable("glassify.settings.toggle", Component.translatable(key),
+                Component.translatable(on ? "glassify.settings.on" : "glassify.settings.off"));
+    }
+
     private void slider(int x, int y, int w, String key, double value, java.util.function.DoubleFunction<String> format,
                         java.util.function.DoubleConsumer onChange, boolean active) {
         GlassSlider slider = addRenderableWidget(new GlassSlider(x + LABEL_SPACE, y, w - LABEL_SPACE - VALUE_SPACE, 16, null,
                 Component.translatable(key), value, format, onChange).labelSpace(LABEL_SPACE));
         slider.active = active;
-    }
-
-    private Component islandCoverLabel() {
-        return Component.translatable(config.islandCover ? "glassify.settings.island_cover_on" : "glassify.settings.island_cover_off");
     }
 
     private Component positionLabel() {
@@ -242,14 +274,6 @@ public class SettingsScreen extends Screen {
     public void onClose() {
         config.save();
         animation.close(() -> minecraft.gui.setScreen(parent));
-    }
-
-    private Component coverLabel() {
-        return Component.translatable(config.coverBackground ? "glassify.settings.cover_bg_on" : "glassify.settings.cover_bg_off");
-    }
-
-    private Component lyricsLabel() {
-        return Component.translatable(config.showLyrics ? "glassify.settings.lyrics_on" : "glassify.settings.lyrics_off");
     }
 
     private Component libraryLabel() {
@@ -284,10 +308,6 @@ public class SettingsScreen extends Screen {
             default -> Component.literal(SmtcClient.displayName(source));
         };
         return Component.translatable("glassify.settings.source", name);
-    }
-
-    private Component islandLabel() {
-        return Component.translatable(config.hudEnabled ? "glassify.settings.island_on" : "glassify.settings.island_off");
     }
 
     private static String percent(double value) {

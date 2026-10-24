@@ -40,7 +40,7 @@ public final class ScreenAnimation {
     public void update(List<? extends GuiEventListener> children) {
         long now = System.currentTimeMillis();
         if (closingAt >= 0) {
-            float t = Math.min(1, (now - closingAt) / (float) CLOSE_MS);
+            float t = Math.min(1, (now - closingAt) / Anim.duration(CLOSE_MS));
             float eased = t * t * t;
             scale = 1 - 0.06f * eased;
             alpha = 1 - eased;
@@ -50,7 +50,7 @@ public final class ScreenAnimation {
                 action.run();
             }
         } else {
-            float t = Math.min(1, (now - openedAt) / (float) OPEN_MS);
+            float t = Math.min(1, (now - openedAt) / Anim.duration(OPEN_MS));
             scale = 0.88f + 0.12f * Anim.easeOutBack(t);
             alpha = Anim.easeOutCubic(t * 1.6f);
         }

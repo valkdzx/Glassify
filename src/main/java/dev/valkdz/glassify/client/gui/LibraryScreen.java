@@ -462,7 +462,7 @@ public class LibraryScreen extends Screen {
      * (the queue every 10 s and whenever the track changes). Quietly: no loading state, the scroll stays.
      */
     private void refreshInBackground() {
-        if (!provider.isLoggedIn()) {
+        if (!provider.isLoggedIn() || !config.libraryAutoRefresh) {
             return;
         }
         long now = System.currentTimeMillis();

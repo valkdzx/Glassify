@@ -1,13 +1,25 @@
 package dev.valkdz.glassify.client.util;
 
+import dev.valkdz.glassify.config.GlassifyConfig;
+
 /** Small animation and color helpers shared by the HUD and screens. */
 public final class Anim {
     private Anim() {
     }
 
+    /** The animation speed from the settings (1 = normal, 2 = twice as fast). */
+    public static float speed() {
+        return Math.max(0.25f, Math.min(3, GlassifyConfig.get().animationSpeed));
+    }
+
+    /** A duration scaled by the animation speed. */
+    public static float duration(float ms) {
+        return ms / speed();
+    }
+
     /** Frame-rate independent exponential approach of {@code current} towards {@code target}. */
     public static float approach(float current, float target, float dt, float speed) {
-        return current + (target - current) * (1 - (float) Math.exp(-speed * dt));
+        return current + (target - current) * (1 - (float) Math.exp(-speed * speed() * dt));
     }
 
     public static float lerp(float from, float to, float t) {

@@ -1,5 +1,7 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.Anim;
+
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
@@ -31,7 +33,7 @@ public final class IconSwap {
 
     /** Draws into a {@code size} square at (x, y) with the given ARGB color. */
     public void draw(GuiGraphicsExtractor graphics, int x, int y, int size, int color) {
-        float t = previous == null ? 1 : Math.min(1, (System.currentTimeMillis() - changedAt) / DURATION_MS);
+        float t = previous == null ? 1 : Math.min(1, (System.currentTimeMillis() - changedAt) / Anim.duration(DURATION_MS));
         if (t >= 1) {
             previous = null;
             current.draw(graphics, x, y, size, color);

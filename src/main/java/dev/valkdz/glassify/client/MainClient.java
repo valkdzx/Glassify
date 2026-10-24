@@ -53,7 +53,7 @@ public class MainClient implements ClientModInitializer {
 
         // A player under the pause menu buttons.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof PauseScreen pause && pause.showsPauseMenu()) {
+            if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && GlassifyConfig.get().pauseMiniPlayer) {
                 int bottom = 0;
                 for (AbstractWidget widget : Screens.getWidgets(screen)) {
                     bottom = Math.max(bottom, widget.getBottom());

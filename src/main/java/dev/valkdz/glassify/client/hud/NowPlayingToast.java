@@ -20,7 +20,6 @@ import net.minecraft.resources.Identifier;
  * from the library, then slides back after a few seconds.
  */
 public final class NowPlayingToast implements HudElement {
-    private static final long SHOW_MS = 3200;
     private static final long SLIDE_MS = 260;
     private static final int HEIGHT = 28;
     private static final int COVER = 20;
@@ -32,6 +31,9 @@ public final class NowPlayingToast implements HudElement {
 
     /** Call on the render thread (or via Minecraft.execute). */
     public static void show(String trackTitle, String trackCover) {
+        if (!GlassifyConfig.get().nowPlayingToast) {
+            return;
+        }
         title = trackTitle;
         coverUrl = trackCover;
         shownAt = System.currentTimeMillis();
@@ -43,13 +45,14 @@ public final class NowPlayingToast implements HudElement {
             return;
         }
         long age = System.currentTimeMillis() - shownAt;
-        if (age > SHOW_MS + SLIDE_MS) {
+        long showMs = GlassifyConfig.get().toastSeconds * 1000L;
+        if (age > showMs + SLIDE_MS) {
             shownAt = -1;
             return;
         }
         // In with a little overshoot, out with a quick ease-in.
         float t = age < SLIDE_MS ? Anim.easeOutBack(age / (float) SLIDE_MS, 1.3f)
-                : age > SHOW_MS ? 1 - easeIn((age - SHOW_MS) / (float) SLIDE_MS) : 1;
+                : age > showMs ? 1 - easeIn((age - showMs) / (float) SLIDE_MS) : 1;
         float alpha = Math.max(0, Math.min(1, age < SLIDE_MS ? age / (float) SLIDE_MS * 1.5f : t));
 
         Font font = UiFont.get();

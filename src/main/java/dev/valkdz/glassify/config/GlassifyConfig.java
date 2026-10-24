@@ -25,13 +25,13 @@ public final class GlassifyConfig {
     /** Liquid glass refraction strength, 0..1 (1 = 28 px bend at the rim). */
     public float glassRefraction = 0.5f;
     /** Liquid glass blur, 0..1 (1 = 16 px); panels use twice this. */
-    public float glassBlur = 0.32f;
+    public float glassBlur = 0.28f;
     /** Glass tint, 0..1: 0 is clear glass, 1 strongly tinted (like the iOS clear / tinted setting). */
-    public float glassTint = 0.5f;
+    public float glassTint = 0.25f;
     /** Colour fringing at the glass rim, 0..1 (1 = strong prism effect). */
     public float glassDispersion = 0.36f;
     /** Colour saturation of what is seen through the glass, 0..1 (0.5 = slightly boosted). */
-    public float glassSaturation = 0.5f;
+    public float glassSaturation = 0.65f;
     /** Brightness of the rim light and sheen, 0..1 (0.5 = default, 0 = none). */
     public float glassRim = 0.5f;
     /** Shadow under the island and panels, 0..1 (0.5 = default). */
@@ -59,6 +59,33 @@ public final class GlassifyConfig {
     public boolean lyricsPanel = true;
     /** Gap between the top of the screen and the island, in GUI pixels. */
     public int islandOffset = 4;
+    /** In inventories and the chat the island expands while hovered. */
+    public boolean islandHoverExpand = true;
+    /** Boss bars move down below the island at the top centre. */
+    public boolean bossBarShift = true;
+    /** The synced lyrics line in the expanded island. */
+    public boolean islandLyrics = true;
+    /** How long the island stays after playback pauses, in seconds; ISLAND_ALWAYS keeps it shown. */
+    public int islandLingerSeconds = 8;
+    /** Equalizer sensitivity, 0.5..2. */
+    public float equalizerGain = 1f;
+    /** The "Now playing" toast when a track is started from the library. */
+    public boolean nowPlayingToast = true;
+    /** How long the toast stays, in seconds. */
+    public int toastSeconds = 3;
+    /** The mini player in the pause menu. */
+    public boolean pauseMiniPlayer = true;
+    /** Strength of the blurred cover behind the player, 0..1 (only while coverBackground is on). */
+    public float coverBackgroundStrength = 1f;
+    /** The library refreshes its lists in the background while open. */
+    public boolean libraryAutoRefresh = true;
+    /** Speed of all GUI animations, 0.5..2 (1 = normal). */
+    public float animationSpeed = 1f;
+    /** Lets older config files be upgraded (0 = written before versioning). */
+    public int configVersion;
+
+    public static final int ISLAND_ALWAYS = 31;
+    private static final int CURRENT_VERSION = 2;
 
     private static GlassifyConfig instance;
 
@@ -80,12 +107,27 @@ public final class GlassifyConfig {
         }
         if (config == null) {
             config = new GlassifyConfig();
+            config.configVersion = CURRENT_VERSION;
         }
+        config.upgrade();
         if (config.sourceApp == null) {
             config.sourceApp = "";
         }
         config.save();
         return config;
+    }
+
+    /** Version 2 made the default glass clearer; untouched old defaults move to the new ones. */
+    private void upgrade() {
+        if (configVersion < 2) {
+            if (glassTint == 0.5f && glassBlur == 0.32f && glassSaturation == 0.5f) {
+                GlassifyConfig defaults = new GlassifyConfig();
+                glassTint = defaults.glassTint;
+                glassBlur = defaults.glassBlur;
+                glassSaturation = defaults.glassSaturation;
+            }
+            configVersion = CURRENT_VERSION;
+        }
     }
 
     public void save() {

@@ -1,5 +1,7 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.client.util.Anim;
+
 /**
  * Click feedback for buttons: a quick dip that springs back (macOS buttons), or a bounce up for toggles such as
  * the heart. {@link #scale()} is 1 when idle.
@@ -23,7 +25,7 @@ public final class PressAnimation {
         if (pressedAt < 0) {
             return 1;
         }
-        float t = (System.currentTimeMillis() - pressedAt) / (pop ? POP_MS : DIP_MS);
+        float t = (System.currentTimeMillis() - pressedAt) / Anim.duration(pop ? POP_MS : DIP_MS);
         if (t >= 1) {
             pressedAt = -1;
             return 1;
