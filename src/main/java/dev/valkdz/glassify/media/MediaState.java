@@ -44,6 +44,14 @@ public record MediaState(
 
         /** Same order as the Spotify repeat button: off, whole list, one track. */
         public RepeatMode next() {
+            return next(true);
+        }
+
+        /** As {@link #next()}, but skips TRACK when the player can only repeat the whole queue. */
+        public RepeatMode next(boolean trackSupported) {
+            if (!trackSupported) {
+                return this == OFF || this == UNKNOWN ? LIST : OFF;
+            }
             return switch (this) {
                 case OFF, UNKNOWN -> LIST;
                 case LIST -> TRACK;
