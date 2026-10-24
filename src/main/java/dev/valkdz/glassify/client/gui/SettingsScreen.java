@@ -183,13 +183,10 @@ public class SettingsScreen extends Screen {
         int right = x + w / 2 + 4;
         toggle(x, y, half, "glassify.settings.lyrics", () -> config.showLyrics, v -> config.showLyrics = v);
         toggle(right, y, half, "glassify.settings.lyrics_panel", () -> config.lyricsPanel, v -> config.lyricsPanel = v);
-        toggle(x, y + ROW + 2, half, "glassify.settings.cover_bg", () -> config.coverBackground, v -> config.coverBackground = v);
-        toggle(right, y + ROW + 2, half, "glassify.settings.pause_player", () -> config.pauseMiniPlayer, v -> config.pauseMiniPlayer = v);
-        slider(x, y + 2 * ROW + 6, w, "glassify.settings.cover_strength", config.coverBackgroundStrength,
-                SettingsScreen::percent, v -> config.coverBackgroundStrength = (float) v, true);
-        toggle(x, y + 3 * ROW + 4, w, "glassify.settings.toast", () -> config.nowPlayingToast, v -> config.nowPlayingToast = v);
+        toggle(x, y + ROW + 2, w, "glassify.settings.pause_player", () -> config.pauseMiniPlayer, v -> config.pauseMiniPlayer = v);
+        toggle(x, y + 2 * (ROW + 2), w, "glassify.settings.toast", () -> config.nowPlayingToast, v -> config.nowPlayingToast = v);
         // Toast duration 1..10 s.
-        slider(x, y + 4 * ROW + 8, w, "glassify.settings.toast_time", (config.toastSeconds - 1) / 9.0,
+        slider(x, y + 3 * (ROW + 2) + 2, w, "glassify.settings.toast_time", (config.toastSeconds - 1) / 9.0,
                 v -> Math.round(1 + v * 9) + "s", v -> config.toastSeconds = (int) Math.round(1 + v * 9), true);
     }
 

@@ -238,21 +238,10 @@ public class PlayerScreen extends Screen {
         alpha = animation.alpha();
         beginTransform(graphics);
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, PANEL_RADIUS, alpha);
-        // The album's colors seep through the glass, like Apple Music.
-        Identifier cover = service.state() != null && GlassifyConfig.get().coverBackground
-                ? CoverArt.INSTANCE.current(service.thumbnail()) : null;
-        if (cover != null) {
-            IslandRendering.coverBackground(graphics, cover, left, top, PANEL_WIDTH, PANEL_HEIGHT,
-                    0.55f * alpha * GlassifyConfig.get().coverBackgroundStrength);
-        }
         if (lyricsShown) {
             float panelAlpha = lyricsAlpha();
             IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT,
                     PANEL_RADIUS, panelAlpha);
-            if (cover != null) {
-                IslandRendering.coverBackground(graphics, cover, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT,
-                        0.45f * panelAlpha * GlassifyConfig.get().coverBackgroundStrength);
-            }
         } else if (ghostLyricsX != Integer.MIN_VALUE && !lyricsSlide.done(0)) {
             // The closed panel stays where it was (undo the slide) and fades out.
             graphics.pose().pushMatrix();

@@ -2,6 +2,7 @@ package dev.valkdz.glassify.media;
 
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.library.Http;
+import dev.valkdz.glassify.media.linux.LinuxSpectrumCapture;
 import dev.valkdz.glassify.media.linux.MprisPlayer;
 import org.freedesktop.dbus.DBusPath;
 import org.freedesktop.dbus.connections.impl.DBusConnection;
@@ -24,8 +25,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Linux "now playing" through MPRIS over the D-Bus session bus: Spotify, browsers, VLC and most players publish
  * one org.mpris.MediaPlayer2.* service each. Like the Windows bridge it owns one thread that polls the followed
- * player and runs the queued commands. There is no per-app audio capture, so the island animates from a
- * synthetic level instead of a spectrum.
+ * player and runs the queued commands. The equalizer's spectrum comes from {@link LinuxSpectrumCapture}.
  */
 public final class LinuxMediaBridge implements MediaBridge {
     private static final String PREFIX = "org.mpris.MediaPlayer2.";
@@ -33,6 +33,7 @@ public final class LinuxMediaBridge implements MediaBridge {
     private static final String PLAYER = "org.mpris.MediaPlayer2.Player";
     private static final long COMMAND_SETTLE_MS = 150;
     private static final long METER_INTERVAL_MS = 33;
+    private static final long SPECTRUM_RETRY_MS = 10_000;
 
     private interface Command {
         void run(DBusConnection connection, String player, Map<String, Variant<?>> properties) throws Exception;
@@ -49,6 +50,8 @@ public final class LinuxMediaBridge implements MediaBridge {
     /** The followed player and what it reported last (bridge thread only). */
     private String player;
     private Map<String, Variant<?>> properties = Map.of();
+    private LinuxSpectrumCapture spectrum;
+    private long spectrumRetryAt;
 
     public LinuxMediaBridge(String sourceApp, int intervalMs, Listener listener) {
         this.sourceApp = sourceApp;
@@ -172,12 +175,20 @@ public final class LinuxMediaBridge implements MediaBridge {
                 boolean playing = watching && lastState != null && lastState.playing();
                 if (playing && now >= nextMeter) {
                     nextMeter = now + METER_INTERVAL_MS;
-                    // No audio capture on Linux: a lively level so the equalizer still moves with playback.
-                    listener.onPeak(0.55f + 0.25f * (float) Math.sin(now / 170.0) * (float) Math.sin(now / 410.0));
-                    listener.onSpectrum(null);
+                    updateSpectrum(now);
+                    if (spectrum != null && spectrum.isWorking()) {
+                        listener.onPeak(spectrum.level());
+                        listener.onSpectrum(spectrum.bands());
+                    } else {
+                        // No capture (parec missing): a lively level so the equalizer still moves with playback.
+                        listener.onPeak(0.55f + 0.25f * (float) Math.sin(now / 170.0) * (float) Math.sin(now / 410.0));
+                        listener.onSpectrum(null);
+                    }
                 }
                 if (!playing) {
                     listener.onPeak(0);
+                    listener.onSpectrum(null);
+                    stopSpectrum();
                 }
                 long until = playing ? Math.min(nextPoll, nextMeter) : nextPoll;
                 long wait = watching ? Math.max(0, until - now) : Long.MAX_VALUE;
@@ -238,11 +249,32 @@ public final class LinuxMediaBridge implements MediaBridge {
                 }
             }
         } finally {
+            stopSpectrum();
             try {
                 connection.close();
             } catch (Exception e) {
                 Glassify.LOGGER.debug("Closing D-Bus failed", e);
             }
+        }
+    }
+
+    /** Captures the followed player's audio for the equalizer; retries later when that isn't possible. */
+    private void updateSpectrum(long now) {
+        String app = player != null ? appName(player) : null;
+        if (spectrum != null && (!spectrum.isWorking() || !spectrum.app().equals(app))) {
+            boolean failed = !spectrum.isWorking();
+            stopSpectrum();
+            spectrumRetryAt = failed ? now + SPECTRUM_RETRY_MS : now;
+        }
+        if (spectrum == null && app != null && now >= spectrumRetryAt) {
+            spectrum = new LinuxSpectrumCapture(app);
+        }
+    }
+
+    private void stopSpectrum() {
+        if (spectrum != null) {
+            spectrum.stop();
+            spectrum = null;
         }
     }
 

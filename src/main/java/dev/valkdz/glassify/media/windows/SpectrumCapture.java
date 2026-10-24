@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.media.windows;
 
+import dev.valkdz.glassify.media.SpectrumAnalyzer;
 import com.sun.jna.CallbackReference;
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
@@ -23,7 +24,7 @@ import java.util.concurrent.TimeUnit;
  * Runs on its own thread; {@link #bands()} can be read from any thread.
  */
 public final class SpectrumCapture {
-    public static final int BAND_COUNT = 16;
+    public static final int BAND_COUNT = SpectrumAnalyzer.BAND_COUNT;
 
     private static final GUID IID_IUNKNOWN = new GUID("{00000000-0000-0000-C000-000000000046}");
     private static final GUID IID_IAGILE_OBJECT = new GUID("{94EA2B94-E9CC-49E0-C0FF-EE64CA8F5B90}");
@@ -55,12 +56,7 @@ public final class SpectrumCapture {
 
     private static final int SAMPLE_RATE = 44100;
     private static final int CHANNELS = 2;
-    private static final int FFT_SIZE = 2048;
-    private static final float MIN_FREQUENCY = 50;
-    private static final float MAX_FREQUENCY = 14000;
     private static final long ANALYZE_INTERVAL_NS = TimeUnit.MILLISECONDS.toNanos(16);
-    /** Average bin magnitude treated as "full scale" at minimum; music is well above it, noise far below. */
-    private static final float MIN_REFERENCE_LEVEL = 1.0f;
 
     private interface MmDevApi extends StdCallLibrary {
         MmDevApi INSTANCE = Native.load("mmdevapi", MmDevApi.class);
@@ -82,13 +78,7 @@ public final class SpectrumCapture {
     }
 
     private final int pid;
-    private final float[] bands = new float[BAND_COUNT];
-    private final float[] ring = new float[FFT_SIZE];
-    private final float[] window = new float[FFT_SIZE];
-    private final int[] bandStart = new int[BAND_COUNT];
-    private final int[] bandEnd = new int[BAND_COUNT];
-    private int ringPos;
-    private float loudest = 1e-3f;
+    private final SpectrumAnalyzer analyzer = new SpectrumAnalyzer(SAMPLE_RATE);
     private volatile boolean running = true;
     private volatile boolean failed;
     @SuppressWarnings({"unused", "FieldCanBeLocal"})
@@ -97,16 +87,6 @@ public final class SpectrumCapture {
 
     public SpectrumCapture(int pid) {
         this.pid = pid;
-        for (int i = 0; i < FFT_SIZE; i++) {
-            window[i] = (float) (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (FFT_SIZE - 1)));
-        }
-        float binHz = (float) SAMPLE_RATE / FFT_SIZE;
-        for (int b = 0; b < BAND_COUNT; b++) {
-            double low = MIN_FREQUENCY * Math.pow(MAX_FREQUENCY / MIN_FREQUENCY, (double) b / BAND_COUNT);
-            double high = MIN_FREQUENCY * Math.pow(MAX_FREQUENCY / MIN_FREQUENCY, (double) (b + 1) / BAND_COUNT);
-            bandStart[b] = Math.max(1, (int) Math.floor(low / binHz));
-            bandEnd[b] = Math.max(bandStart[b] + 1, (int) Math.ceil(high / binHz));
-        }
         thread = new Thread(this::run, "Glassify-Spectrum");
         thread.setDaemon(true);
         thread.start();
@@ -123,9 +103,7 @@ public final class SpectrumCapture {
 
     /** Band levels, 0..1, low to high frequency. Returns a copy. */
     public float[] bands() {
-        synchronized (bands) {
-            return bands.clone();
-        }
+        return analyzer.bands();
     }
 
     public void stop() {
@@ -165,7 +143,7 @@ public final class SpectrumCapture {
                 long now = System.nanoTime();
                 if (now >= nextAnalyze) {
                     nextAnalyze = now + ANALYZE_INTERVAL_NS;
-                    analyze();
+                    analyzer.analyze();
                 }
             }
         } catch (Throwable e) {
@@ -256,84 +234,9 @@ public final class SpectrumCapture {
             short[] samples = silent ? null : data.getValue().getShortArray(0, count * CHANNELS);
             for (int i = 0; i < count; i++) {
                 float mono = silent ? 0 : (samples[i * 2] + samples[i * 2 + 1]) / 65536f;
-                ring[ringPos] = mono;
-                ringPos = (ringPos + 1) % FFT_SIZE;
+                analyzer.push(mono);
             }
             WinRt.invoke(capture, CAPTURE_RELEASE_BUFFER, count);
-        }
-    }
-
-    private void analyze() {
-        float[] re = new float[FFT_SIZE];
-        float[] im = new float[FFT_SIZE];
-        for (int i = 0; i < FFT_SIZE; i++) {
-            re[i] = ring[(ringPos + i) % FFT_SIZE] * window[i];
-        }
-        fft(re, im);
-
-        float[] levels = new float[BAND_COUNT];
-        float frameMax = 0;
-        for (int b = 0; b < BAND_COUNT; b++) {
-            float sum = 0;
-            for (int k = bandStart[b]; k < bandEnd[b] && k < FFT_SIZE / 2; k++) {
-                sum += (float) Math.sqrt(re[k] * re[k] + im[k] * im[k]);
-            }
-            // Higher bands cover more bins and music has less energy there; tilt them up a bit.
-            float level = sum / (bandEnd[b] - bandStart[b]) * (1 + b * 0.18f);
-            levels[b] = level;
-            frameMax = Math.max(frameMax, level);
-        }
-        // Slow automatic gain: quiet tracks still fill the bars, loud ones don't clip.
-        loudest = Math.max(frameMax, loudest * 0.995f);
-        // Absolute floor so silence (dither noise) isn't amplified into full bars.
-        loudest = Math.max(loudest, MIN_REFERENCE_LEVEL);
-        synchronized (bands) {
-            for (int b = 0; b < BAND_COUNT; b++) {
-                double db = 20 * Math.log10(Math.max(1e-6, levels[b] / loudest));
-                bands[b] = (float) Math.max(0, Math.min(1, (db + 42) / 42));
-            }
-        }
-    }
-
-    /** In-place iterative radix-2 FFT. Package-private for tests. */
-    static void fft(float[] re, float[] im) {
-        int n = re.length;
-        for (int i = 1, j = 0; i < n; i++) {
-            int bit = n >> 1;
-            for (; (j & bit) != 0; bit >>= 1) {
-                j ^= bit;
-            }
-            j ^= bit;
-            if (i < j) {
-                float t = re[i];
-                re[i] = re[j];
-                re[j] = t;
-                t = im[i];
-                im[i] = im[j];
-                im[j] = t;
-            }
-        }
-        for (int len = 2; len <= n; len <<= 1) {
-            double angle = -2 * Math.PI / len;
-            float wRe = (float) Math.cos(angle);
-            float wIm = (float) Math.sin(angle);
-            for (int i = 0; i < n; i += len) {
-                float curRe = 1;
-                float curIm = 0;
-                for (int k = 0; k < len / 2; k++) {
-                    int a = i + k;
-                    int b = a + len / 2;
-                    float tRe = re[b] * curRe - im[b] * curIm;
-                    float tIm = re[b] * curIm + im[b] * curRe;
-                    re[b] = re[a] - tRe;
-                    im[b] = im[a] - tIm;
-                    re[a] += tRe;
-                    im[a] += tIm;
-                    float nextRe = curRe * wRe - curIm * wIm;
-                    curIm = curRe * wIm + curIm * wRe;
-                    curRe = nextRe;
-                }
-            }
         }
     }
 

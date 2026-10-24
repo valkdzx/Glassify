@@ -1,4 +1,4 @@
-package dev.valkdz.glassify.media.windows;
+package dev.valkdz.glassify.media;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +14,7 @@ class SpectrumFftTest {
         for (int i = 0; i < n; i++) {
             re[i] = (float) Math.sin(2 * Math.PI * bin * i / n);
         }
-        SpectrumCapture.fft(re, im);
+        SpectrumAnalyzer.fft(re, im);
 
         int loudest = 0;
         double loudestMagnitude = 0;
