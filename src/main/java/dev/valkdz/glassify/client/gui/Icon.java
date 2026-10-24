@@ -23,7 +23,8 @@ public enum Icon {
     GLASS(12),
     ISLAND(13),
     CLOSE(14),
-    LYRICS(15);
+    LYRICS(15),
+    DEVICES(16);
 
     private final RenderPipeline pipeline;
 
