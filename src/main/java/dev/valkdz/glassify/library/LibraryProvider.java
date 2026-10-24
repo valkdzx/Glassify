@@ -110,19 +110,6 @@ public interface LibraryProvider {
         return CompletableFuture.failedFuture(new UnsupportedOperationException("Devices"));
     }
 
-    /** Whether the service lets Glassify create playlists and add tracks to them. */
-    default boolean canEditPlaylists() {
-        return false;
-    }
-
-    default CompletableFuture<Playlist> createPlaylist(String name) {
-        return CompletableFuture.failedFuture(new UnsupportedOperationException("Creating playlists"));
-    }
-
-    default CompletableFuture<Void> addToPlaylist(Playlist playlist, Track track) {
-        return CompletableFuture.failedFuture(new UnsupportedOperationException("Editing playlists"));
-    }
-
     /** Whether clicking a track can start it. */
     boolean canPlay();
 

@@ -405,36 +405,6 @@ public final class SpotifyLibrary implements LibraryProvider {
         });
     }
 
-    @Override
-    public boolean canEditPlaylists() {
-        return true;
-    }
-
-    @Override
-    public CompletableFuture<Playlist> createPlaylist(String name) {
-        return async(() -> {
-            JsonObject body = new JsonObject();
-            body.addProperty("name", name);
-            body.addProperty("public", false);
-            JsonObject created = JsonParser.parseString(send("POST", "/users/" + userId() + "/playlists", body.toString()))
-                    .getAsJsonObject();
-            return new Playlist(string(created, "id"), string(created, "uri"), string(created, "name"), 0,
-                    image(created.get("images")));
-        });
-    }
-
-    @Override
-    public CompletableFuture<Void> addToPlaylist(Playlist playlist, Track track) {
-        return async(() -> {
-            JsonArray uris = new JsonArray();
-            uris.add(track.uri());
-            JsonObject body = new JsonObject();
-            body.add("uris", uris);
-            send("POST", "/playlists/" + playlist.ref() + "/items", body.toString());
-            return null;
-        });
-    }
-
     private String userId() throws IOException {
         if (userId == null) {
             userId = string(get("/me"), "id");
