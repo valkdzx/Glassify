@@ -111,5 +111,6 @@
   "glassify.library.nothing_playing": "Ничего не играет",
   "glassify.library.artist": "Исполнитель",
   "glassify.library.popular": "Популярные треки",
-  "glassify.library.discography": "Дискография"
+  "glassify.library.discography": "Дискография",
+  "glassify.library.album_by": "Альбом · %s"
 }

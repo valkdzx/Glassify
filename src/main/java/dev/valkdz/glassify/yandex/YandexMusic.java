@@ -135,6 +135,20 @@ public final class YandexMusic implements LibraryProvider {
     }
 
     @Override
+    public CompletableFuture<List<Album>> savedAlbums() {
+        return async(() -> {
+            JsonArray liked = call("GET", "/users/" + uid() + "/likes/albums?rich=true", null).getAsJsonArray();
+            JsonArray albums = new JsonArray();
+            // rich=true wraps each album as {"album": {...}}.
+            for (JsonElement element : liked) {
+                JsonObject object = element.getAsJsonObject();
+                albums.add(object.get("album") instanceof JsonObject album ? album : object);
+            }
+            return parseAlbums(albums);
+        });
+    }
+
+    @Override
     public CompletableFuture<List<Album>> searchAlbums(String query) {
         return async(() -> {
             JsonObject result = call("GET", "/search?type=album&page=0&text=" + encode(query), null).getAsJsonObject();
