@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.spotify;
 
+import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.Workers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -170,8 +171,7 @@ public final class SpotifyLibrary implements LibraryProvider {
                 }
             }
             // Album track objects have no images: they all share the album's cover.
-            return tracks.stream().map(track -> track.coverUrl() != null ? track
-                    : new Track(track.id(), track.uri(), track.title(), track.artists(), track.durationMs(), album.coverUrl())).toList();
+            return tracks.stream().map(track -> track.withAlbum(album)).toList();
         });
     }
 
@@ -179,13 +179,61 @@ public final class SpotifyLibrary implements LibraryProvider {
     static List<Album> parseAlbums(JsonArray items) {
         List<Album> albums = new ArrayList<>();
         for (JsonElement element : items) {
-            if (!(element instanceof JsonObject album) || string(album, "id") == null) {
-                continue;
+            Album album = parseAlbum(element);
+            if (album != null) {
+                albums.add(album);
             }
-            albums.add(new Album(string(album, "id"), string(album, "uri"), string(album, "name"), artistNames(album),
-                    image(album.get("images"))));
         }
         return albums;
+    }
+
+    private static Album parseAlbum(JsonElement element) {
+        if (!(element instanceof JsonObject album) || string(album, "id") == null) {
+            return null;
+        }
+        return new Album(string(album, "id"), string(album, "uri"), string(album, "name"), artistNames(album),
+                image(album.get("images")));
+    }
+
+    /**
+     * Picture, popular tracks and albums. Each part is optional: Spotify keeps changing what development-mode apps
+     * may call, so a refused part (top tracks, say) falls back or is left empty instead of failing the page.
+     */
+    @Override
+    public CompletableFuture<ArtistPage> artistPage(Artist artist) {
+        return async(() -> {
+            String image = null;
+            try {
+                image = image(get("/artists/" + artist.ref()).get("images"));
+            } catch (IOException e) {
+                Glassify.LOGGER.debug("Artist {} details unavailable", artist.ref(), e);
+            }
+            List<Track> top = new ArrayList<>();
+            try {
+                for (JsonElement item : get("/artists/" + artist.ref() + "/top-tracks?market=from_token").getAsJsonArray("tracks")) {
+                    addTrack(top, item);
+                }
+            } catch (IOException e) {
+                // No top tracks endpoint: the artist's tracks from the search instead.
+                JsonObject result = get("/search?type=track&limit=10&q=" + URLEncoder.encode("artist:\"" + artist.name() + "\"",
+                        StandardCharsets.UTF_8));
+                if (result.get("tracks") instanceof JsonObject found) {
+                    for (JsonElement item : found.getAsJsonArray("items")) {
+                        addTrack(top, item);
+                    }
+                }
+            }
+            List<Album> albums = new ArrayList<>();
+            try {
+                JsonObject page = get("/artists/" + artist.ref() + "/albums?include_groups=album,single&limit=10");
+                if (page.get("items") instanceof JsonArray items) {
+                    albums.addAll(parseAlbums(items));
+                }
+            } catch (IOException e) {
+                Glassify.LOGGER.debug("Artist {} albums unavailable", artist.ref(), e);
+            }
+            return new ArtistPage(artist, image, top, albums);
+        });
     }
 
     private static String artistNames(JsonObject item) {
@@ -404,8 +452,19 @@ public final class SpotifyLibrary implements LibraryProvider {
         }
         String cover = track.get("album") instanceof JsonObject album ? image(album.get("images"))
                 : image(track.get("images"));
+        List<Artist> artistList = new ArrayList<>();
+        if (track.get("artists") instanceof JsonArray list) {
+            for (JsonElement artist : list) {
+                String id = string(artist.getAsJsonObject(), "id");
+                String name = string(artist.getAsJsonObject(), "name");
+                if (id != null && name != null) {
+                    artistList.add(new Artist(id, name));
+                }
+            }
+        }
         tracks.add(new Track(string(track, "id"), string(track, "uri"), string(track, "name"), String.join(", ", artists),
-                track.has("duration_ms") ? track.get("duration_ms").getAsLong() : 0, cover));
+                track.has("duration_ms") ? track.get("duration_ms").getAsLong() : 0, cover, artistList,
+                parseAlbum(track.get("album"))));
     }
 
     /** The smallest image is plenty for a 20 px list cover. */

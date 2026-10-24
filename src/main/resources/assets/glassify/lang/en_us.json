@@ -108,5 +108,8 @@
   "glassify.library.tracks": "Tracks",
   "glassify.library.media": "Your Library",
   "glassify.library.search_prompt": "Start typing to search",
-  "glassify.library.nothing_playing": "Nothing playing"
+  "glassify.library.nothing_playing": "Nothing playing",
+  "glassify.library.artist": "Artist",
+  "glassify.library.popular": "Popular",
+  "glassify.library.discography": "Discography"
 }
