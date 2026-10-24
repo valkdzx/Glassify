@@ -15,6 +15,9 @@
     ],
     "main": [
       "dev.valkdz.glassify.Main"
+    ],
+    "modmenu": [
+      "dev.valkdz.glassify.client.GlassifyModMenu"
     ]
   },
   "mixins": [

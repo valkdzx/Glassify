@@ -14,6 +14,7 @@ base {
 
 repositories {
     mavenCentral()
+    maven { url "https://maven.terraformersmc.com/releases/" }
     // Add repositories to retrieve artifacts from in here.
     // You should only use this when depending on other mods because
     // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
@@ -27,6 +28,9 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Optional: only the settings-screen hook compiles against it, never required at runtime.
+    compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 
     // Linux media (MPRIS) over D-Bus; pure Java (JDK unix sockets), bundled into the mod jar.
     implementation "com.github.hypfvieh:dbus-java-core:${project.dbus_java_version}"
