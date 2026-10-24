@@ -136,6 +136,11 @@ public final class UiFont {
     /** One Inter weight rasterized for one GUI scale, with its own glyph atlas. */
     private static final class Face implements AutoCloseable {
         private final TrueTypeGlyphProvider glyphs;
+        /**
+         * The characters Inter has, built once: TrueTypeGlyphProvider.getSupportedGlyphs() copies all ~2500 of them
+         * into a new set on every call, which per drawn character capped the game at ~120 fps.
+         */
+        private final it.unimi.dsi.fastutil.ints.IntSet supported;
         private final FontSet set;
 
         Face(String name, int scale) throws Exception {
@@ -156,6 +161,7 @@ public final class UiFont {
             FreeTypeUtil.assertError(FreeType.FT_Select_Charmap(face, FreeType.FT_ENCODING_UNICODE), "Find unicode charmap");
             // Oversample = GUI scale: one bitmap pixel per screen pixel.
             glyphs = new TrueTypeGlyphProvider(data, face, SIZE, scale, 0, 0, "");
+            supported = glyphs.getSupportedGlyphs();
             set = new FontSet(new GlyphStitcher(Minecraft.getInstance().getTextureManager(),
                     Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "font/" + name + "_" + scale)));
             set.reload(List.of(new GlyphProvider.Conditional(glyphs, FontOption.Filter.ALWAYS_PASS)), Set.of());
@@ -167,7 +173,7 @@ public final class UiFont {
             return new GlyphSource() {
                 @Override
                 public BakedGlyph getGlyph(int codepoint) {
-                    return glyphs.getSupportedGlyphs().contains(codepoint) || codepoint == ' '
+                    return supported.contains(codepoint) || codepoint == ' '
                             ? own.getGlyph(codepoint) : fallback.getGlyph(codepoint);
                 }
 
