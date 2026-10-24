@@ -43,8 +43,6 @@ public final class GlassifyConfig {
     public String spotifyClientId = "";
     /** Library service shown first: "spotify" or "yandex". */
     public String libraryProvider = "spotify";
-    /** Blurred album cover behind the player panel. */
-    public boolean coverBackground = true;
     /** Show time-synced lyrics (from lrclib.net) in the player. */
     public boolean showLyrics = true;
     /** Look of the island and panels: "liquid_glass" or an opaque color theme (see Theme). */
@@ -75,8 +73,6 @@ public final class GlassifyConfig {
     public int toastSeconds = 3;
     /** The mini player in the pause menu. */
     public boolean pauseMiniPlayer = true;
-    /** Strength of the blurred cover behind the player, 0..1 (only while coverBackground is on). */
-    public float coverBackgroundStrength = 1f;
     /** The library refreshes its lists in the background while open. */
     public boolean libraryAutoRefresh = true;
     /** Speed of all GUI animations, 0.5..2 (1 = normal). */
