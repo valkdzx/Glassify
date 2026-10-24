@@ -27,11 +27,11 @@ public final class Transition {
         if (startedAt < 0) {
             return 1;
         }
-        return Anim.easeOutCubic((System.currentTimeMillis() - startedAt - delayMs) / (float) durationMs);
+        return Anim.easeOutCubic((System.currentTimeMillis() - startedAt - Anim.duration(delayMs)) / Anim.duration(durationMs));
     }
 
     /** Whether nothing is animating any more (also true before the first start). */
     public boolean done(long extraMs) {
-        return startedAt < 0 || System.currentTimeMillis() - startedAt > durationMs + extraMs;
+        return startedAt < 0 || System.currentTimeMillis() - startedAt > Anim.duration(durationMs + extraMs);
     }
 }

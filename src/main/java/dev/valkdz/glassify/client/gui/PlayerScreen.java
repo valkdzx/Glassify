@@ -242,14 +242,16 @@ public class PlayerScreen extends Screen {
         Identifier cover = service.state() != null && GlassifyConfig.get().coverBackground
                 ? CoverArt.INSTANCE.current(service.thumbnail()) : null;
         if (cover != null) {
-            IslandRendering.coverBackground(graphics, cover, left, top, PANEL_WIDTH, PANEL_HEIGHT, 0.55f * alpha);
+            IslandRendering.coverBackground(graphics, cover, left, top, PANEL_WIDTH, PANEL_HEIGHT,
+                    0.55f * alpha * GlassifyConfig.get().coverBackgroundStrength);
         }
         if (lyricsShown) {
             float panelAlpha = lyricsAlpha();
             IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT,
                     PANEL_RADIUS, panelAlpha);
             if (cover != null) {
-                IslandRendering.coverBackground(graphics, cover, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT, 0.45f * panelAlpha);
+                IslandRendering.coverBackground(graphics, cover, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT,
+                        0.45f * panelAlpha * GlassifyConfig.get().coverBackgroundStrength);
             }
         } else if (ghostLyricsX != Integer.MIN_VALUE && !lyricsSlide.done(0)) {
             // The closed panel stays where it was (undo the slide) and fades out.

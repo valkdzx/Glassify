@@ -43,8 +43,6 @@ public final class DynamicIsland implements HudElement {
     private static final int EXPANDED_HEIGHT = 96;
     /** Corner radius once expanded; the compact island is a pill because this exceeds half its height. */
     private static final float EXPANDED_CORNER = 22;
-    /** After a pause the island stays a little before it hides, like a Live Activity. */
-    private static final long PAUSED_LINGER_MS = 8000;
 
     // Layout, in GUI pixels from the island's top-left. Compact values morph into the expanded ones.
     private static final float COMPACT_PADDING = 4;
@@ -151,7 +149,7 @@ public final class DynamicIsland implements HudElement {
         long now = System.currentTimeMillis();
         boolean inside = mouseX >= lastX - HOVER_MARGIN && mouseX < lastX + lastWidth + HOVER_MARGIN
                 && mouseY >= lastY - HOVER_MARGIN && mouseY < lastY + lastHeight + HOVER_MARGIN;
-        if (inside && visibility > 0.5f) {
+        if (inside && visibility > 0.5f && GlassifyConfig.get().islandHoverExpand) {
             hoverExpanded = true;
             leftAt = -1;
         } else if (hoverExpanded && !timeline.isDragging()) {
@@ -235,7 +233,9 @@ public final class DynamicIsland implements HudElement {
         boolean overScreen = host != null && Minecraft.getInstance().gui.screen() == host;
         boolean expanded = state != null && (screen != null || overScreen && hoverExpanded);
         // In an inventory or the chat it stays visible (also paused), so it can be hovered.
-        boolean show = state != null && (expanded || overScreen || now - lastPlayingAt < PAUSED_LINGER_MS);
+        int linger = GlassifyConfig.get().islandLingerSeconds;
+        boolean recent = linger >= GlassifyConfig.ISLAND_ALWAYS || now - lastPlayingAt < linger * 1000L;
+        boolean show = state != null && (expanded || overScreen || recent);
         if (state != null) {
             // Keep drawing the last track while fading out.
             shown = state;
@@ -245,7 +245,7 @@ public final class DynamicIsland implements HudElement {
         GlassifyConfig config = GlassifyConfig.get();
         IslandPosition position = IslandPosition.current();
         boolean withCover = config.islandCover;
-        reservedTop = position == IslandPosition.TOP && shown != null
+        reservedTop = config.bossBarShift && position == IslandPosition.TOP && shown != null
                 ? Math.max(0, config.islandOffset + COMPACT_HEIGHT + 2 - BOSS_BARS_TOP) * visibility : 0;
         if (visibility < 0.02f || shown == null) {
             // Start small again so the island grows in next time.
@@ -255,7 +255,8 @@ public final class DynamicIsland implements HudElement {
         }
         int compactWidth = withCover ? COMPACT_WIDTH : COMPACT_WIDTH_BARS_ONLY;
         width = approach(width, expanded ? EXPANDED_WIDTH : compactWidth, dt, 11);
-        boolean lyrics = expanded && GlassifyConfig.get().showLyrics && LyricLine.available(shown);
+        boolean lyrics = expanded && GlassifyConfig.get().showLyrics && GlassifyConfig.get().islandLyrics
+                && LyricLine.available(shown);
         height = approach(height, expanded ? EXPANDED_HEIGHT + (lyrics ? LYRICS_HEIGHT : 0) : COMPACT_HEIGHT, dt, 11);
 
         float e = clamp01((height - COMPACT_HEIGHT) / (EXPANDED_HEIGHT - COMPACT_HEIGHT));
@@ -409,7 +410,7 @@ public final class DynamicIsland implements HudElement {
                 float wobble = 0.55f + 0.45f * (float) Math.sin(now / 1000.0 * BAR_SPEED[k] + i * 1.7);
                 target = level * wobble * BAR_WEIGHT[k];
             }
-            target = Math.max(0.12f, target);
+            target = Math.max(0.12f, Math.min(1, target * GlassifyConfig.get().equalizerGain));
             bars[i] = approach(bars[i], target, dt, target > bars[i] ? 35 : 10);
         }
     }
