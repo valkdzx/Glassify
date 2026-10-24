@@ -100,6 +100,10 @@ public final class Timeline {
     }
 
     /** Ends a drag and seeks to where the knob was let go. */
+    public boolean isDragging() {
+        return dragging;
+    }
+
     public boolean mouseReleased() {
         if (!dragging) {
             return false;
