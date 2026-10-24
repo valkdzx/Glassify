@@ -9,7 +9,8 @@
     "FontAccessor",
     "FontTextureMixin",
     "BossHealthOverlayMixin",
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "GuiTextShadowMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -112,5 +112,8 @@
   "glassify.library.artist": "Artist",
   "glassify.library.popular": "Popular",
   "glassify.library.discography": "Discography",
-  "glassify.library.album_by": "Album · %s"
+  "glassify.library.album_by": "Album · %s",
+  "glassify.library.lyrics": "Lyrics",
+  "glassify.settings.logout_spotify": "Log out of Spotify",
+  "glassify.settings.logout_yandex": "Log out of Yandex Music"
 }

@@ -60,7 +60,7 @@ public class LibraryScreen extends Screen {
     private static final int NOW_PLAYING_WIDTH = 10;
 
     /** What the middle shows. */
-    private enum Kind { LIKED, QUEUE, PLAYLIST, ALBUM, ARTIST, SEARCH }
+    private enum Kind { LIKED, QUEUE, PLAYLIST, ALBUM, ARTIST, SEARCH, LYRICS }
 
     private record View(Kind kind, LibraryProvider.Playlist playlist, LibraryProvider.Album album, LibraryProvider.Artist artist) {
         static View of(Kind kind) {
@@ -160,6 +160,9 @@ public class LibraryScreen extends Screen {
     private IconButton nextButton;
     private IconButton repeatButton;
     private GlassSlider volumeSlider;
+    private IconButton lyricsButton;
+    private IconButton likeButton;
+    private final LyricsPanel lyricsPanel = new LyricsPanel();
 
     public LibraryScreen(Screen parent) {
         super(Component.translatable("glassify.library.title"));
@@ -203,6 +206,9 @@ public class LibraryScreen extends Screen {
         }
 
         initPlayerBar();
+        // Closes the library (logging out of the service is in the settings).
+        addRenderableWidget(new IconButton(left + panelWidth - PADDING - 18, top + 7, 18, Icon.CLOSE,
+                Component.translatable("gui.done"), this::onClose));
         if (!provider.isLoggedIn()) {
             initLogin();
             return;
@@ -222,15 +228,6 @@ public class LibraryScreen extends Screen {
             setInitialFocus(searchBox);
         }
 
-        Component logout = Component.translatable("glassify.library.logout");
-        int logoutWidth = font.width(logout) + 18;
-        addRenderableWidget(new GlassTextButton(left + panelWidth - PADDING - logoutWidth, top + 7, logoutWidth, 18,
-                logout, b -> {
-                    provider.logout();
-                    request = null;
-                    playlistsRequest = null;
-                    rebuildWidgets();
-                }));
         if (!history.isEmpty()) {
             addRenderableWidget(new GlassTextButton(contentLeft, top + TOP_BAR + 2, 18, 18, Component.literal("‹"),
                     b -> show(history.pop())));
@@ -268,7 +265,42 @@ public class LibraryScreen extends Screen {
         volumeSlider = addRenderableWidget(new GlassSlider(sliderX, barTop + (PLAYER_BAR - 16) / 2, sliderWidth, 16,
                 Icon.VOLUME, null, state != null && state.hasVolume() ? state.volume() / 100.0 : 1.0,
                 v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
+        // Lyrics (left of the volume) and the heart (after the track info), like Spotify's player bar.
+        lyricsButton = addRenderableWidget(new IconButton(sliderX - GlassSlider.ICON_SPACE - 4 - CONTROL,
+                barTop + (PLAYER_BAR - 6 - CONTROL) / 2, CONTROL, Icon.LYRICS, Component.translatable("glassify.library.lyrics"),
+                this::toggleLyrics));
+        likeButton = addRenderableWidget(new IconButton(barTextRight() + 4, barTop + (PLAYER_BAR - 6 - 16) / 2, 16,
+                Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle));
         updatePlayerBar();
+    }
+
+    /** The lyrics of the playing track fill the middle; pressing again goes back. */
+    private void toggleLyrics() {
+        if (view.kind() == Kind.LYRICS) {
+            show(history.isEmpty() ? View.of(Kind.LIKED) : history.pop());
+        } else {
+            open(View.of(Kind.LYRICS));
+        }
+    }
+
+    // Player bar layout: track info on the left, the timeline centred, lyrics and volume on the right.
+    private int barCoverSize() {
+        return PLAYER_BAR - 16;
+    }
+
+    private int barTextX() {
+        return left + 14 + barCoverSize() + 8;
+    }
+
+    private int timelineWidth() {
+        int center = left + panelWidth / 2;
+        int rightLimit = left + panelWidth - PADDING - GlassSlider.VALUE_SPACE - 64 - GlassSlider.ICON_SPACE - 8 - CONTROL - 10;
+        return Math.clamp(2 * Math.min(center - (barTextX() + 110), rightLimit - center), 120, 320);
+    }
+
+    /** Where the title may end: before the timeline, leaving room for the heart. */
+    private int barTextRight() {
+        return left + panelWidth / 2 - timelineWidth() / 2 - 10 - 20;
     }
 
     private void updatePlayerBar() {
@@ -284,6 +316,8 @@ public class LibraryScreen extends Screen {
         repeatButton.active = has && state.canRepeat() && repeat != MediaState.RepeatMode.UNKNOWN;
         repeatButton.setIcon(repeat == MediaState.RepeatMode.TRACK ? Icon.REPEAT_ONE : Icon.REPEAT);
         repeatButton.setHighlighted(repeat == MediaState.RepeatMode.TRACK || repeat == MediaState.RepeatMode.LIST);
+        LikeController.INSTANCE.update(likeButton, state);
+        lyricsButton.setHighlighted(view.kind() == Kind.LYRICS);
         volumeSlider.active = has && state.hasVolume();
         if (has && state.hasVolume() && !volumeSlider.isDragging()) {
             volumeSlider.sync(state.volume() / 100.0);
@@ -512,6 +546,12 @@ public class LibraryScreen extends Screen {
             }
             case ALBUM -> track(provider.albumTracks(view.album()));
             case LIKED -> track(provider.likedTracks());
+            case LYRICS -> {
+                tracks = List.of();
+                albums = List.of();
+                loading = false;
+                request = CompletableFuture.completedFuture(null);
+            }
         }
     }
 
@@ -646,6 +686,12 @@ public class LibraryScreen extends Screen {
         }
         if (error != null) {
             centered(graphics, Component.translatable("glassify.library.error", error), a | 0xE5534B);
+            return;
+        }
+        if (view.kind() == Kind.LYRICS) {
+            links.clear();
+            lyricsPanel.draw(graphics, font, service.state(), contentLeft - 12, listTop, contentRight - contentLeft + 12,
+                    listBottom - listTop, mouseX, mouseY, (a >>> 24) / 255f);
             return;
         }
         if (view.kind() == Kind.SEARCH && query.trim().length() < 2) {
@@ -861,6 +907,13 @@ public class LibraryScreen extends Screen {
         String coverUrl = null;
         Icon icon = null;
         switch (view.kind()) {
+            case LYRICS -> {
+                MediaState playing = service.state();
+                title = playing != null && playing.title() != null ? playing.title()
+                        : Component.translatable("glassify.library.lyrics").getString();
+                subtitle = playing != null ? playing.artist() : null;
+                icon = Icon.LYRICS;
+            }
             case LIKED -> {
                 title = Component.translatable("glassify.library.tab.liked").getString();
                 subtitle = Component.translatable("glassify.library.track_count", tracks.size()).getString();
@@ -1059,12 +1112,11 @@ public class LibraryScreen extends Screen {
         if (state == null || !CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), x, coverY, coverSize, a | 0xFFFFFF)) {
             IslandRendering.shape(graphics, IslandRendering.SOLID_ARTWORK, x, coverY, coverSize, coverSize, a | 0x2A2A2E);
         }
-        // The timeline is centred under the controls and as wide as the track info and volume leave room for.
+        // The timeline is centred under the controls; the title stops before the heart.
         int center = left + panelWidth / 2;
-        int textX = x + coverSize + 8;
-        int volumeLeft = volumeSlider.getX() - GlassSlider.ICON_SPACE - 10;
-        int timelineWidth = Math.clamp(2 * Math.min(center - (textX + 90), volumeLeft - center), 120, 320);
-        int textWidth = Math.max(20, center - timelineWidth / 2 - 10 - textX);
+        int textX = barTextX();
+        int timelineWidth = timelineWidth();
+        int textWidth = Math.max(20, barTextRight() - textX);
         if (state != null) {
             String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
             graphics.text(font, GuiText.fit(font, title, textWidth, true), textX, coverY + 4, a | 0xFFFFFF, false);
@@ -1167,6 +1219,9 @@ public class LibraryScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (view.kind() == Kind.LYRICS && lyricsPanel.scrolled(mouseX, mouseY, vertical)) {
+            return true;
+        }
         if (inSidebar(mouseX, mouseY)) {
             sideScrollTarget = Math.clamp(sideScrollTarget - vertical * SIDEBAR_ROW * 1.5, 0, maxSideScroll());
         } else {
@@ -1204,6 +1259,9 @@ public class LibraryScreen extends Screen {
             return false;
         }
         if (timeline.mousePressed(mouseX, mouseY)) {
+            return true;
+        }
+        if (view.kind() == Kind.LYRICS && lyricsPanel.click(mouseX, mouseY, service.state())) {
             return true;
         }
         if (!provider.isLoggedIn()) {

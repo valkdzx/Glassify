@@ -6,6 +6,8 @@ import dev.valkdz.glassify.client.render.Theme;
 import dev.valkdz.glassify.client.hud.IslandPosition;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.MediaService;
+import dev.valkdz.glassify.spotify.SpotifyLibrary;
+import dev.valkdz.glassify.yandex.YandexMusic;
 import dev.valkdz.glassify.media.windows.SmtcClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
@@ -173,6 +175,19 @@ public class SettingsScreen extends Screen {
             config.interFont = !config.interFont;
             rebuildWidgets();
         }));
+        // Logging out of the library services lives here, not in the library.
+        GlassTextButton spotify = addRenderableWidget(new GlassTextButton(x, y + 4 * (ROW + 2), half, 20,
+                Component.translatable("glassify.settings.logout_spotify"), button -> {
+                    SpotifyLibrary.get().logout();
+                    rebuildWidgets();
+                }));
+        spotify.active = SpotifyLibrary.get().isLoggedIn();
+        GlassTextButton yandex = addRenderableWidget(new GlassTextButton(x + w / 2 + 4, y + 4 * (ROW + 2), half, 20,
+                Component.translatable("glassify.settings.logout_yandex"), button -> {
+                    YandexMusic.get().logout();
+                    rebuildWidgets();
+                }));
+        yandex.active = YandexMusic.get().isLoggedIn();
     }
 
     private void slider(int x, int y, int w, String key, double value, java.util.function.DoubleFunction<String> format,

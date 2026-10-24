@@ -21,7 +21,9 @@ public enum Icon {
     HEART(10),
     HEART_OUTLINE(11),
     GLASS(12),
-    ISLAND(13);
+    ISLAND(13),
+    CLOSE(14),
+    LYRICS(15);
 
     private final RenderPipeline pipeline;
 

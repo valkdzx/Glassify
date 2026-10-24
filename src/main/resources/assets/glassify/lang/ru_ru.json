@@ -112,5 +112,8 @@
   "glassify.library.artist": "Исполнитель",
   "glassify.library.popular": "Популярные треки",
   "glassify.library.discography": "Дискография",
-  "glassify.library.album_by": "Альбом · %s"
+  "glassify.library.album_by": "Альбом · %s",
+  "glassify.library.lyrics": "Текст",
+  "glassify.settings.logout_spotify": "Выйти из Spotify",
+  "glassify.settings.logout_yandex": "Выйти из Яндекс Музыки"
 }
