@@ -167,17 +167,13 @@ public class LibraryScreen extends Screen {
     private IconButton devicesButton;
     private final LyricsPanel lyricsPanel = new LyricsPanel();
 
-    /** A small flyout list: either the playback devices or "add to playlist" targets for one track. */
+    /** A small flyout list of the playback devices. */
     private record PopupEntry(Component label, boolean active, Runnable action) {
     }
 
     private List<PopupEntry> popupEntries;
     private int popupX, popupY, popupWidth;
     private List<LibraryProvider.Device> devices = List.of();
-
-    private boolean showPlaylistPrompt;
-    private EditBox playlistNameBox;
-    private LibraryProvider.Track pendingPlaylistTrack;
 
     // Animations: hover fades per item, the sliding library selection, lists appearing row by row, header fade.
     private final HoverMap<Object> hovers = new HoverMap<>();
@@ -262,30 +258,12 @@ public class LibraryScreen extends Screen {
             addRenderableWidget(new GlassTextButton(contentLeft, top + TOP_BAR + 2, 18, 18, Component.literal("‹"),
                     b -> show(history.pop())));
         }
-        if (data().canEditPlaylists()) {
-            addRenderableWidget(new GlassTextButton(left + SIDEBAR_WIDTH - 20, top + TOP_BAR - 14, 16, 16, Component.literal("+"),
-                    b -> promptNewPlaylist(null)));
-        }
 
         if (playlistsRequest == null) {
             loadPlaylists();
         }
         if (request == null) {
             reload();
-        }
-
-        if (showPlaylistPrompt) {
-            int boxWidth = 220;
-            int boxX = left + (panelWidth - boxWidth) / 2;
-            int boxY = top + panelHeight / 2 - 10;
-            playlistNameBox = addRenderableWidget(new EditBox(font, boxX + 8, boxY, boxWidth - 16, 14,
-                    Component.translatable("glassify.library.playlist_name")));
-            playlistNameBox.setMaxLength(100);
-            setInitialFocus(playlistNameBox);
-            addRenderableWidget(new GlassTextButton(boxX, boxY + 20, boxWidth / 2 - 2, 18,
-                    Component.translatable("glassify.library.create"), b -> submitNewPlaylist()));
-            addRenderableWidget(new GlassTextButton(boxX + boxWidth / 2 + 2, boxY + 20, boxWidth / 2 - 2, 18,
-                    Component.translatable("gui.cancel"), b -> cancelPlaylistPrompt()));
         }
     }
 
@@ -352,60 +330,6 @@ public class LibraryScreen extends Screen {
             popupX = Math.min(devicesButton.getX(), width - popupWidth - 4);
             popupY = devicesButton.getY() - (entries.size() * 18 + 8) - 4;
         }));
-    }
-
-    /** Lists the user's playlists (plus "new playlist") so a track can be added to one. */
-    private void openAddToPlaylistPopup(LibraryProvider.Track track, int anchorX, int anchorY) {
-        List<PopupEntry> entries = new java.util.ArrayList<>();
-        entries.add(new PopupEntry(Component.translatable("glassify.library.new_playlist"), false,
-                () -> promptNewPlaylist(track)));
-        for (LibraryProvider.Playlist playlist : playlists) {
-            entries.add(new PopupEntry(Component.literal(playlist.title() == null ? "?" : playlist.title()), false,
-                    () -> data().addToPlaylist(playlist, track).whenComplete((ignored, failure) -> minecraft.execute(() -> {
-                        showNotice(failure != null ? Component.translatable("glassify.library.error", rootMessage(failure))
-                                : Component.translatable("glassify.library.added_to_playlist", playlist.title()));
-                    }))));
-        }
-        popupEntries = entries;
-        popupWidth = 150;
-        popupX = Math.min(anchorX, width - popupWidth - 4);
-        popupY = Math.min(anchorY, height - (entries.size() * 18 + 8) - 4);
-    }
-
-    /** Opens the "name your playlist" prompt; {@code forTrack} is added to it once created, if not null. */
-    private void promptNewPlaylist(LibraryProvider.Track forTrack) {
-        pendingPlaylistTrack = forTrack;
-        showPlaylistPrompt = true;
-        popupEntries = null;
-        rebuildWidgets();
-    }
-
-    private void submitNewPlaylist() {
-        String name = playlistNameBox != null ? playlistNameBox.getValue().trim() : "";
-        if (name.isEmpty()) {
-            return;
-        }
-        LibraryProvider.Track forTrack = pendingPlaylistTrack;
-        showPlaylistPrompt = false;
-        pendingPlaylistTrack = null;
-        rebuildWidgets();
-        data().createPlaylist(name).whenComplete((playlist, failure) -> minecraft.execute(() -> {
-            if (failure != null) {
-                showNotice(Component.translatable("glassify.library.error", rootMessage(failure)));
-                return;
-            }
-            loadPlaylists();
-            if (forTrack != null) {
-                data().addToPlaylist(playlist, forTrack);
-            }
-            open(View.playlist(playlist));
-        }));
-    }
-
-    private void cancelPlaylistPrompt() {
-        showPlaylistPrompt = false;
-        pendingPlaylistTrack = null;
-        rebuildWidgets();
     }
 
     /** The lyrics of the playing track fill the middle; pressing again goes back. */
@@ -788,13 +712,6 @@ public class LibraryScreen extends Screen {
             IslandRendering.glassRect(graphics, left + 6, top + TOP_BAR, SIDEBAR_WIDTH - 2, barTop - top - TOP_BAR - 4, 10, alpha);
         }
         IslandRendering.glassRect(graphics, left + 6, barTop, panelWidth - 12, PLAYER_BAR - 6, 10, alpha);
-        if (showPlaylistPrompt) {
-            graphics.fill(left, top, left + panelWidth, top + panelHeight, Anim.withAlpha(0xFF000000, alpha * 0.6f));
-            int boxWidth = 220;
-            int boxX = left + (panelWidth - boxWidth) / 2;
-            int boxY = top + panelHeight / 2 - 10;
-            IslandRendering.glassRect(graphics, boxX - 8, boxY - 18, boxWidth + 16, 66, 10, alpha);
-        }
         animation.end(graphics);
     }
 
@@ -814,14 +731,6 @@ public class LibraryScreen extends Screen {
 
     private void extractContentInner(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         int a = Math.round(255 * alpha()) << 24;
-        if (showPlaylistPrompt) {
-            int boxWidth = 220;
-            int boxX = left + (panelWidth - boxWidth) / 2;
-            int boxY = top + panelHeight / 2 - 10;
-            graphics.text(font, UiFont.bold(Component.translatable("glassify.library.new_playlist")), boxX, boxY - 14,
-                    a | 0xFFFFFF, false);
-            return;
-        }
         extractPlayerBar(graphics, mouseX, mouseY, a);
         Component currentNotice = notice;
         if (currentNotice != null && System.currentTimeMillis() - noticeAt < NOTICE_MS) {
@@ -889,7 +798,7 @@ public class LibraryScreen extends Screen {
         extractScrollbar(graphics, mouseX, mouseY, a);
     }
 
-    /** The flyout list opened by the devices button or a track's "add to playlist" icon. */
+    /** The flyout list opened by the devices button. */
     private void extractPopup(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (popupEntries == null || popupEntries.isEmpty()) {
             return;
@@ -1259,9 +1168,7 @@ public class LibraryScreen extends Screen {
         int textX = x + COVER + 12;
         String right = Timeline.formatTime(track.durationMs());
         int rightWidth = current ? NOW_PLAYING_WIDTH : font.width(right);
-        boolean canEdit = data().canEditPlaylists();
-        int addSpace = canEdit ? 14 : 0;
-        int textWidth = x + rowWidth - 8 - rightWidth - 8 - addSpace - textX;
+        int textWidth = x + rowWidth - 8 - rightWidth - 8 - textX;
         // The playing track's title takes the cover color, like Spotify's green.
         int titleColor = current ? CoverArt.INSTANCE.accent() & 0xFFFFFF : 0xFFFFFF;
         Component title = GuiText.fit(font, track.title() == null ? "?" : track.title(), textWidth, true);
@@ -1279,15 +1186,6 @@ public class LibraryScreen extends Screen {
             extractNowPlaying(graphics, x + rowWidth - 8 - rightWidth, y + ROW_HEIGHT / 2, a);
         } else {
             graphics.text(font, right, x + rowWidth - 8 - rightWidth, y + 11, a | 0xDCDCE0, false);
-        }
-        if (canEdit) {
-            // A small "add to playlist" plus, left of the duration, like Spotify's row menu.
-            int plusX = x + rowWidth - 8 - rightWidth - 8 - 10;
-            int plusY = y + 5;
-            if (h > 0.01f) {
-                graphics.text(font, "+", plusX, plusY, scaleAlpha(a, h) | 0xFFDCDCE0, false);
-            }
-            link(plusX - 4, y, plusX + 10, y + ROW_HEIGHT, () -> openAddToPlaylistPopup(track, plusX - 4, y + ROW_HEIGHT));
         }
         graphics.pose().popMatrix();
     }
