@@ -13,7 +13,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Glue between the GUI and the system media bridge (Windows or Linux). Commands update the shown state right away
+ * Glue between the GUI and the system media bridge (Windows, Linux or macOS). Commands update the shown state right away
  * (optimistically) and the bridge confirms them a moment later.
  */
 public final class MediaService {
@@ -49,10 +49,11 @@ public final class MediaService {
 
     private MediaService(GlassifyConfig config) {
         int interval = Math.max(100, config.pollIntervalMs);
-        // Windows media (SMTC) on Windows, MPRIS over D-Bus on Linux; other systems have no bridge yet.
+        // Windows media (SMTC) on Windows, MPRIS over D-Bus on Linux, AppleScript on macOS.
         bridge = switch (Util.getPlatform()) {
             case WINDOWS -> new WindowsMediaBridge(config.sourceApp, interval, new BridgeListener());
             case LINUX -> new LinuxMediaBridge(config.sourceApp, interval, new BridgeListener());
+            case OSX -> new MacMediaBridge(config.sourceApp, interval, new BridgeListener());
             default -> new UnsupportedBridge();
         };
         connection = bridge instanceof UnsupportedBridge ? Connection.UNSUPPORTED : Connection.IDLE;
