@@ -373,6 +373,68 @@ public final class SpotifyLibrary implements LibraryProvider {
         return fallback;
     }
 
+    @Override
+    public boolean hasDevices() {
+        return true;
+    }
+
+    @Override
+    public CompletableFuture<List<Device>> devices() {
+        return async(() -> {
+            List<Device> result = new ArrayList<>();
+            JsonArray devices = get("/me/player/devices").getAsJsonArray("devices");
+            for (JsonElement element : devices) {
+                JsonObject device = element.getAsJsonObject();
+                result.add(new Device(string(device, "id"), string(device, "name"), string(device, "type"),
+                        device.has("is_active") && device.get("is_active").getAsBoolean()));
+            }
+            return result;
+        });
+    }
+
+    @Override
+    public CompletableFuture<Void> transferPlayback(Device device) {
+        return async(() -> {
+            JsonArray ids = new JsonArray();
+            ids.add(device.id());
+            JsonObject body = new JsonObject();
+            body.add("device_ids", ids);
+            body.addProperty("play", true);
+            send("PUT", "/me/player", body.toString());
+            return null;
+        });
+    }
+
+    @Override
+    public boolean canEditPlaylists() {
+        return true;
+    }
+
+    @Override
+    public CompletableFuture<Playlist> createPlaylist(String name) {
+        return async(() -> {
+            JsonObject body = new JsonObject();
+            body.addProperty("name", name);
+            body.addProperty("public", false);
+            JsonObject created = JsonParser.parseString(send("POST", "/users/" + userId() + "/playlists", body.toString()))
+                    .getAsJsonObject();
+            return new Playlist(string(created, "id"), string(created, "uri"), string(created, "name"), 0,
+                    image(created.get("images")));
+        });
+    }
+
+    @Override
+    public CompletableFuture<Void> addToPlaylist(Playlist playlist, Track track) {
+        return async(() -> {
+            JsonArray uris = new JsonArray();
+            uris.add(track.uri());
+            JsonObject body = new JsonObject();
+            body.add("uris", uris);
+            send("POST", "/playlists/" + playlist.ref() + "/items", body.toString());
+            return null;
+        });
+    }
+
     private String userId() throws IOException {
         if (userId == null) {
             userId = string(get("/me"), "id");

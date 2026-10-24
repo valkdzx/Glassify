@@ -178,6 +178,11 @@ float iconDistance(vec2 p) {
     float pill = abs(roundedBox(p - vec2(0.5), vec2(0.38, 0.17), 0.17)) - STROKE;
     float dot = length(p - vec2(0.33, 0.5)) - 0.08;
     return min(pill, dot);
+#elif ICON_ID == 16
+    // Devices: a screen outline with a cast triangle below it, like AirPlay / Spotify Connect.
+    float screen = abs(roundedBox(p - vec2(0.5, 0.40), vec2(0.38, 0.24), 0.06)) - STROKE;
+    float cast = triangle(p, vec2(0.5, 0.70), vec2(0.37, 0.92), vec2(0.63, 0.92)) - 0.02;
+    return min(screen, cast);
 #else
     // Gear: a toothed ring around a hole.
     vec2 c = p - vec2(0.5);

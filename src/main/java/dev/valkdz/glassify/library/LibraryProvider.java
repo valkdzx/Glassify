@@ -50,6 +50,10 @@ public interface LibraryProvider {
         }
     }
 
+    /** A player the service can send playback to (Spotify Connect and the like). */
+    record Device(String id, String name, String type, boolean active) {
+    }
+
     /** Translation key of the service name. */
     String nameKey();
 
@@ -89,6 +93,34 @@ public interface LibraryProvider {
     /** The upcoming tracks; only called when {@link #hasQueue()}. */
     default CompletableFuture<List<Track>> queue() {
         return CompletableFuture.completedFuture(List.of());
+    }
+
+    /** Whether the service can list and switch between playback devices. */
+    default boolean hasDevices() {
+        return false;
+    }
+
+    /** Devices currently reachable from the account; only called when {@link #hasDevices()}. */
+    default CompletableFuture<List<Device>> devices() {
+        return CompletableFuture.completedFuture(List.of());
+    }
+
+    /** Moves playback to {@code device}, keeping whatever is currently playing. */
+    default CompletableFuture<Void> transferPlayback(Device device) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Devices"));
+    }
+
+    /** Whether the service lets Glassify create playlists and add tracks to them. */
+    default boolean canEditPlaylists() {
+        return false;
+    }
+
+    default CompletableFuture<Playlist> createPlaylist(String name) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Creating playlists"));
+    }
+
+    default CompletableFuture<Void> addToPlaylist(Playlist playlist, Track track) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Editing playlists"));
     }
 
     /** Whether clicking a track can start it. */
