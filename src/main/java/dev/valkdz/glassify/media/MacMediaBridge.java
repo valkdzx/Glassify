@@ -176,6 +176,14 @@ public final class MacMediaBridge implements MediaBridge {
     }
 
     @Override
+    public boolean supportsTrackRepeat() {
+        // Spotify's AppleScript dictionary only exposes a boolean "repeating", with no way to tell it to loop just
+        // the current track - unlike Music's "song repeat" (off/one/all). Asking for TRACK would round-trip back to
+        // LIST on the next poll.
+        return player != Player.SPOTIFY;
+    }
+
+    @Override
     public void seek(long positionMs) {
         // AppleScript numbers always use a dot, whatever the system locale.
         commands.add(p -> "set player position to " + String.format(Locale.ROOT, "%.3f", positionMs / 1000.0));

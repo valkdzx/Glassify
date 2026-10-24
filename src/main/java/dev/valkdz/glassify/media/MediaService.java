@@ -213,7 +213,7 @@ public final class MediaService {
         if (current == null) {
             return;
         }
-        MediaState.RepeatMode next = current.repeat().next();
+        MediaState.RepeatMode next = current.repeat().next(bridge.supportsTrackRepeat());
         applyOptimistic(current.withRepeat(next));
         bridge.setRepeat(next);
     }

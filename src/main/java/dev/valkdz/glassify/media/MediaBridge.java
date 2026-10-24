@@ -53,6 +53,11 @@ public interface MediaBridge {
 
     void setRepeat(MediaState.RepeatMode mode);
 
+    /** Whether the active player can repeat a single track, as opposed to only the whole queue. */
+    default boolean supportsTrackRepeat() {
+        return true;
+    }
+
     void seek(long positionMs);
 
     void setVolume(int percent);
