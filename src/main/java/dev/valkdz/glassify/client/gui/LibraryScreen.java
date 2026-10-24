@@ -164,6 +164,16 @@ public class LibraryScreen extends Screen {
     private IconButton likeButton;
     private final LyricsPanel lyricsPanel = new LyricsPanel();
 
+    // Animations: hover fades per item, the sliding library selection, lists appearing row by row, header fade.
+    private final HoverMap<Object> hovers = new HoverMap<>();
+    private final Transition listAppear = new Transition(280);
+    private final Transition headerFade = new Transition(240);
+    /** Set by the loaders (worker threads) when fresh content arrived; the next frame starts listAppear. */
+    private volatile boolean appearPending;
+    private float selectionY = Float.NaN;
+    private float selectionAlpha;
+    private long selectionFrame;
+
     public LibraryScreen(Screen parent) {
         super(Component.translatable("glassify.library.title"));
         this.parent = parent;
@@ -270,7 +280,7 @@ public class LibraryScreen extends Screen {
                 barTop + (PLAYER_BAR - 6 - CONTROL) / 2, CONTROL, Icon.LYRICS, Component.translatable("glassify.library.lyrics"),
                 this::toggleLyrics));
         likeButton = addRenderableWidget(new IconButton(barTextRight() + 4, barTop + (PLAYER_BAR - 6 - 16) / 2, 16,
-                Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle));
+                Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle).popOnPress());
         updatePlayerBar();
     }
 
@@ -389,6 +399,7 @@ public class LibraryScreen extends Screen {
 
     private void show(View next) {
         view = next;
+        headerFade.start();
         scroll = 0;
         scrollTarget = 0;
         request = null;
@@ -520,6 +531,7 @@ public class LibraryScreen extends Screen {
                     } else {
                         tracks = found.join();
                         albums = foundAlbums.join();
+                        appearPending = true;
                     }
                 });
             }
@@ -541,6 +553,7 @@ public class LibraryScreen extends Screen {
                         artistPage = page;
                         tracks = page.topTracks();
                         albums = page.albums();
+                        appearPending = true;
                     }
                 });
             }
@@ -568,6 +581,7 @@ public class LibraryScreen extends Screen {
                 error = rootMessage(failure);
             } else {
                 tracks = result;
+                appearPending = true;
             }
         });
     }
@@ -681,7 +695,9 @@ public class LibraryScreen extends Screen {
         extractHeader(graphics, a);
 
         if (loading) {
-            centered(graphics, Component.translatable("glassify.library.loading"), a | 0xDCDCE0);
+            // A soft pulse while waiting.
+            float pulse = 0.55f + 0.45f * (float) Math.sin(System.currentTimeMillis() / 260.0);
+            centered(graphics, Component.translatable("glassify.library.loading"), Anim.withAlpha(0xFFDCDCE0, (a >>> 24) / 255f * pulse));
             return;
         }
         if (error != null) {
@@ -709,10 +725,15 @@ public class LibraryScreen extends Screen {
         // moves in real screen pixels instead of 2-3 pixel steps.
         graphics.pose().pushMatrix();
         graphics.pose().translate(0, (float) -(scroll - Math.floor(scroll)));
+        if (appearPending) {
+            appearPending = false;
+            listAppear.start();
+        }
         int y = listTop - (int) Math.floor(scroll);
         for (Block block : blocks()) {
             switch (block) {
-                case LabelBlock label -> graphics.text(font, UiFont.bold(label.text().copy()), contentLeft, y + 4, a | 0xFFFFFF, false);
+                case LabelBlock label -> graphics.text(font, UiFont.bold(label.text().copy()), contentLeft, y + 4,
+                        scaleAlpha(a, listAppear.value()) | 0xFFFFFF, false);
                 case CardsBlock cards -> extractCards(graphics, cards, y, mouseX, mouseY, a);
                 case TracksBlock list -> extractTracks(graphics, list.tracks(), y, mouseX, mouseY, a);
             }
@@ -766,6 +787,16 @@ public class LibraryScreen extends Screen {
         return cards.wrap() ? (cards.albums().size() + cardsPerRow() - 1) / cardsPerRow() : 1;
     }
 
+    /** {@code a} (alpha in the top byte) times {@code factor}. */
+    private static int scaleAlpha(int a, float factor) {
+        return Math.round((a >>> 24) * Anim.clamp01(factor)) << 24;
+    }
+
+    /** Rows and cards fade and rise in one after another when a list arrives. */
+    private float appear(int index) {
+        return listAppear.value(Math.min(index, 14) * 22L);
+    }
+
     /** Album cards: a row (search) or a grid (discography). Clicking one opens the album. */
     private void extractCards(GuiGraphicsExtractor graphics, CardsBlock cards, int y, int mouseX, int mouseY, int a) {
         int perRow = cardsPerRow();
@@ -779,15 +810,23 @@ public class LibraryScreen extends Screen {
             }
             boolean hovered = mouseY >= Math.max(cardTop, listTop) && mouseY < Math.min(cardTop + CARD_HEIGHT, listBottom)
                     && mouseX >= x && mouseX < x + CARD_WIDTH - 4;
-            if (hovered) {
+            float h = hovers.update(album, hovered);
+            float shown = appear(i);
+            int cardAlpha = scaleAlpha(a, shown);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(0, (1 - shown) * 8);
+            IslandRendering.beginScale(graphics, x + CARD_COVER / 2f, cardTop + CARD_HEIGHT / 2f, 1 + 0.04f * h);
+            if (h > 0.01f) {
                 // Cover, title and artist line all inside the bubble.
-                IslandRendering.glassButton(graphics, x - 4, cardTop - 4, CARD_COVER + 8, CARD_HEIGHT + 4, 0, true, 0.6f);
+                IslandRendering.glassButton(graphics, x - 4, cardTop - 4, CARD_COVER + 8, CARD_HEIGHT + 4, 0, true, 0.6f * h * shown);
             }
-            extractTile(graphics, album.coverUrl(), null, x, cardTop, CARD_COVER, a);
+            extractTile(graphics, album.coverUrl(), null, x, cardTop, CARD_COVER, cardAlpha);
             graphics.text(font, GuiText.fit(font, album.title() == null ? "?" : album.title(), CARD_COVER, true), x,
-                    cardTop + CARD_COVER + 3, a | 0xFFFFFF, false);
+                    cardTop + CARD_COVER + 3, cardAlpha | 0xFFFFFF, false);
             graphics.text(font, GuiText.fit(font, album.artists(), CARD_COVER, false), x, cardTop + CARD_COVER + 13,
-                    a | 0xDCDCE0, false);
+                    cardAlpha | 0xDCDCE0, false);
+            graphics.pose().popMatrix();
+            graphics.pose().popMatrix();
             link(x - 3, cardTop - 3, x + CARD_COVER + 3, cardTop + CARD_HEIGHT - 3, () -> open(View.album(album)));
         }
     }
@@ -826,13 +865,31 @@ public class LibraryScreen extends Screen {
         graphics.enableScissor(x - 2, sideTop, x + w + 2, sideBottom);
         int y = sideTop - (int) Math.round(sideScroll);
         List<SideEntry> entries = sideEntries();
+        // The selection bubble glides to the open entry and fades out for views that aren't in the column.
+        int selected = -1;
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).view().equals(view)) {
+                selected = i;
+            }
+        }
+        long now = System.nanoTime();
+        float dt = selectionFrame == 0 ? 0 : Math.min(0.1f, (now - selectionFrame) / 1e9f);
+        selectionFrame = now;
+        if (selected >= 0) {
+            float target = selected * SIDEBAR_ROW;
+            selectionY = Float.isNaN(selectionY) || selectionAlpha < 0.02f ? target : Anim.approach(selectionY, target, dt, 14);
+        }
+        selectionAlpha = Anim.approach(selectionAlpha, selected >= 0 ? 1 : 0, dt, 12);
+        if (selectionAlpha > 0.01f && !Float.isNaN(selectionY)) {
+            IslandRendering.glassButton(graphics, x, Math.round(y + selectionY), w, SIDEBAR_ROW - 2, 1, true,
+                    0.8f * selectionAlpha * ((a >>> 24) / 255f));
+        }
         for (SideEntry entry : entries) {
             if (y + SIDEBAR_ROW >= sideTop && y <= sideBottom) {
                 boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= Math.max(y, sideTop) && mouseY < Math.min(y + SIDEBAR_ROW, sideBottom);
-                boolean selected = entry.view().equals(view) || entry.view().kind() == view.kind() && entry.view().playlist() == null
-                        && view.kind() != Kind.PLAYLIST;
-                if (selected || hovered) {
-                    IslandRendering.glassButton(graphics, x, y, w, SIDEBAR_ROW - 2, selected ? 1 : 0, true, selected ? 0.8f : 0.5f);
+                float h = hovers.update(entry.view(), hovered && !entry.view().equals(view));
+                if (h > 0.01f) {
+                    IslandRendering.glassButton(graphics, x, y, w, SIDEBAR_ROW - 2, 0, true, 0.5f * h * ((a >>> 24) / 255f));
                 }
                 int coverY = y + (SIDEBAR_ROW - 2 - 20) / 2;
                 extractTile(graphics, entry.coverUrl(), entry.icon(), x + 4, coverY, 20, a);
@@ -948,6 +1005,9 @@ public class LibraryScreen extends Screen {
             }
         }
         int coverSize = HEADER - 10;
+        float fade = headerFade.value();
+        a = scaleAlpha(a, fade);
+        y += Math.round((1 - fade) * 4);
         extractTile(graphics, coverUrl, icon, x, y, coverSize, a);
         int textX = x + coverSize + 10;
         int textWidth = contentRight - textX;
@@ -964,7 +1024,12 @@ public class LibraryScreen extends Screen {
                 continue;
             }
             LibraryProvider.Track track = list.get(i);
-            extractRow(graphics, y, mouseX, mouseY, a, track, provider.canPlay() && track.uri() != null, isPlaying(track));
+            float shown = appear(i);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(0, (1 - shown) * 8);
+            extractRow(graphics, y, mouseX, mouseY, scaleAlpha(a, shown), track, provider.canPlay() && track.uri() != null,
+                    isPlaying(track));
+            graphics.pose().popMatrix();
         }
     }
 
@@ -1009,15 +1074,18 @@ public class LibraryScreen extends Screen {
         // The whole row (artwork and empty space) plays the track; the title and artists below are links on top.
         link(x - 2, y, x + rowWidth + 2, y + ROW_HEIGHT, () -> press(track));
         IslandRendering.beginScale(graphics, x + rowWidth / 2f, y + ROW_HEIGHT / 2f, pressScale(track));
-        if (hovered) {
-            IslandRendering.glassButton(graphics, x - 2, y, rowWidth + 4, ROW_HEIGHT, 0, true, 0.6f);
+        float h = hovers.update(track, hovered);
+        if (h > 0.01f) {
+            IslandRendering.glassButton(graphics, x - 2, y, rowWidth + 4, ROW_HEIGHT, 0, true, 0.6f * h * ((a >>> 24) / 255f));
         }
         int coverY = y + (ROW_HEIGHT - COVER) / 2;
         extractTile(graphics, track.coverUrl(), null, x + 3, coverY, COVER, a);
-        if (hovered && playable) {
-            // Like Spotify: the cover dims and a play icon appears on it.
-            IslandRendering.shape(graphics, IslandRendering.SOLID_ARTWORK, x + 3, coverY, COVER, COVER, (a >>> 25) << 24);
-            Icon.PLAY.draw(graphics, x + 3 + (COVER - 12) / 2, coverY + (COVER - 12) / 2, 12, a | 0xFFFFFF);
+        if (h > 0.01f && playable) {
+            // Like Spotify: the cover dims and a play icon pops in on it.
+            IslandRendering.shape(graphics, IslandRendering.SOLID_ARTWORK, x + 3, coverY, COVER, COVER, scaleAlpha(a, h * 0.5f));
+            IslandRendering.beginScale(graphics, x + 3 + COVER / 2f, coverY + COVER / 2f, 0.6f + 0.4f * h);
+            Icon.PLAY.draw(graphics, x + 3 + (COVER - 12) / 2, coverY + (COVER - 12) / 2, 12, scaleAlpha(a, h) | 0xFFFFFF);
+            graphics.pose().popMatrix();
         }
         int textX = x + COVER + 12;
         String right = Timeline.formatTime(track.durationMs());

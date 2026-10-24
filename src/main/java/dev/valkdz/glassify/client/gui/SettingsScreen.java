@@ -53,6 +53,13 @@ public class SettingsScreen extends Screen {
 
     private static Tab tab = Tab.GLASS;
 
+    private final Transition tabChange = new Transition(260);
+    private final java.util.List<net.minecraft.client.gui.components.AbstractWidget> content = new java.util.ArrayList<>();
+    private int tabLeft;
+    private int tabWidth;
+    private float pillX = Float.NaN;
+    private long pillFrame;
+
     private final Screen parent;
     private final GlassifyConfig config = GlassifyConfig.get();
     private int left;
@@ -77,19 +84,31 @@ public class SettingsScreen extends Screen {
         Tab[] tabs = Tab.values();
         for (int i = 0; i < tabs.length; i++) {
             Tab tab = tabs[i];
-            GlassTextButton button = addRenderableWidget(new GlassTextButton(x + i * (tabWidth + TAB_GAP), top + 26, tabWidth, 20,
+            addRenderableWidget(new GlassTextButton(x + i * (tabWidth + TAB_GAP), top + 26, tabWidth, 20,
                     Component.translatable(tab.key), pressed -> {
-                        SettingsScreen.tab = tab;
-                        rebuildWidgets();
+                        if (SettingsScreen.tab != tab) {
+                            SettingsScreen.tab = tab;
+                            tabChange.start();
+                            rebuildWidgets();
+                        }
                     }).icon(tab.icon));
-            button.setSelected(tab == SettingsScreen.tab);
         }
+        tabLeft = x;
+        this.tabWidth = tabWidth;
 
+        // The content widgets fade in when the tab changes (the tabs and Done stay).
+        int before = children().size();
         int y = top + 56;
         switch (tab) {
             case GLASS -> initGlass(x, y, w);
             case ISLAND -> initIsland(x, y, w);
             case GENERAL -> initGeneral(x, y, w);
+        }
+        content.clear();
+        for (int i = before; i < children().size(); i++) {
+            if (children().get(i) instanceof net.minecraft.client.gui.components.AbstractWidget widget) {
+                content.add(widget);
+            }
         }
         addRenderableWidget(new GlassTextButton(left + (PANEL_WIDTH - 90) / 2, top + PANEL_HEIGHT - 28, 90, 20,
                 Component.translatable("gui.done"), button -> onClose()));
@@ -291,8 +310,19 @@ public class SettingsScreen extends Screen {
         }
         animation.update(children());
         float alpha = alpha();
+        float fade = tabChange.value();
+        for (var widget : content) {
+            widget.setAlpha(alpha * fade);
+        }
         animation.begin(graphics, left + PANEL_WIDTH / 2f, top + PANEL_HEIGHT / 2f);
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, 14, alpha);
+        // The selected tab's bubble slides over to the new tab, like a macOS segmented control.
+        long now = System.nanoTime();
+        float dt = pillFrame == 0 ? 0 : Math.min(0.1f, (now - pillFrame) / 1e9f);
+        pillFrame = now;
+        float target = tabLeft + tab.ordinal() * (tabWidth + TAB_GAP);
+        pillX = Float.isNaN(pillX) ? target : dev.valkdz.glassify.client.util.Anim.approach(pillX, target, dt, 14);
+        IslandRendering.glassButton(graphics, Math.round(pillX), top + 26, tabWidth, 20, 1, true, alpha);
         animation.end(graphics);
     }
 

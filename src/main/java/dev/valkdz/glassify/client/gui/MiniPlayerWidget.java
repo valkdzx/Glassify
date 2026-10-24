@@ -2,6 +2,7 @@ package dev.valkdz.glassify.client.gui;
 
 import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
+import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
@@ -31,7 +32,12 @@ public class MiniPlayerWidget extends AbstractWidget {
     private static final int BUTTON_SIZE = 18;
     private static final int BUTTON_SPACING = 19;
 
+    private static final long ENTRANCE_MS = 380;
+    private static final long ENTRANCE_DELAY_MS = 60;
+
     private final MediaService service = MediaService.get();
+    /** The pause menu re-creates the widget whenever it opens, so this is when the menu appeared. */
+    private final long createdAt = System.currentTimeMillis();
     private final Timeline timeline = new Timeline();
     private final IconSwap playIcon = new IconSwap(Icon.PLAY);
     private final HoverAnimation[] hovers = {new HoverAnimation(), new HoverAnimation(), new HoverAnimation()};
@@ -50,23 +56,28 @@ public class MiniPlayerWidget extends AbstractWidget {
         Font font = UiFont.get();
         int x = getX();
         int y = getY();
-        IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, x, y, width, height, 14, 1);
+        // Floats up and fades in with the pause menu.
+        float shown = Anim.easeOutCubic((System.currentTimeMillis() - createdAt - ENTRANCE_DELAY_MS) / (float) ENTRANCE_MS);
+        int white = Anim.withAlpha(0xFFFFFFFF, shown);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0, (1 - shown) * 10);
+        IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, x, y, width, height, 14, shown);
 
         int coverX = x + PADDING;
         int coverY = y + PADDING;
-        if (!CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverX, coverY, COVER, 0xFFFFFFFF)) {
-            IslandRendering.shape(graphics, IslandRendering.SOLID, coverX, coverY, COVER, COVER, 0xFF2A2A2E);
+        if (!CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverX, coverY, COVER, white)) {
+            IslandRendering.shape(graphics, IslandRendering.SOLID, coverX, coverY, COVER, COVER, Anim.withAlpha(0xFF2A2A2E, shown));
         }
 
         int textX = coverX + COVER + 7;
         int textWidth = buttonX(0) - 6 - textX;
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
-        graphics.text(font, GuiText.fit(font, title, textWidth, true), textX, coverY + 2, 0xFFFFFFFF, false);
+        graphics.text(font, GuiText.fit(font, title, textWidth, true), textX, coverY + 2, white, false);
         if (state.artist() != null) {
-            graphics.text(font, GuiText.fit(font, state.artist(), textWidth, false), textX, coverY + 14, CoverArt.INSTANCE.secondaryText(), false);
+            graphics.text(font, GuiText.fit(font, state.artist(), textWidth, false), textX, coverY + 14, Anim.withAlpha(CoverArt.INSTANCE.secondaryText(), shown), false);
         }
 
-        timeline.draw(graphics, font, state, x + PADDING, y + TIMELINE_TOP, width - 2 * PADDING, mouseX, mouseY, 1);
+        timeline.draw(graphics, font, state, x + PADDING, y + TIMELINE_TOP, width - 2 * PADDING, mouseX, mouseY, shown);
 
         playIcon.set(state.playing() ? Icon.PAUSE : Icon.PLAY);
         int[] iconSizes = {11, 13, 11};
@@ -74,18 +85,19 @@ public class MiniPlayerWidget extends AbstractWidget {
             int bx = buttonX(i);
             int by = buttonY();
             float hover = hovers[i].update(overButton(i, mouseX, mouseY));
-            IslandRendering.hoverBubble(graphics, bx, by, BUTTON_SIZE, BUTTON_SIZE, hover, 1);
+            IslandRendering.hoverBubble(graphics, bx, by, BUTTON_SIZE, BUTTON_SIZE, hover, shown);
             int size = iconSizes[i];
             int ix = bx + (BUTTON_SIZE - size) / 2;
             int iy = by + (BUTTON_SIZE - size) / 2;
             IslandRendering.beginHoverScale(graphics, bx + BUTTON_SIZE / 2f, by + BUTTON_SIZE / 2f, hover);
             if (i == 1) {
-                playIcon.draw(graphics, ix, iy, size, 0xFFFFFFFF);
+                playIcon.draw(graphics, ix, iy, size, white);
             } else {
-                (i == 0 ? Icon.PREVIOUS : Icon.NEXT).draw(graphics, ix, iy, size, 0xFFFFFFFF);
+                (i == 0 ? Icon.PREVIOUS : Icon.NEXT).draw(graphics, ix, iy, size, white);
             }
             graphics.pose().popMatrix();
         }
+        graphics.pose().popMatrix();
     }
 
     @Override
