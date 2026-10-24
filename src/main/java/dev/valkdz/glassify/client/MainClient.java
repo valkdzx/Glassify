@@ -1,5 +1,8 @@
 package dev.valkdz.glassify.client;
 
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.Workers;
@@ -65,6 +68,18 @@ public class MainClient implements ClientModInitializer {
 
         DynamicIsland island = new DynamicIsland();
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "island"), island);
+        // In inventories and the chat the island is drawn over the screen and expands on hover.
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof AbstractContainerScreen<?> || screen instanceof ChatScreen) {
+                ScreenEvents.afterExtract(screen).register((over, graphics, mouseX, mouseY, partialTick) ->
+                        island.drawOver(over, graphics, mouseX, mouseY));
+                ScreenMouseEvents.allowMouseClick(screen).register((over, event) ->
+                        event.button() != 0 || !island.hostClick(event.x(), event.y()));
+                ScreenMouseEvents.allowMouseDrag(screen).register((over, event, dragX, dragY) -> !island.hostDrag(event.x()));
+                ScreenMouseEvents.allowMouseRelease(screen).register((over, event) -> !island.hostRelease());
+                ScreenEvents.remove(screen).register(island::hostRemoved);
+            }
+        });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "now_playing"), new NowPlayingToast());
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "main"));

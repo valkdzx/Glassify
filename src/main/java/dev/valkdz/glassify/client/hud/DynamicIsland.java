@@ -19,6 +19,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -85,7 +86,21 @@ public final class DynamicIsland implements HudElement {
     /** How far boss bars move down so they sit below the island (read by BossHealthOverlayMixin). */
     private static float reservedTop;
 
+    private static final float HOVER_MARGIN = 3;
+    private static final long COLLAPSE_DELAY_MS = 250;
+
     private final List<Control> controls = new ArrayList<>();
+    /** An inventory or the chat the island is drawn over, with the mouse position it reported. */
+    private Screen host;
+    private double hostMouseX = -1;
+    private double hostMouseY = -1;
+    private boolean hoverExpanded;
+    private long leftAt = -1;
+    /** Last drawn bounds, for hover tests in the next frame. */
+    private float lastX;
+    private float lastY;
+    private float lastWidth;
+    private float lastHeight;
     private final Timeline timeline = new Timeline();
     private boolean timelineVisible;
     /** The Alt overlay while it is open: the island is expanded and takes mouse input through it. */
@@ -118,15 +133,63 @@ public final class DynamicIsland implements HudElement {
     }
 
     private double mouseX() {
-        return screen != null ? screen.mouseX() : -1;
+        return screen != null ? screen.mouseX() : host != null ? hostMouseX : -1;
     }
 
     private double mouseY() {
-        return screen != null ? screen.mouseY() : -1;
+        return screen != null ? screen.mouseY() : host != null ? hostMouseY : -1;
+    }
+
+    /**
+     * Draws the island over an inventory or the chat (instead of under it in the HUD). There the mouse is free,
+     * so hovering the island expands it and leaving collapses it again; clicks reach it through {@link #hostClick}.
+     */
+    public void drawOver(Screen over, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        host = over;
+        hostMouseX = mouseX;
+        hostMouseY = mouseY;
+        long now = System.currentTimeMillis();
+        boolean inside = mouseX >= lastX - HOVER_MARGIN && mouseX < lastX + lastWidth + HOVER_MARGIN
+                && mouseY >= lastY - HOVER_MARGIN && mouseY < lastY + lastHeight + HOVER_MARGIN;
+        if (inside && visibility > 0.5f) {
+            hoverExpanded = true;
+            leftAt = -1;
+        } else if (hoverExpanded && !timeline.isDragging()) {
+            // A short grace period, so brushing past the edge doesn't snap it shut.
+            if (leftAt < 0) {
+                leftAt = now;
+            } else if (now - leftAt > COLLAPSE_DELAY_MS) {
+                hoverExpanded = false;
+            }
+        }
+        draw(graphics);
+    }
+
+    /** The inventory / chat closed. */
+    public void hostRemoved(Screen over) {
+        if (host == over) {
+            timeline.mouseReleased();
+            host = null;
+            hoverExpanded = false;
+        }
+    }
+
+    /** Clicks in the inventory / chat; true when they hit the expanded island (and must not reach the screen). */
+    public boolean hostClick(double mouseX, double mouseY) {
+        return hoverExpanded && click(mouseX, mouseY);
+    }
+
+    /** Timeline drags in the inventory / chat. */
+    public boolean hostDrag(double mouseX) {
+        return host != null && drag(mouseX);
+    }
+
+    public boolean hostRelease() {
+        return host != null && release();
     }
 
     /** Clicks from {@link IslandScreen}; returns true when a control or the timeline was hit. */
-    boolean click(double mouseX, double mouseY) {
+    public boolean click(double mouseX, double mouseY) {
         if (timelineVisible && timeline.mousePressed(mouseX, mouseY)) {
             return true;
         }
@@ -150,6 +213,14 @@ public final class DynamicIsland implements HudElement {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+        // Over an inventory or the chat the island is drawn by drawOver, on top of the screen.
+        if (host != null && Minecraft.getInstance().gui.screen() == host) {
+            return;
+        }
+        draw(graphics);
+    }
+
+    private void draw(GuiGraphicsExtractor graphics) {
         MediaService service = MediaService.get();
         long now = System.currentTimeMillis();
         float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1000f);
@@ -161,8 +232,10 @@ public final class DynamicIsland implements HudElement {
         if (state != null && state.playing()) {
             lastPlayingAt = now;
         }
-        boolean expanded = state != null && screen != null;
-        boolean show = state != null && (expanded || now - lastPlayingAt < PAUSED_LINGER_MS);
+        boolean overScreen = host != null && Minecraft.getInstance().gui.screen() == host;
+        boolean expanded = state != null && (screen != null || overScreen && hoverExpanded);
+        // In an inventory or the chat it stays visible (also paused), so it can be hovered.
+        boolean show = state != null && (expanded || overScreen || now - lastPlayingAt < PAUSED_LINGER_MS);
         if (state != null) {
             // Keep drawing the last track while fading out.
             shown = state;
@@ -189,6 +262,10 @@ public final class DynamicIsland implements HudElement {
         // Anchored to its edge or corner, so it grows away from it when expanded.
         float x = position.x(graphics.guiWidth(), width, config.islandOffset);
         float y = position.y(graphics.guiHeight(), height, config.islandOffset);
+        lastX = x;
+        lastY = y;
+        lastWidth = width;
+        lastHeight = height;
         float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
         int accent = CoverArt.INSTANCE.accent();
         Font font = UiFont.get();

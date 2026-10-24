@@ -20,3 +20,4 @@ KeyMappingHelper\.registerKeyMapping => KeyBindingHelper.registerKeyBinding
 Screens\.getWidgets\( => Screens.getButtons(
 # The text overload the soft Inter shadow hooks into
 "text\(Lnet => "drawString(Lnet
+ScreenEvents\.afterExtract\( => ScreenEvents.afterRender(
