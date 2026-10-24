@@ -15,31 +15,10 @@ import java.util.concurrent.TimeUnit;
  * Owns the thread that talks to Windows media (SMTC). WinRT objects are only touched on that thread,
  * commands from the GUI are queued onto it.
  */
-public final class WindowsMediaBridge {
+public final class WindowsMediaBridge implements MediaBridge {
     private static final long COMMAND_SETTLE_MS = 150;
     private static final long METER_INTERVAL_MS = 33;
     private static final long SPECTRUM_RETRY_MS = 10_000;
-
-    public interface Listener {
-        void onReady();
-
-        void onState(MediaState state);
-
-        void onNoSession();
-
-        void onThumbnail(String key, byte[] data);
-
-        /** Output level of the followed app, 0..1, about 30 times a second while it plays. */
-        void onPeak(float peak);
-
-        /** Frequency band levels (0..1, low to high), or null when only the level meter is available. */
-        void onSpectrum(float[] bands);
-
-        void onError(String message);
-
-        /** The thread stopped because Windows media is unavailable; {@code message} says why. */
-        void onStopped(String message);
-    }
 
     private interface Command {
         void run(SmtcClient client, Pointer session, String processName);
@@ -64,18 +43,22 @@ public final class WindowsMediaBridge {
     }
 
     /** Takes effect the next time the bridge starts. */
+    @Override
     public void setSourceApp(String sourceApp) {
         this.sourceApp = sourceApp;
     }
 
+    @Override
     public List<String> apps() {
         return apps;
     }
 
+    @Override
     public synchronized boolean isRunning() {
         return thread != null && thread.isAlive();
     }
 
+    @Override
     public synchronized void start() {
         if (isRunning()) {
             return;
@@ -87,6 +70,7 @@ public final class WindowsMediaBridge {
         started.start();
     }
 
+    @Override
     public synchronized void stop() {
         Thread current = thread;
         thread = null;
@@ -96,6 +80,7 @@ public final class WindowsMediaBridge {
     }
 
     /** Polling only runs while the GUI is open. */
+    @Override
     public void setWatching(boolean watching) {
         this.watching = watching;
         Thread current = thread;
@@ -104,30 +89,37 @@ public final class WindowsMediaBridge {
         }
     }
 
+    @Override
     public void togglePlayPause() {
         enqueue("play/pause", (client, session, process) -> client.togglePlayPause(session));
     }
 
+    @Override
     public void next() {
         enqueue("next", (client, session, process) -> client.next(session));
     }
 
+    @Override
     public void previous() {
         enqueue("previous", (client, session, process) -> client.previous(session));
     }
 
+    @Override
     public void setShuffle(boolean shuffle) {
         enqueue("shuffle", (client, session, process) -> client.setShuffle(session, shuffle));
     }
 
+    @Override
     public void setRepeat(MediaState.RepeatMode mode) {
         enqueue("repeat", (client, session, process) -> client.setRepeat(session, mode));
     }
 
+    @Override
     public void seek(long positionMs) {
         enqueue("seek", (client, session, process) -> client.seek(session, positionMs));
     }
 
+    @Override
     public void setVolume(int percent) {
         commands.add((client, session, process) -> {
             if (process != null) {

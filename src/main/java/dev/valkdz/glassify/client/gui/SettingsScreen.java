@@ -8,7 +8,7 @@ import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.spotify.SpotifyLibrary;
 import dev.valkdz.glassify.yandex.YandexMusic;
-import dev.valkdz.glassify.media.windows.SmtcClient;
+import dev.valkdz.glassify.media.AppNames;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -305,7 +305,7 @@ public class SettingsScreen extends Screen {
             case "spotify" -> Component.translatable("glassify.settings.source.spotify");
             case "yandex" -> Component.translatable("glassify.settings.source.yandex");
             case "" -> Component.translatable("glassify.settings.source.any");
-            default -> Component.literal(SmtcClient.displayName(source));
+            default -> Component.literal(AppNames.displayName(source));
         };
         return Component.translatable("glassify.settings.source", name);
     }

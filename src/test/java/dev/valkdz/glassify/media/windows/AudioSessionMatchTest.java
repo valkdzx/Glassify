@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.media.windows;
 
+import dev.valkdz.glassify.media.AppNames;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,8 +25,8 @@ class AudioSessionMatchTest {
 
     @Test
     void displayNames() {
-        assertEquals("Chrome", SmtcClient.displayName("chrome.exe"));
-        assertEquals("ZuneMusic", SmtcClient.displayName("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
-        assertEquals("Spotify", SmtcClient.displayName("Spotify.exe"));
+        assertEquals("Chrome", AppNames.displayName("chrome.exe"));
+        assertEquals("ZuneMusic", AppNames.displayName("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
+        assertEquals("Spotify", AppNames.displayName("Spotify.exe"));
     }
 }
