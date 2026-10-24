@@ -1,5 +1,7 @@
 package dev.valkdz.glassify.client.gui;
 
+import dev.valkdz.glassify.showcase.Showcase;
+import dev.valkdz.glassify.showcase.ShowcaseLibrary;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
@@ -178,6 +180,11 @@ public class LibraryScreen extends Screen {
         super(Component.translatable("glassify.library.title"));
         this.parent = parent;
         this.provider = configuredProvider();
+    }
+
+    /** Where lists come from: the service itself, or with invented names in showcase mode. */
+    private LibraryProvider data() {
+        return Showcase.enabled() ? new ShowcaseLibrary(provider) : provider;
     }
 
     /** The service is picked in the settings. */
@@ -434,7 +441,7 @@ public class LibraryScreen extends Screen {
     /** Playlists and saved albums for the library column. */
     private void loadPlaylists() {
         libraryRefreshedAt = System.currentTimeMillis();
-        CompletableFuture<List<LibraryProvider.Album>> albumsFuture = provider.savedAlbums();
+        CompletableFuture<List<LibraryProvider.Album>> albumsFuture = data().savedAlbums();
         albumsFuture.whenComplete((result, failure) -> {
             if (failure != null) {
                 Glassify.LOGGER.warn("Could not load the saved albums", failure);
@@ -442,7 +449,7 @@ public class LibraryScreen extends Screen {
                 savedAlbums = result;
             }
         });
-        CompletableFuture<List<LibraryProvider.Playlist>> future = provider.playlists();
+        CompletableFuture<List<LibraryProvider.Playlist>> future = data().playlists();
         playlistsRequest = future;
         future.whenComplete((result, failure) -> {
             if (playlistsRequest != future) {
@@ -481,10 +488,10 @@ public class LibraryScreen extends Screen {
         viewRefreshedAt = now;
         View refreshed = view;
         CompletableFuture<List<LibraryProvider.Track>> future = switch (refreshed.kind()) {
-            case LIKED -> provider.likedTracks();
-            case QUEUE -> provider.queue();
-            case PLAYLIST -> provider.playlistTracks(refreshed.playlist());
-            case ALBUM -> provider.albumTracks(refreshed.album());
+            case LIKED -> data().likedTracks();
+            case QUEUE -> data().queue();
+            case PLAYLIST -> data().playlistTracks(refreshed.playlist());
+            case ALBUM -> data().albumTracks(refreshed.album());
             default -> null;
         };
         if (future == null) {
@@ -514,8 +521,8 @@ public class LibraryScreen extends Screen {
                     request = CompletableFuture.completedFuture(null);
                     return;
                 }
-                CompletableFuture<List<LibraryProvider.Track>> found = provider.search(text);
-                CompletableFuture<List<LibraryProvider.Album>> foundAlbums = provider.searchAlbums(text)
+                CompletableFuture<List<LibraryProvider.Track>> found = data().search(text);
+                CompletableFuture<List<LibraryProvider.Album>> foundAlbums = data().searchAlbums(text)
                         .exceptionally(failure -> List.of());
                 CompletableFuture<Void> both = found.thenAcceptBoth(foundAlbums, (t, a) -> {
                 });
@@ -535,10 +542,10 @@ public class LibraryScreen extends Screen {
                     }
                 });
             }
-            case QUEUE -> track(provider.queue());
-            case PLAYLIST -> track(provider.playlistTracks(view.playlist()));
+            case QUEUE -> track(data().queue());
+            case PLAYLIST -> track(data().playlistTracks(view.playlist()));
             case ARTIST -> {
-                CompletableFuture<LibraryProvider.ArtistPage> future = provider.artistPage(view.artist());
+                CompletableFuture<LibraryProvider.ArtistPage> future = data().artistPage(view.artist());
                 request = future;
                 loading = true;
                 artistPage = null;
@@ -557,8 +564,8 @@ public class LibraryScreen extends Screen {
                     }
                 });
             }
-            case ALBUM -> track(provider.albumTracks(view.album()));
-            case LIKED -> track(provider.likedTracks());
+            case ALBUM -> track(data().albumTracks(view.album()));
+            case LIKED -> track(data().likedTracks());
             case LYRICS -> {
                 tracks = List.of();
                 albums = List.of();

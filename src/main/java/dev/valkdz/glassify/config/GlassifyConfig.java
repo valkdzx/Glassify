@@ -81,6 +81,8 @@ public final class GlassifyConfig {
     public boolean libraryAutoRefresh = true;
     /** Speed of all GUI animations, 0.5..2 (1 = normal). */
     public float animationSpeed = 1f;
+    /** Showcase mode (/glassify showcase on): invented names, white covers and made-up lyrics everywhere. */
+    public boolean showcase = false;
     /** Lets older config files be upgraded (0 = written before versioning). */
     public int configVersion;
 

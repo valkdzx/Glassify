@@ -136,5 +136,7 @@
   "glassify.settings.toast": "Уведомление о треке",
   "glassify.settings.toast_time": "Уведомление",
   "glassify.settings.auto_refresh": "Автообновление",
-  "glassify.settings.animation_speed": "Анимации"
+  "glassify.settings.animation_speed": "Анимации",
+  "glassify.showcase.on": "Режим шоукейса включён: названия, обложки и тексты выдуманы. Выключить: /glassify showcase off",
+  "glassify.showcase.off": "Режим шоукейса выключен"
 }

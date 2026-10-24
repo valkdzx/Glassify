@@ -1,5 +1,7 @@
 package dev.valkdz.glassify.client;
 
+import net.minecraft.network.chat.Component;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -35,6 +37,15 @@ public class MainClient implements ClientModInitializer {
     public static KeyMapping openPlayer;
 
 
+    /** Showcase mode: invented names, white covers and made-up lyrics, for recording without showing one's music. */
+    private static int showcase(FabricClientCommandSource source, boolean on) {
+        GlassifyConfig config = GlassifyConfig.get();
+        config.showcase = on;
+        config.save();
+        source.sendFeedback(Component.translatable(on ? "glassify.showcase.on" : "glassify.showcase.off"));
+        return 1;
+    }
+
     @Override
     public void onInitializeClient() {
         MediaService.init();
@@ -49,7 +60,9 @@ public class MainClient implements ClientModInitializer {
                     // Chat closes itself after running the command, so open the screen on the next tick.
                     client.schedule(() -> client.gui.setScreen(new PlayerScreen()));
                     return 1;
-                })));
+                }).then(ClientCommands.literal("showcase")
+                        .then(ClientCommands.literal("on").executes(command -> showcase(command.getSource(), true)))
+                        .then(ClientCommands.literal("off").executes(command -> showcase(command.getSource(), false))))));
 
         // A player under the pause menu buttons.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
