@@ -76,7 +76,8 @@ public class PlayerScreen extends Screen {
     @Override
     protected void init() {
         font = UiFont.get();
-        lyricsShown = GlassifyConfig.get().showLyrics && width >= PANEL_WIDTH + LYRICS_GAP + LyricsPanel.WIDTH + 16;
+        lyricsShown = GlassifyConfig.get().showLyrics && GlassifyConfig.get().lyricsPanel
+                && width >= PANEL_WIDTH + LYRICS_GAP + LyricsPanel.WIDTH + 16;
         int total = PANEL_WIDTH + (lyricsShown ? LYRICS_GAP + LyricsPanel.WIDTH : 0);
         left = (width - total) / 2;
         lyricsX = left + PANEL_WIDTH + LYRICS_GAP;
@@ -107,6 +108,16 @@ public class PlayerScreen extends Screen {
                 Icon.VOLUME, null, state != null && state.hasVolume() ? state.volume() / 100.0 : 1.0,
                 v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
         // The heart saves the playing track to Spotify's liked songs (when logged in to the Spotify library).
+        // Shows or hides the lyrics panel on the right.
+        if (GlassifyConfig.get().showLyrics) {
+            IconButton lyricsButton = addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 4 * GEAR_SIZE - 12,
+                    top + PADDING - 2, GEAR_SIZE, Icon.LYRICS, Component.translatable("glassify.library.lyrics"), () -> {
+                        GlassifyConfig.get().lyricsPanel = !GlassifyConfig.get().lyricsPanel;
+                        GlassifyConfig.get().save();
+                        rebuildWidgets();
+                    }));
+            lyricsButton.setHighlighted(lyricsShown);
+        }
         likeButton = addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 3 * GEAR_SIZE - 8, top + PADDING - 2, GEAR_SIZE,
                 Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle));
         // The list icon opens the library, the gear all settings.
@@ -253,8 +264,8 @@ public class PlayerScreen extends Screen {
         }
 
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
-        // The first two lines stop short of the settings gear in the corner.
-        int besideGear = infoWidth - 3 * GEAR_SIZE - 12;
+        // The first two lines stop short of the icons in the corner (lyrics, like, library, settings).
+        int besideGear = infoWidth - 4 * GEAR_SIZE - 16;
         graphics.text(font, GuiText.bold(font, title, besideGear), infoX, textY, fade(COLOR_WHITE), false);
         if (state.artist() != null) {
             graphics.text(font, GuiText.plain(font, state.artist(), besideGear), infoX, textY + 12, fade(CoverArt.INSTANCE.secondaryText()), false);

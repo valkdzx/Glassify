@@ -55,6 +55,8 @@ public final class GlassifyConfig {
     public String islandPosition = "top";
     /** Show the album cover in the compact island; off leaves only the equalizer. */
     public boolean islandCover = true;
+    /** The lyrics panel next to the /glassify player (its own button toggles it). */
+    public boolean lyricsPanel = true;
     /** Gap between the top of the screen and the island, in GUI pixels. */
     public int islandOffset = 4;
 
