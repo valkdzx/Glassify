@@ -111,5 +111,6 @@
   "glassify.library.nothing_playing": "Nothing playing",
   "glassify.library.artist": "Artist",
   "glassify.library.popular": "Popular",
-  "glassify.library.discography": "Discography"
+  "glassify.library.discography": "Discography",
+  "glassify.library.album_by": "Album · %s"
 }

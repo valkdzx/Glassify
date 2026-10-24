@@ -65,6 +65,11 @@ public interface LibraryProvider {
 
     CompletableFuture<List<Track>> search(String query);
 
+    /** Albums saved to the user's library. */
+    default CompletableFuture<List<Album>> savedAlbums() {
+        return CompletableFuture.completedFuture(List.of());
+    }
+
     default CompletableFuture<List<Album>> searchAlbums(String query) {
         return CompletableFuture.completedFuture(List.of());
     }

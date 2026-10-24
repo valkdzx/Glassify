@@ -148,6 +148,26 @@ public final class SpotifyLibrary implements LibraryProvider {
     }
 
     @Override
+    public CompletableFuture<List<Album>> savedAlbums() {
+        return async(() -> {
+            List<Album> albums = new ArrayList<>();
+            for (int offset = 0; offset < MAX_PLAYLISTS; offset += PAGE) {
+                JsonArray items = get("/me/albums?limit=" + PAGE + "&offset=" + offset).getAsJsonArray("items");
+                for (JsonElement item : items) {
+                    Album album = item instanceof JsonObject saved ? parseAlbum(saved.get("album")) : null;
+                    if (album != null) {
+                        albums.add(album);
+                    }
+                }
+                if (items.size() < PAGE) {
+                    break;
+                }
+            }
+            return albums;
+        });
+    }
+
+    @Override
     public CompletableFuture<List<Album>> searchAlbums(String query) {
         return async(() -> {
             JsonObject result = get("/search?type=album&limit=10&q=" + URLEncoder.encode(query, StandardCharsets.UTF_8));

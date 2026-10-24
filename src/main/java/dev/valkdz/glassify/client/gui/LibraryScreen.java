@@ -54,6 +54,8 @@ public class LibraryScreen extends Screen {
     private static final long PRESS_MS = 260;
     private static final long NOTICE_MS = 4000;
     private static final long SEARCH_DELAY_MS = 300;
+    private static final long LIBRARY_REFRESH_MS = 30_000;
+    private static final long QUEUE_REFRESH_MS = 10_000;
     /** Width of the now-playing bars that replace the duration of the current track. */
     private static final int NOW_PLAYING_WIDTH = 10;
 
@@ -113,6 +115,11 @@ public class LibraryScreen extends Screen {
     private volatile List<LibraryProvider.Track> tracks = List.of();
     private volatile List<LibraryProvider.Album> albums = List.of();
     private volatile List<LibraryProvider.Playlist> playlists = List.of();
+    private volatile List<LibraryProvider.Album> savedAlbums = List.of();
+    /** When the library column and the open list were last refreshed in the background. */
+    private long libraryRefreshedAt;
+    private long viewRefreshedAt;
+    private String lastTrackKey;
     private volatile boolean loading;
     private volatile String error;
     private volatile Component notice;
@@ -189,6 +196,7 @@ public class LibraryScreen extends Screen {
             tracks = List.of();
             albums = List.of();
             playlists = List.of();
+            savedAlbums = List.of();
             request = null;
             playlistsRequest = null;
             loginError = null;
@@ -371,13 +379,24 @@ public class LibraryScreen extends Screen {
     @Override
     public void tick() {
         updatePlayerBar();
+        refreshInBackground();
         if (searchDueAt > 0 && System.currentTimeMillis() >= searchDueAt) {
             searchDueAt = 0;
             reload();
         }
     }
 
+    /** Playlists and saved albums for the library column. */
     private void loadPlaylists() {
+        libraryRefreshedAt = System.currentTimeMillis();
+        CompletableFuture<List<LibraryProvider.Album>> albumsFuture = provider.savedAlbums();
+        albumsFuture.whenComplete((result, failure) -> {
+            if (failure != null) {
+                Glassify.LOGGER.warn("Could not load the saved albums", failure);
+            } else {
+                savedAlbums = result;
+            }
+        });
         CompletableFuture<List<LibraryProvider.Playlist>> future = provider.playlists();
         playlistsRequest = future;
         future.whenComplete((result, failure) -> {
@@ -393,11 +412,53 @@ public class LibraryScreen extends Screen {
         });
     }
 
+    /**
+     * Keeps the data current while the screen is open: the library column every 30 s, the open list every 30 s
+     * (the queue every 10 s and whenever the track changes). Quietly: no loading state, the scroll stays.
+     */
+    private void refreshInBackground() {
+        if (!provider.isLoggedIn()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - libraryRefreshedAt > LIBRARY_REFRESH_MS) {
+            loadPlaylists();
+        }
+        MediaState state = service.state();
+        String trackKey = state != null ? state.key() : null;
+        boolean trackChanged = !java.util.Objects.equals(trackKey, lastTrackKey);
+        lastTrackKey = trackKey;
+        long interval = view.kind() == Kind.QUEUE ? QUEUE_REFRESH_MS : LIBRARY_REFRESH_MS;
+        boolean due = now - viewRefreshedAt > interval || view.kind() == Kind.QUEUE && trackChanged;
+        if (!due || loading || request == null || !request.isDone()) {
+            return;
+        }
+        viewRefreshedAt = now;
+        View refreshed = view;
+        CompletableFuture<List<LibraryProvider.Track>> future = switch (refreshed.kind()) {
+            case LIKED -> provider.likedTracks();
+            case QUEUE -> provider.queue();
+            case PLAYLIST -> provider.playlistTracks(refreshed.playlist());
+            case ALBUM -> provider.albumTracks(refreshed.album());
+            default -> null;
+        };
+        if (future == null) {
+            return;
+        }
+        future.whenComplete((result, failure) -> {
+            // Dropped if the user opened something else meanwhile, or a visible reload started.
+            if (failure == null && view == refreshed && !loading) {
+                tracks = result;
+            }
+        });
+    }
+
     /** Loads whatever the middle shows; a newer request makes the old result irrelevant. */
     private void reload() {
         error = null;
         scroll = 0;
         scrollTarget = 0;
+        viewRefreshedAt = System.currentTimeMillis();
         switch (view.kind()) {
             case SEARCH -> {
                 String text = query.trim();
@@ -484,14 +545,18 @@ public class LibraryScreen extends Screen {
             showNotice(Component.translatable("glassify.library.read_only"));
             return;
         }
+        // Search and artist pages play the track inside its album, like a click in the album itself (a bare track
+        // list was not started reliably); "next" then continues through that album.
         LibraryProvider.Playlist context = switch (view.kind()) {
             case PLAYLIST -> view.playlist();
             case ALBUM -> view.album().asContext();
+            case SEARCH, ARTIST -> track.album() != null && track.album().uri() != null ? track.album().asContext() : null;
             default -> null;
         };
         provider.play(track, context, view.kind() == Kind.LIKED).whenComplete((ignored, failure) ->
                 minecraft.execute(() -> {
                     if (failure != null) {
+                        Glassify.LOGGER.warn("Could not play {}", track.uri(), failure);
                         showNotice(Component.translatable("glassify.library.error", rootMessage(failure)));
                     } else {
                         NowPlayingToast.show(track.title(), track.coverUrl());
@@ -669,7 +734,8 @@ public class LibraryScreen extends Screen {
             boolean hovered = mouseY >= Math.max(cardTop, listTop) && mouseY < Math.min(cardTop + CARD_HEIGHT, listBottom)
                     && mouseX >= x && mouseX < x + CARD_WIDTH - 4;
             if (hovered) {
-                IslandRendering.glassButton(graphics, x - 3, cardTop - 3, CARD_COVER + 6, CARD_HEIGHT, 0, true, 0.6f);
+                // Cover, title and artist line all inside the bubble.
+                IslandRendering.glassButton(graphics, x - 4, cardTop - 4, CARD_COVER + 8, CARD_HEIGHT + 4, 0, true, 0.6f);
             }
             extractTile(graphics, album.coverUrl(), null, x, cardTop, CARD_COVER, a);
             graphics.text(font, GuiText.fit(font, album.title() == null ? "?" : album.title(), CARD_COVER, true), x,
@@ -765,6 +831,10 @@ public class LibraryScreen extends Screen {
         if (provider.hasQueue()) {
             entries.add(new SideEntry(View.of(Kind.QUEUE), Component.translatable("glassify.library.tab.queue").getString(),
                     null, null, Icon.LIBRARY));
+        }
+        for (LibraryProvider.Album album : savedAlbums) {
+            entries.add(new SideEntry(View.album(album), album.title() == null ? "?" : album.title(),
+                    Component.translatable("glassify.library.album_by", album.artists()).getString(), album.coverUrl(), null));
         }
         for (LibraryProvider.Playlist playlist : playlists) {
             entries.add(new SideEntry(View.playlist(playlist), playlist.title() == null ? "?" : playlist.title(),
