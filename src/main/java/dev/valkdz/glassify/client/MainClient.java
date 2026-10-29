@@ -12,7 +12,7 @@ import dev.valkdz.glassify.client.gui.LikeController;
 import dev.valkdz.glassify.client.gui.MiniPlayerWidget;
 import dev.valkdz.glassify.client.gui.PlayerScreen;
 import dev.valkdz.glassify.client.hud.DynamicIsland;
-import dev.valkdz.glassify.client.hud.IslandScreen;
+import dev.valkdz.glassify.client.hud.IslandControl;
 import dev.valkdz.glassify.client.hud.NowPlayingToast;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
@@ -121,11 +121,6 @@ public class MainClient implements ClientModInitializer {
         KeyMapping repeat = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.glassify.repeat", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 
-        ClientTickEvents.START_CLIENT_TICK.register(client -> {
-            if (client.gui.screen() instanceof IslandScreen overlay) {
-                overlay.keepMoving(client);
-            }
-        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             GlassifyConfig config = GlassifyConfig.get();
             while (toggleIsland.consumeClick()) {
@@ -159,9 +154,7 @@ public class MainClient implements ClientModInitializer {
             // Watched in game even while the island is toggled off, so the expand key can still open it.
             media.setHudActive(client.level != null);
             // Holding the expand key opens the island controls (only in game, with something playing).
-            if (expandIsland.isDown() && client.gui.screen() == null && client.level != null && media.state() != null) {
-                client.gui.setScreen(new IslandScreen(island, expandIsland));
-            }
+            IslandControl.update(client, expandIsland.isDown(), island);
         });
     }
 }

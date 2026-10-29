@@ -12,7 +12,8 @@
     "GameRendererMixin",
     "GuiTextShadowMixin",
     "JadeClientProxyMixin",
-    "PlayerTabOverlayMixin"
+    "PlayerTabOverlayMixin",
+    "MouseHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

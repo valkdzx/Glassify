@@ -107,8 +107,6 @@ public final class DynamicIsland implements HudElement {
     private float lastHeight;
     private final Timeline timeline = new Timeline();
     private boolean timelineVisible;
-    /** The Alt overlay while it is open: the island is expanded and takes mouse input through it. */
-    private IslandScreen screen;
     private final LyricLine lyric = new LyricLine();
     private final TrackLine titleLine = new TrackLine(true);
     private final TrackLine artistLine = new TrackLine(false);
@@ -150,22 +148,12 @@ public final class DynamicIsland implements HudElement {
         return reservedTop;
     }
 
-    void attach(IslandScreen overlay) {
-        screen = overlay;
-    }
-
-    void detach(IslandScreen overlay) {
-        if (screen == overlay) {
-            screen = null;
-        }
-    }
-
     private double mouseX() {
-        return (screen != null ? screen.mouseX() : host != null ? hostMouseX : -1) / scale();
+        return (IslandControl.active() ? IslandControl.guiX() : host != null ? hostMouseX : -1) / scale();
     }
 
     private double mouseY() {
-        return (screen != null ? screen.mouseY() : host != null ? hostMouseY : -1) / scale();
+        return (IslandControl.active() ? IslandControl.guiY() : host != null ? hostMouseY : -1) / scale();
     }
 
     /**
@@ -237,7 +225,7 @@ public final class DynamicIsland implements HudElement {
         return true;
     }
 
-    /** Clicks from {@link IslandScreen}; returns true when a control or the timeline was hit. */
+    /** Clicks while held open ({@link IslandControl}); returns true when a control or the timeline was hit. */
     public boolean click(double guiX, double guiY) {
         double mouseX = guiX / scale();
         double mouseY = guiY / scale();
@@ -286,7 +274,7 @@ public final class DynamicIsland implements HudElement {
             lastPlayingAt = now;
         }
         boolean overScreen = host != null && Minecraft.getInstance().gui.screen() == host;
-        boolean expanded = state != null && (screen != null || !hidden && overScreen && hoverExpanded);
+        boolean expanded = state != null && (IslandControl.active() || !hidden && overScreen && hoverExpanded);
         // In an inventory or the chat it stays visible (also paused), so it can be hovered.
         int linger = GlassifyConfig.get().islandLingerSeconds;
         boolean recent = linger >= GlassifyConfig.ISLAND_ALWAYS || now - lastPlayingAt < linger * 1000L;
@@ -387,7 +375,7 @@ public final class DynamicIsland implements HudElement {
 
         if (detailAlpha > 0.05f) {
             extractTitle(graphics, font, Math.round(textX), Math.round(coverY + 4), Math.round(textRight), detailAlpha);
-            // Same draggable timeline as /glassify; it only takes input while IslandScreen (Alt) is open.
+            // Same draggable timeline as /glassify; it only takes input while held open (Alt).
             timeline.draw(graphics, font, shown, Math.round(x + EXPANDED_PADDING), Math.round(timelineY),
                     Math.round(width - 2 * EXPANDED_PADDING),
                     (int) mouseX(), (int) mouseY(), detailAlpha);
