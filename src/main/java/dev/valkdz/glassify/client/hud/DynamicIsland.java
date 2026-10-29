@@ -131,6 +131,15 @@ public final class DynamicIsland implements HudElement {
     /** The island's area in GUI pixels (left, top, right, bottom + a small gap) while shown at the top, or null. */
     private static volatile float[] topArea;
 
+    /** Where the vanilla player list (Tab) starts. */
+    private static final float TAB_LIST_TOP = 10;
+
+    /** GUI pixels the player list moves down so it starts below the island at the top centre (0 elsewhere). */
+    public static float tabListShift() {
+        float[] area = topArea;
+        return area != null && IslandPosition.current() == IslandPosition.TOP ? Math.max(0, area[3] - TAB_LIST_TOP) : 0;
+    }
+
     /** Where the island is at the top of the screen, for other overlays (Jade) to move out of its way; or null. */
     public static float[] topArea() {
         return topArea;
