@@ -76,6 +76,17 @@ public final class YandexMusic implements LibraryProvider {
         return CompletableFuture.failedFuture(new UnsupportedOperationException("Yandex Music playback"));
     }
 
+    /** The app's queue is readable over its debug port (see YandexCdp). */
+    @Override
+    public boolean hasQueue() {
+        return YandexCdp.get().connected();
+    }
+
+    @Override
+    public CompletableFuture<List<Track>> queue() {
+        return YandexCdp.get().queue(50);
+    }
+
     @Override
     public void logout() {
         auth.logout();
