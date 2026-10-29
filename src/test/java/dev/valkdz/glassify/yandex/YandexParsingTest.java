@@ -38,11 +38,11 @@ class YandexParsingTest {
         assertEquals("Супермаркет", first.title());
         assertEquals("Пошлая Молли", first.artists());
         assertEquals(171000, first.durationMs());
-        assertEquals("https://avatars.yandex.net/get-music-content/abc/100x100", first.coverUrl());
+        assertEquals("https://avatars.yandex.net/get-music-content/abc/200x200", first.coverUrl());
         assertNull(first.uri(), "Yandex tracks can't be started from the mod");
 
         LibraryProvider.Track second = tracks.get(1);
         assertEquals("", second.artists());
-        assertEquals("https://avatars.yandex.net/album/100x100", second.coverUrl(), "falls back to the album cover");
+        assertEquals("https://avatars.yandex.net/album/200x200", second.coverUrl(), "falls back to the album cover");
     }
 }

@@ -35,7 +35,7 @@ class AlbumParsingTest {
                   "coverUri": "avatars.yandex.net/get-music-content/x/%%"}]
                 """).getAsJsonArray());
         assertEquals("777", albums.getFirst().ref());
-        assertEquals("https://avatars.yandex.net/get-music-content/x/100x100", albums.getFirst().coverUrl());
+        assertEquals("https://avatars.yandex.net/get-music-content/x/200x200", albums.getFirst().coverUrl());
         assertNull(albums.getFirst().uri());
     }
 }

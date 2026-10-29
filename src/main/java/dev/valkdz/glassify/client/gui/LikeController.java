@@ -3,7 +3,9 @@ package dev.valkdz.glassify.client.gui;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.library.LibraryProvider;
+import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
+import dev.valkdz.glassify.yandex.YandexCdp;
 import dev.valkdz.glassify.spotify.SpotifyLibrary;
 
 import java.util.Objects;
@@ -24,12 +26,24 @@ public final class LikeController {
     }
 
     public static boolean available() {
-        return SpotifyLibrary.get().isLoggedIn() && "spotify".equals(GlassifyConfig.get().sourceApp);
+        return SpotifyLibrary.get().isLoggedIn() && "spotify".equals(GlassifyConfig.get().sourceApp) || yandex();
+    }
+
+    /** The Yandex Music app over its debug port: its own like button is used. */
+    private static boolean yandex() {
+        return YandexCdp.get().controls(MediaService.get().state()) && YandexCdp.get().liked() != null;
     }
 
     /** Call every tick: follows track changes and updates the button. */
     public void update(IconButton button, MediaState state) {
         button.visible = available();
+        if (yandex()) {
+            boolean on = Boolean.TRUE.equals(YandexCdp.get().liked());
+            button.active = true;
+            button.setIcon(on ? Icon.HEART : Icon.HEART_OUTLINE);
+            button.setHighlighted(on);
+            return;
+        }
         button.active = track != null;
         button.setIcon(liked ? Icon.HEART : Icon.HEART_OUTLINE);
         button.setHighlighted(liked);
@@ -60,6 +74,10 @@ public final class LikeController {
 
     /** Likes or unlikes right away and reverts if Spotify refuses. */
     public void toggle() {
+        if (yandex()) {
+            YandexCdp.get().toggleLike();
+            return;
+        }
         LibraryProvider.Track current = track;
         if (current == null) {
             return;

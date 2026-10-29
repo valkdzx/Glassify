@@ -1,5 +1,8 @@
 package dev.valkdz.glassify.media;
 
+import dev.valkdz.glassify.yandex.YandexMetadata;
+import dev.valkdz.glassify.yandex.YandexCdp;
+import dev.valkdz.glassify.yandex.YnisonRemote;
 import dev.valkdz.glassify.showcase.Showcase;
 import java.util.List;
 import dev.valkdz.glassify.Workers;
@@ -19,6 +22,11 @@ import java.util.concurrent.TimeUnit;
 public final class MediaService {
     private static final long STATUS_DURATION_MS = 6000;
     private static final long OPTIMISTIC_MS = 1500;
+    /**
+     * How long the last track stays after the media session disappears. Some players (Yandex Music) drop their
+     * session for a second or so while switching tracks; without this the player and island would blink out.
+     */
+    private static final long SESSION_GRACE_MS = 3000;
     private static final int MAX_RESTARTS = 3;
 
     private static MediaService instance;
@@ -44,6 +52,8 @@ public final class MediaService {
     private volatile float[] spectrum;
     private volatile boolean guiOpen;
     private volatile boolean hudActive;
+    /** When the session disappeared while a track was shown, or 0. */
+    private volatile long sessionLostAt;
     private int restarts;
     private ScheduledFuture<?> volumeTask;
 
@@ -82,7 +92,7 @@ public final class MediaService {
 
     /** @return the shown state, or null when the app has no media session (invented names in showcase mode). */
     public MediaState state() {
-        return Showcase.state(rawState());
+        return Showcase.state(YandexCdp.get().apply(YnisonRemote.get().apply(YandexMetadata.enrich(rawState()))));
     }
 
     /** The real state, for the commands that build on it. */
@@ -104,7 +114,12 @@ public final class MediaService {
             }
             return showcaseCover;
         }
-        return state != null ? thumbnail : null;
+        MediaState current = state;
+        if (current == null) {
+            return null;
+        }
+        Thumbnail sharp = YandexMetadata.cover(current);
+        return sharp != null ? sharp : thumbnail;
     }
 
     /** Output level of the player, 0..1, for the visualizer. */
@@ -154,6 +169,10 @@ public final class MediaService {
         }
         boolean watching = guiOpen || hudActive;
         bridge.setWatching(watching);
+        // Next, shuffle and repeat of the Yandex Music app only work through Ynison.
+        YnisonRemote.get().setWanted(watching);
+        // Or through the app's own debug port, when it runs with one.
+        YandexCdp.get().setWanted(watching);
         if (watching && !bridge.isRunning() && connection != Connection.FAILED && connection != Connection.STARTING) {
             restarts = 0;
             connection = Connection.STARTING;
@@ -191,16 +210,41 @@ public final class MediaService {
     }
 
     public void next() {
-        bridge.next();
+        if (YandexCdp.get().controls(rawState())) {
+            YandexCdp.get().next();
+        } else if (ynison()) {
+            YnisonRemote.get().next();
+        } else {
+            bridge.next();
+        }
     }
 
     public void previous() {
-        bridge.previous();
+        if (YandexCdp.get().controls(rawState())) {
+            YandexCdp.get().previous();
+        } else if (ynison()) {
+            YnisonRemote.get().previous();
+        } else {
+            bridge.previous();
+        }
+    }
+
+    /** Whether the playing track is controlled through Ynison (Yandex Music) instead of the system media session. */
+    private boolean ynison() {
+        return YnisonRemote.get().controls(rawState());
     }
 
     public void toggleShuffle() {
         MediaState current = rawState();
         if (current == null) {
+            return;
+        }
+        if (YandexCdp.get().controls(current)) {
+            YandexCdp.get().toggleShuffle();
+            return;
+        }
+        if (ynison()) {
+            YnisonRemote.get().setShuffle(!Boolean.TRUE.equals(state().shuffle()));
             return;
         }
         boolean shuffle = !Boolean.TRUE.equals(current.shuffle());
@@ -211,6 +255,14 @@ public final class MediaService {
     public void cycleRepeat() {
         MediaState current = rawState();
         if (current == null) {
+            return;
+        }
+        if (YandexCdp.get().controls(current)) {
+            YandexCdp.get().cycleRepeat();
+            return;
+        }
+        if (ynison()) {
+            YnisonRemote.get().setRepeat(state().repeat().next());
             return;
         }
         MediaState.RepeatMode next = current.repeat().next(bridge.supportsTrackRepeat());
@@ -266,6 +318,7 @@ public final class MediaService {
 
         @Override
         public void onState(MediaState parsed) {
+            sessionLostAt = 0;
             MediaState pending = optimistic;
             if (pending != null && (!Objects.equals(pending.key(), parsed.key()) || confirms(parsed, pending))) {
                 optimistic = null;
@@ -275,8 +328,21 @@ public final class MediaService {
 
         @Override
         public void onNoSession() {
-            state = null;
+            MediaState last = state;
+            if (last == null || sessionLostAt != 0) {
+                return;
+            }
+            // Keep showing the last track (frozen where it was) in case the player comes straight back.
+            long lostAt = System.currentTimeMillis();
+            sessionLostAt = lostAt;
+            state = last.withPlaying(false);
             optimistic = null;
+            Workers.SCHEDULER.schedule(() -> {
+                if (sessionLostAt == lostAt) {
+                    state = null;
+                    sessionLostAt = 0;
+                }
+            }, SESSION_GRACE_MS, TimeUnit.MILLISECONDS);
         }
 
         @Override
