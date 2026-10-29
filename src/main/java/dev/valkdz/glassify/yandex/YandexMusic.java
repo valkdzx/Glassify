@@ -23,12 +23,17 @@ import java.util.concurrent.CompletableFuture;
 public final class YandexMusic implements LibraryProvider {
     private static final String API = "https://api.music.yandex.net";
     private static final int LIKES_LIMIT = 200;
+    /** Some endpoints (lyrics) only answer the official apps; this is the Android app's client id. */
+    private static final String CLIENT = "YandexMusicAndroid/24023621";
+    /** HMAC key of the Android app for signed requests (lyrics). */
+    private static final byte[] SIGN_KEY = "p93jhgh689SBReK6ghtw62".getBytes(StandardCharsets.UTF_8);
     private static YandexMusic instance;
 
 
     private final YandexAuth auth = new YandexAuth();
     private volatile String uid;
     private volatile String displayName;
+    private volatile String login;
 
     public static synchronized YandexMusic get() {
         if (instance == null) {
@@ -43,6 +48,11 @@ public final class YandexMusic implements LibraryProvider {
 
     public String displayName() {
         return displayName;
+    }
+
+    /** The Yandex login of the account, known after the first library call. */
+    public String login() {
+        return login;
     }
 
     @Override
@@ -71,6 +81,7 @@ public final class YandexMusic implements LibraryProvider {
         auth.logout();
         uid = null;
         displayName = null;
+        login = null;
     }
 
     @Override
@@ -239,7 +250,8 @@ public final class YandexMusic implements LibraryProvider {
             JsonObject account = call("GET", "/account/status", null).getAsJsonObject().getAsJsonObject("account");
             uid = account.get("uid").getAsString();
             String name = string(account, "displayName");
-            displayName = name != null ? name : string(account, "login");
+            login = string(account, "login");
+            displayName = name != null ? name : login;
         }
         return uid;
     }
@@ -249,7 +261,8 @@ public final class YandexMusic implements LibraryProvider {
             throw new IOException("Not logged in to Yandex");
         }
         Http.Response response = Http.request(method, API + path,
-                Map.of("Authorization", "OAuth " + auth.token(), "Accept", "application/json"), form);
+                Map.of("Authorization", "OAuth " + auth.token(), "Accept", "application/json", "X-Yandex-Music-Client", CLIENT),
+                form);
         if (response.status() == 401 || response.status() == 403) {
             logout();
             throw new IOException("Yandex rejected the login, please log in again");
@@ -258,6 +271,65 @@ public final class YandexMusic implements LibraryProvider {
             throw new IOException("Yandex Music: HTTP " + response.status());
         }
         return JsonParser.parseString(response.body()).getAsJsonObject().get("result");
+    }
+
+    /**
+     * Time-synced lyrics (LRC) of the track found for this title and artist, or null when Yandex has none for it
+     * (synced lyrics need a Plus subscription and aren't available in every region). Blocking.
+     */
+    public String syncedLyrics(String title, String artist, long durationMs) throws IOException {
+        JsonObject track = findTrackJson(title, artist, durationMs);
+        if (track == null || !(track.get("lyricsInfo") instanceof JsonObject info) || !info.has("hasAvailableSyncLyrics")
+                || !info.get("hasAvailableSyncLyrics").getAsBoolean()) {
+            return null;
+        }
+        String id = string(track, "id");
+        long timestamp = System.currentTimeMillis() / 1000;
+        String sign = encode(sign(id + timestamp));
+        JsonObject lyrics = call("GET", "/tracks/" + id + "/lyrics?format=LRC&timeStamp=" + timestamp + "&sign=" + sign,
+                null).getAsJsonObject();
+        String url = string(lyrics, "downloadUrl");
+        return url == null ? null : new String(Http.download(url), StandardCharsets.UTF_8);
+    }
+
+    /** The Yandex track playing in the app (found by title, artist and length), with all artists and the album. */
+    public Track findTrack(String title, String artist, long durationMs) throws IOException {
+        JsonObject track = findTrackJson(title, artist, durationMs);
+        if (track == null) {
+            return null;
+        }
+        JsonArray one = new JsonArray();
+        one.add(track);
+        return parseTracks(one).getFirst();
+    }
+
+    /** The first search result with the same title (and length, when known). Blocking. */
+    private JsonObject findTrackJson(String title, String artist, long durationMs) throws IOException {
+        JsonObject result = call("GET", "/search?type=track&page=0&text=" + encode(artist != null ? artist + " " + title : title),
+                null).getAsJsonObject();
+        if (!(result.get("tracks") instanceof JsonObject tracks) || !(tracks.get("results") instanceof JsonArray found)) {
+            return null;
+        }
+        for (JsonElement element : found) {
+            JsonObject track = element.getAsJsonObject();
+            long duration = track.has("durationMs") ? track.get("durationMs").getAsLong() : 0;
+            boolean sameTitle = title.equalsIgnoreCase(string(track, "title"));
+            boolean sameLength = durationMs <= 0 || Math.abs(duration - durationMs) < 3000;
+            if (sameTitle && sameLength) {
+                return track;
+            }
+        }
+        return null;
+    }
+
+    private static String sign(String message) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(SIGN_KEY, "HmacSHA256"));
+            return java.util.Base64.getEncoder().encodeToString(mac.doFinal(message.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Package-private for tests. */
@@ -316,7 +388,8 @@ public final class YandexMusic implements LibraryProvider {
         if (uri == null || uri.isBlank()) {
             return null;
         }
-        return "https://" + uri.replace("%%", "100x100");
+        // Library rows and grids are small; the player asks for a bigger size (see YandexMetadata).
+        return "https://" + uri.replace("%%", "200x200");
     }
 
     private static String string(JsonObject json, String key) {

@@ -136,5 +136,12 @@
   "glassify.settings.auto_refresh": "Автообновление",
   "glassify.settings.animation_speed": "Анимации",
   "glassify.showcase.on": "Режим шоукейса включён: названия, обложки и тексты выдуманы. Выключить: /glassify showcase off",
-  "glassify.showcase.off": "Режим шоукейса выключен"
+  "glassify.showcase.off": "Режим шоукейса выключен",
+  "glassify.settings.island_size": "Размер",
+  "glassify.library.empty_yandex": "В аккаунте Яндекса «%s» нет лайков. Если это не тот аккаунт, выйди в настройках и войди заново",
+  "glassify.settings.gui_size": "Размер окон",
+  "glassify.yandex.full_control": "Полное управление Яндекс Музыкой",
+  "glassify.yandex.full_control.tooltip": "Перезапускает Яндекс Музыку с отладочным портом: заработают следующий трек, перемешивание, повтор и лайк",
+  "glassify.yandex.restart.title": "Перезапустить Яндекс Музыку?",
+  "glassify.yandex.restart.message": "Приложение закроется и откроется снова с отладочным портом (только для этого компьютера). Музыка остановится на пару секунд."
 }

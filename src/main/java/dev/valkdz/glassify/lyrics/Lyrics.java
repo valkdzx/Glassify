@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.library.Http;
+import dev.valkdz.glassify.yandex.YandexMusic;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -94,6 +95,17 @@ public final class Lyrics {
     }
 
     private static List<Line> fetch(String title, String artist, long durationMs) throws Exception {
+        // Logged in to Yandex Music: its own synced lyrics first, LRCLIB for everything it doesn't have.
+        if (YandexMusic.get().isLoggedIn()) {
+            try {
+                String lrc = YandexMusic.get().syncedLyrics(title, artist != null ? firstArtist(artist) : null, durationMs);
+                if (lrc != null && !parseLrc(lrc).isEmpty()) {
+                    return parseLrc(lrc);
+                }
+            } catch (Exception e) {
+                Glassify.LOGGER.debug("Yandex lyrics lookup failed for {}", title, e);
+            }
+        }
         String query = "track_name=" + encode(title) + (artist != null ? "&artist_name=" + encode(firstArtist(artist)) : "");
         Http.Response exact = Http.request("GET", API + "/get?" + query + "&duration=" + Math.round(durationMs / 1000.0),
                 Map.of(), null);

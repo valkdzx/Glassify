@@ -10,6 +10,7 @@ import dev.valkdz.glassify.library.LibraryProvider;
 import dev.valkdz.glassify.spotify.SpotifyLibrary;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
+import dev.valkdz.glassify.yandex.YandexCdp;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -24,7 +25,7 @@ import net.minecraft.resources.Identifier;
 import java.util.List;
 
 /** The player opened with /glassify: glass panel with cover, track info, timeline, controls and volume. */
-public class PlayerScreen extends Screen {
+public class PlayerScreen extends ScaledScreen {
     /** Hides Screen.font: the mod font (Minecraft or Inter), refreshed in init. */
     private Font font = UiFont.get();
     private static final int PANEL_WIDTH = 320;
@@ -66,6 +67,8 @@ public class PlayerScreen extends Screen {
     private IconButton repeatButton;
     private GlassSlider volumeSlider;
     private IconButton likeButton;
+    /** Offered while Yandex Music runs without its debug port: restarts it so next, shuffle and repeat work. */
+    private GlassTextButton yandexControlButton;
     /** Spotify track behind the current Windows media track, for the heart; looked up when the track changes. */
 
     private final ScreenAnimation animation = new ScreenAnimation();
@@ -77,7 +80,7 @@ public class PlayerScreen extends Screen {
     }
 
     @Override
-    protected void init() {
+    protected void scaledInit() {
         font = UiFont.get();
         lyricsShown = GlassifyConfig.get().showLyrics && GlassifyConfig.get().lyricsPanel
                 && width >= PANEL_WIDTH + LYRICS_GAP + LyricsPanel.WIDTH + 16;
@@ -128,6 +131,9 @@ public class PlayerScreen extends Screen {
                     }));
             lyricsButton.setHighlighted(lyricsShown);
         }
+        yandexControlButton = addRenderableWidget(new GlassTextButton(left + (PANEL_WIDTH - 230) / 2, top + PANEL_HEIGHT + 8,
+                230, 20, Component.translatable("glassify.yandex.full_control"), button -> confirmYandexRestart()));
+        yandexControlButton.setTooltip(Tooltip.create(Component.translatable("glassify.yandex.full_control.tooltip")));
         likeButton = addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 3 * GEAR_SIZE - 8, top + PADDING - 2, GEAR_SIZE,
                 Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle).popOnPress());
         // The list icon opens the library, the gear all settings.
@@ -152,6 +158,7 @@ public class PlayerScreen extends Screen {
         service.stopWatching();
         super.removed();
     }
+
 
     @Override
     public boolean keyPressed(KeyEvent event) {
@@ -201,6 +208,23 @@ public class PlayerScreen extends Screen {
         updateWidgets();
     }
 
+    /** Whether the followed app is Yandex Music (picked, or the only player when following any app). */
+    private boolean followsYandex() {
+        String source = GlassifyConfig.get().sourceApp == null ? "" : GlassifyConfig.get().sourceApp;
+        return source.contains("yandex")
+                || source.isEmpty() && service.availableApps().stream().anyMatch(app -> app.toLowerCase(java.util.Locale.ROOT).contains("yandex"));
+    }
+
+    /** Restarting stops the music for a moment, so ask first. */
+    private void confirmYandexRestart() {
+        minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(confirmed -> {
+            if (confirmed) {
+                YandexCdp.get().restartWithDebugPort();
+            }
+            minecraft.gui.setScreen(this);
+        }, Component.translatable("glassify.yandex.restart.title"), Component.translatable("glassify.yandex.restart.message")));
+    }
+
     private void updateWidgets() {
         MediaState state = service.state();
         boolean has = state != null;
@@ -222,6 +246,7 @@ public class PlayerScreen extends Screen {
         repeatButton.setTooltip(has && !repeatButton.active ? unsupported : null);
 
         LikeController.INSTANCE.update(likeButton, state);
+        yandexControlButton.visible = followsYandex() && YandexCdp.get().canOfferRestart();
         volumeSlider.active = has && state.hasVolume();
         if (has && state.hasVolume() && !volumeSlider.isDragging()) {
             volumeSlider.sync(state.volume() / 100.0);
@@ -229,10 +254,10 @@ public class PlayerScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void scaledBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         // No vanilla blur or dimming: the glass panel itself blurs what's behind it.
         if (minecraft.level == null) {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+            super.scaledBackground(graphics, mouseX, mouseY, partialTick);
         }
         animation.update(children());
         alpha = animation.alpha();
@@ -254,9 +279,9 @@ public class PlayerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void scaledRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         beginTransform(graphics);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.scaledRender(graphics, mouseX, mouseY, partialTick);
         extractPlayer(graphics, mouseX, mouseY);
         if (lyricsShown) {
             lyricsPanel.draw(graphics, font, service.state(), lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT, mouseX, mouseY,
@@ -333,30 +358,30 @@ public class PlayerScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    protected boolean scaledMouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == 0 && timeline.mousePressed(event.x(), event.y())) {
             return true;
         }
         if (event.button() == 0 && lyricsShown && lyricsPanel.click(event.x(), event.y(), service.state())) {
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.scaledMouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+    protected boolean scaledMouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         return lyricsShown && lyricsPanel.scrolled(mouseX, mouseY, vertical)
-                || super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
+                || super.scaledMouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return timeline.mouseDragged(event.x()) || super.mouseDragged(event, dragX, dragY);
+    protected boolean scaledMouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        return timeline.mouseDragged(event.x()) || super.scaledMouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        return timeline.mouseReleased() || super.mouseReleased(event);
+    protected boolean scaledMouseReleased(MouseButtonEvent event) {
+        return timeline.mouseReleased() || super.scaledMouseReleased(event);
     }
 
     @Override
