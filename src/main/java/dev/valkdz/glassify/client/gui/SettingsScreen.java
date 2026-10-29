@@ -7,7 +7,9 @@ import dev.valkdz.glassify.client.hud.IslandPosition;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.spotify.SpotifyLibrary;
+import dev.valkdz.glassify.yandex.YandexCdp;
 import dev.valkdz.glassify.yandex.YandexMusic;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import dev.valkdz.glassify.media.AppNames;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
@@ -66,6 +68,8 @@ public class SettingsScreen extends ScaledScreen {
     private int left;
     private int top;
     private final ScreenAnimation animation = new ScreenAnimation();
+    /** Yandex Music's full control over its debug port: the state, and a restart with the port when it's off. */
+    private GlassTextButton yandexButton;
 
     public SettingsScreen(Screen parent) {
         super(Component.translatable("glassify.settings.title"));
@@ -97,6 +101,7 @@ public class SettingsScreen extends ScaledScreen {
         tabLeft = x;
         this.tabWidth = tabWidth;
 
+        yandexButton = null;
         // The content widgets fade in when the tab changes (the tabs and Done stay).
         int before = children().size();
         int y = top + 56;
@@ -188,7 +193,8 @@ public class SettingsScreen extends ScaledScreen {
         toggle(x, y, half, "glassify.settings.lyrics", () -> config.showLyrics, v -> config.showLyrics = v);
         toggle(right, y, half, "glassify.settings.lyrics_panel", () -> config.lyricsPanel, v -> config.lyricsPanel = v);
         toggle(x, y + ROW + 2, w, "glassify.settings.pause_player", () -> config.pauseMiniPlayer, v -> config.pauseMiniPlayer = v);
-        toggle(x, y + 2 * (ROW + 2), w, "glassify.settings.toast", () -> config.nowPlayingToast, v -> config.nowPlayingToast = v);
+        toggle(x, y + 2 * (ROW + 2), half, "glassify.settings.toast", () -> config.nowPlayingToast, v -> config.nowPlayingToast = v);
+        toggle(right, y + 2 * (ROW + 2), half, "glassify.settings.up_next", () -> config.upNext, v -> config.upNext = v);
         // Toast duration 1..10 s.
         slider(x, y + 3 * (ROW + 2) + 2, w, "glassify.settings.toast_time", (config.toastSeconds - 1) / 9.0,
                 v -> Math.round(1 + v * 9) + "s", v -> config.toastSeconds = (int) Math.round(1 + v * 9), true);
@@ -234,6 +240,36 @@ public class SettingsScreen extends ScaledScreen {
         slider(x, y + 5 * (ROW + 2) + 6, w, "glassify.settings.gui_size", (config.guiSize - 0.5) / 1.0,
                 v -> Math.round((0.5 + v) * 20) * 5 + "%", v -> config.guiSize = Math.round((0.5f + (float) v) * 20) / 20f,
                 true);
+        if (YandexCdp.supported()) {
+            yandexButton = addRenderableWidget(new GlassTextButton(x, y + 6 * (ROW + 2) + 8, w, 20, yandexLabel(),
+                    button -> minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
+                        if (confirmed) {
+                            YandexCdp.get().restartWithDebugPort();
+                        }
+                        minecraft.gui.setScreen(this);
+                    }, Component.translatable("glassify.yandex.restart.title"),
+                            Component.translatable("glassify.yandex.restart.message")))));
+            updateYandexButton();
+        }
+    }
+
+    private Component yandexLabel() {
+        YandexCdp cdp = YandexCdp.get();
+        return Component.translatable(cdp.connected() ? "glassify.yandex.status.on"
+                : cdp.restarting() ? "glassify.yandex.status.restarting"
+                : cdp.canOfferRestart() ? "glassify.yandex.status.off" : "glassify.yandex.status.closed");
+    }
+
+    private void updateYandexButton() {
+        if (yandexButton != null) {
+            yandexButton.setMessage(yandexLabel());
+            yandexButton.active = YandexCdp.get().canOfferRestart();
+        }
+    }
+
+    @Override
+    public void tick() {
+        updateYandexButton();
     }
 
     /** An on / off button labelled "<name>: on" / "<name>: off". */
@@ -272,12 +308,15 @@ public class SettingsScreen extends ScaledScreen {
     @Override
     public void added() {
         super.added();
+        // Keeps the players polled (the Yandex Music status row follows its debug port).
+        MediaService.get().startWatching();
         animation.start();
     }
 
     @Override
     public void removed() {
         super.removed();
+        MediaService.get().stopWatching();
     }
 
 

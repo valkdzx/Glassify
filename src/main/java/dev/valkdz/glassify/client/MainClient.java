@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.Workers;
+import dev.valkdz.glassify.client.gui.LikeController;
 import dev.valkdz.glassify.client.gui.MiniPlayerWidget;
 import dev.valkdz.glassify.client.gui.PlayerScreen;
 import dev.valkdz.glassify.client.hud.DynamicIsland;
@@ -90,6 +91,8 @@ public class MainClient implements ClientModInitializer {
                         event.button() != 0 || !island.hostClick(event.x(), event.y()));
                 ScreenMouseEvents.allowMouseDrag(screen).register((over, event, dragX, dragY) -> !island.hostDrag(event.x()));
                 ScreenMouseEvents.allowMouseRelease(screen).register((over, event) -> !island.hostRelease());
+                ScreenMouseEvents.allowMouseScroll(screen).register((over, mouseX, mouseY, horizontal, vertical) ->
+                        !island.hostScroll(mouseX, mouseY, vertical));
                 ScreenEvents.remove(screen).register(island::hostRemoved);
             }
         });
@@ -109,6 +112,12 @@ public class MainClient implements ClientModInitializer {
                 "key.glassify.next", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
         KeyMapping previousTrack = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.glassify.previous", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        KeyMapping likeTrack = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.like", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        KeyMapping shuffle = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.shuffle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        KeyMapping repeat = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.repeat", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
             if (client.gui.screen() instanceof IslandScreen overlay) {
@@ -135,6 +144,15 @@ public class MainClient implements ClientModInitializer {
             }
             while (previousTrack.consumeClick()) {
                 media.previous();
+            }
+            while (likeTrack.consumeClick()) {
+                LikeController.INSTANCE.toggleFromKey();
+            }
+            while (shuffle.consumeClick()) {
+                media.toggleShuffle();
+            }
+            while (repeat.consumeClick()) {
+                media.cycleRepeat();
             }
             // Watched in game even while the island is toggled off, so the expand key can still open it.
             media.setHudActive(client.level != null);

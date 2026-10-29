@@ -143,5 +143,14 @@
   "glassify.yandex.full_control": "Полное управление Яндекс Музыкой",
   "glassify.yandex.full_control.tooltip": "Перезапускает Яндекс Музыку с отладочным портом: заработают следующий трек, перемешивание, повтор и лайк",
   "glassify.yandex.restart.title": "Перезапустить Яндекс Музыку?",
-  "glassify.yandex.restart.message": "Приложение закроется и откроется снова с отладочным портом (только для этого компьютера). Музыка остановится на пару секунд."
+  "glassify.yandex.restart.message": "Приложение закроется и откроется снова с отладочным портом (только для этого компьютера). Музыка остановится на пару секунд.",
+  "glassify.yandex.status.on": "Яндекс Музыка: полное управление вкл",
+  "glassify.yandex.status.off": "Яндекс Музыка: включить полное управление",
+  "glassify.yandex.status.restarting": "Яндекс Музыка: перезапуск…",
+  "glassify.yandex.status.closed": "Яндекс Музыка не запущена",
+  "key.glassify.like": "Лайк",
+  "key.glassify.shuffle": "Перемешивание",
+  "key.glassify.repeat": "Повтор",
+  "glassify.player.up_next": "Далее",
+  "glassify.settings.up_next": "Очередь"
 }

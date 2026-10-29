@@ -29,7 +29,7 @@ public final class CoverArt {
     /** Shared by the screen and the HUD island, so both show the same texture. */
     public static final CoverArt INSTANCE = new CoverArt();
     private static final int DEFAULT_ACCENT = 0xFF1DB954;
-    private static final float CROSSFADE_MS = 350;
+    private static final float CROSSFADE_MS = 420;
 
 
     private MediaService.Thumbnail current;
@@ -118,10 +118,21 @@ public final class CoverArt {
         if (id == null) {
             return false;
         }
-        float t = Math.min(1, (System.currentTimeMillis() - changedAt) / CROSSFADE_MS);
+        float t = Math.min(1, (System.currentTimeMillis() - changedAt) / Anim.duration(CROSSFADE_MS));
         if (previousId != null && t < 1) {
-            IslandRendering.roundedTexture(graphics, previousId, x, y, size, Anim.withAlpha(color, 1 - t));
-            IslandRendering.roundedTexture(graphics, id, x, y, size, Anim.withAlpha(color, t));
+            // The old cover stays solid underneath while the new one fades in over it and settles from a slight
+            // zoom, so the cover never turns see-through halfway.
+            float eased = Anim.easeOutCubic(t);
+            IslandRendering.roundedTexture(graphics, previousId, x, y, size, color);
+            float scale = 1.06f - 0.06f * eased;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x + size / 2f, y + size / 2f);
+            graphics.pose().scale(scale, scale);
+            graphics.pose().translate(-(x + size / 2f), -(y + size / 2f));
+            graphics.enableScissor(x, y, x + size, y + size);
+            IslandRendering.roundedTexture(graphics, id, x, y, size, Anim.withAlpha(color, eased));
+            graphics.disableScissor();
+            graphics.pose().popMatrix();
         } else {
             releasePrevious();
             IslandRendering.roundedTexture(graphics, id, x, y, size, color);
