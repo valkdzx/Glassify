@@ -23,11 +23,11 @@ import java.util.Locale;
  * Glassify settings on a glass panel. Changes apply live (the island and this panel update while dragging)
  * and are saved when the screen closes.
  */
-public class SettingsScreen extends Screen {
+public class SettingsScreen extends ScaledScreen {
     /** Hides Screen.font: the mod font (Minecraft or Inter), refreshed in init. */
     private Font font = UiFont.get();
     private static final int PANEL_WIDTH = 340;
-    private static final int PANEL_HEIGHT = 262;
+    private static final int PANEL_HEIGHT = 284;
     private static final int PADDING = 12;
     private static final int ROW = 22;
     private static final int LABEL_SPACE = 100;
@@ -73,7 +73,7 @@ public class SettingsScreen extends Screen {
     }
 
     @Override
-    protected void init() {
+    protected void scaledInit() {
         font = UiFont.get();
         left = (width - PANEL_WIDTH) / 2;
         top = (height - PANEL_HEIGHT) / 2;
@@ -176,6 +176,10 @@ public class SettingsScreen extends Screen {
         // Equalizer sensitivity 50..200%.
         slider(x, row + 3 * ROW + 6, w, "glassify.settings.equalizer", (config.equalizerGain - 0.5) / 1.5,
                 v -> Math.round((0.5 + v * 1.5) * 100) + "%", v -> config.equalizerGain = (float) (0.5 + v * 1.5), true);
+        // Island size 50..200%, in 5% steps.
+        slider(x, row + 4 * ROW + 6, w, "glassify.settings.island_size", (config.islandScale - 0.5) / 1.5,
+                v -> Math.round((0.5 + v * 1.5) * 20) * 5 + "%",
+                v -> config.islandScale = Math.round((0.5f + (float) v * 1.5f) * 20) / 20f, true);
     }
 
     private void initPlayer(int x, int y, int w) {
@@ -226,6 +230,10 @@ public class SettingsScreen extends Screen {
                     rebuildWidgets();
                 }));
         yandex.active = YandexMusic.get().isLoggedIn();
+        // Size of the Glassify screens 50..150%, in 5% steps; applied when the slider is let go.
+        slider(x, y + 5 * (ROW + 2) + 6, w, "glassify.settings.gui_size", (config.guiSize - 0.5) / 1.0,
+                v -> Math.round((0.5 + v) * 20) * 5 + "%", v -> config.guiSize = Math.round((0.5f + (float) v) * 20) / 20f,
+                true);
     }
 
     /** An on / off button labelled "<name>: on" / "<name>: off". */
@@ -266,6 +274,12 @@ public class SettingsScreen extends Screen {
         super.added();
         animation.start();
     }
+
+    @Override
+    public void removed() {
+        super.removed();
+    }
+
 
     @Override
     public void onClose() {
@@ -321,9 +335,9 @@ public class SettingsScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void scaledBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (minecraft.level == null) {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+            super.scaledBackground(graphics, mouseX, mouseY, partialTick);
         }
         animation.update(children());
         float alpha = alpha();
@@ -344,17 +358,27 @@ public class SettingsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void scaledRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         animation.begin(graphics, left + PANEL_WIDTH / 2f, top + PANEL_HEIGHT / 2f);
         extractContent(graphics, mouseX, mouseY, partialTick);
         animation.end(graphics);
     }
 
     private void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.scaledRender(graphics, mouseX, mouseY, partialTick);
         int a = Math.round(255 * alpha());
         graphics.text(font, UiFont.bold(title.copy()), left + PADDING, top + 9, a << 24 | 0xFFFFFF, false);
         graphics.horizontalLine(left + 8, left + PANEL_WIDTH - 9, top + 20, Math.round(0x30 * alpha()) << 24 | 0xFFFFFF);
+    }
+
+    @Override
+    protected boolean scaledMouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        boolean handled = super.scaledMouseReleased(event);
+        // The interface size slider was let go: lay the screen out at the new size.
+        if (sizeChanged()) {
+            rebuildWidgets();
+        }
+        return handled;
     }
 
     @Override

@@ -65,7 +65,9 @@ public final class NowPlayingToast implements HudElement {
         float offset = GlassifyConfig.get().islandOffset;
         float x = position.x(graphics.guiWidth(), width, offset);
         float slide = (HEIGHT + 6) * t;
-        float y = position.top() ? offset + 18 - HEIGHT + slide : graphics.guiHeight() - offset - 18 - slide;
+        // Slides out from under the compact island (18 high at size 100%).
+        float island = 18 * DynamicIsland.scale();
+        float y = position.top() ? offset + island - HEIGHT + slide : graphics.guiHeight() - offset - island - slide;
 
         IslandRendering.glassGui(graphics, IslandRendering.Glass.ISLAND, x, y, width, HEIGHT, HEIGHT / 2f, alpha);
         int coverX = Math.round(x + 6);

@@ -34,7 +34,7 @@ import java.util.concurrent.CompletableFuture;
  * playlists) on the left, the open list in the middle (search shows albums first, then tracks) and a one-row
  * player along the bottom. Spotify plays a clicked track (official Web API, Premium); Yandex Music is read only.
  */
-public class LibraryScreen extends Screen {
+public class LibraryScreen extends ScaledScreen {
     /** Hides Screen.font: the mod font (Minecraft or Inter), refreshed in init. */
     private Font font = UiFont.get();
 
@@ -204,7 +204,7 @@ public class LibraryScreen extends Screen {
     // ---------------------------------------------------------------- layout
 
     @Override
-    protected void init() {
+    protected void scaledInit() {
         font = UiFont.get();
         panelWidth = Math.min(width - 16, Math.max(460, Math.min(660, width - 40)));
         panelHeight = Math.min(height - 16, Math.max(260, Math.min(380, height - 40)));
@@ -686,6 +686,7 @@ public class LibraryScreen extends Screen {
         super.removed();
     }
 
+
     @Override
     public void onClose() {
         animation.close(() -> minecraft.gui.setScreen(parent));
@@ -698,9 +699,9 @@ public class LibraryScreen extends Screen {
     // ---------------------------------------------------------------- drawing
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void scaledBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (minecraft.level == null) {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+            super.scaledBackground(graphics, mouseX, mouseY, partialTick);
         }
         animation.update(children());
         float alpha = alpha();
@@ -716,14 +717,14 @@ public class LibraryScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void scaledRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         animation.begin(graphics, left + panelWidth / 2f, top + panelHeight / 2f);
         extractContent(graphics, mouseX, mouseY, partialTick);
         animation.end(graphics);
     }
 
     private void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.scaledRender(graphics, mouseX, mouseY, partialTick);
         animateScroll();
         extractContentInner(graphics, mouseX, mouseY, partialTick);
         extractPopup(graphics, mouseX, mouseY);
@@ -770,8 +771,13 @@ public class LibraryScreen extends Screen {
         }
         links.clear();
         if (tracks.isEmpty() && albums.isEmpty()) {
-            centered(graphics, Component.translatable(view.kind() == Kind.SEARCH ? "glassify.library.search_empty"
-                    : "glassify.library.empty"), a | 0xDCDCE0);
+            Component empty = Component.translatable(view.kind() == Kind.SEARCH ? "glassify.library.search_empty"
+                    : "glassify.library.empty");
+            // An empty Yandex library is usually the wrong account (the one logged in on ya.ru/device): name it.
+            if (view.kind() == Kind.LIKED && data() == YandexMusic.get() && YandexMusic.get().login() != null) {
+                empty = Component.translatable("glassify.library.empty_yandex", YandexMusic.get().login());
+            }
+            centered(graphics, empty, a | 0xDCDCE0);
             return;
         }
         graphics.enableScissor(contentLeft - 4, listTop, contentRight + 4, listBottom);
@@ -1302,8 +1308,15 @@ public class LibraryScreen extends Screen {
         }
     }
 
+    /** A message in the middle of the list, wrapped to its width. */
     private void centered(GuiGraphicsExtractor graphics, Component text, int color) {
-        UiFont.centered(graphics, font, text, (contentLeft + contentRight) / 2, (listTop + listBottom) / 2 - 4, color);
+        var lines = font.split(text, Math.max(40, contentRight - contentLeft - 40));
+        int y = (listTop + listBottom) / 2 - 4 - (lines.size() - 1) * 6;
+        for (var line : lines) {
+            graphics.text(font, line, (contentLeft + contentRight - font.width(line)) / 2, y, color,
+                    !dev.valkdz.glassify.config.GlassifyConfig.get().interFont);
+            y += 12;
+        }
     }
 
     // ---------------------------------------------------------------- scrollbar
@@ -1364,7 +1377,7 @@ public class LibraryScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+    protected boolean scaledMouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         if (view.kind() == Kind.LYRICS && lyricsPanel.scrolled(mouseX, mouseY, vertical)) {
             return true;
         }
@@ -1377,26 +1390,26 @@ public class LibraryScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+    protected boolean scaledMouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (draggingScrollbar) {
             scrollThumbTo(event.y() - dragGrabOffset);
             return true;
         }
-        return timeline.mouseDragged(event.x()) || super.mouseDragged(event, dragX, dragY);
+        return timeline.mouseDragged(event.x()) || super.scaledMouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    protected boolean scaledMouseReleased(MouseButtonEvent event) {
         if (draggingScrollbar) {
             draggingScrollbar = false;
             return true;
         }
-        return timeline.mouseReleased() || super.mouseReleased(event);
+        return timeline.mouseReleased() || super.scaledMouseReleased(event);
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (super.mouseClicked(event, doubleClick)) {
+    protected boolean scaledMouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.scaledMouseClicked(event, doubleClick)) {
             return true;
         }
         double mouseX = event.x();

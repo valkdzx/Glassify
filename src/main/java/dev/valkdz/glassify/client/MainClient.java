@@ -136,10 +136,10 @@ public class MainClient implements ClientModInitializer {
             while (previousTrack.consumeClick()) {
                 media.previous();
             }
-            media.setHudActive(config.hudEnabled && client.level != null);
+            // Watched in game even while the island is toggled off, so the expand key can still open it.
+            media.setHudActive(client.level != null);
             // Holding the expand key opens the island controls (only in game, with something playing).
-            if (expandIsland.isDown() && client.gui.screen() == null && client.level != null
-                    && config.hudEnabled && media.state() != null) {
+            if (expandIsland.isDown() && client.gui.screen() == null && client.level != null && media.state() != null) {
                 client.gui.setScreen(new IslandScreen(island, expandIsland));
             }
         });
