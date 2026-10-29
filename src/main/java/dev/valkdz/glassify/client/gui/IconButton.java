@@ -10,7 +10,8 @@ import net.minecraft.network.chat.Component;
 public class IconButton extends AbstractButton {
     private static final int COLOR_NORMAL = 0xFFFFFFFF;
     private static final int COLOR_HIGHLIGHT = 0xFF1DB954;
-    private static final int COLOR_INACTIVE = 0xFF6A6A6A;
+    /** Translucent white, so disabled icons stay visible on light glass. */
+    private static final int COLOR_INACTIVE = 0x66FFFFFF;
 
     private final Runnable action;
     private final IconSwap icon;

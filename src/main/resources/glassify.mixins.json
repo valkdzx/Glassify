@@ -10,7 +10,8 @@
     "FontTextureMixin",
     "BossHealthOverlayMixin",
     "GameRendererMixin",
-    "GuiTextShadowMixin"
+    "GuiTextShadowMixin",
+    "JadeClientProxyMixin"
   ],
   "injectors": {
     "defaultRequire": 1

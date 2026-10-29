@@ -75,6 +75,10 @@ public final class GlassifyConfig {
     public boolean pauseMiniPlayer = true;
     /** The library refreshes its lists in the background while open. */
     public boolean libraryAutoRefresh = true;
+    /** Size of the island, 0.5..2 (1 = normal). */
+    public float islandScale = 1f;
+    /** Size of the Glassify screens (player, library, settings), 0.5..1.5 (1 = normal). */
+    public float guiSize = 1f;
     /** Speed of all GUI animations, 0.5..2 (1 = normal). */
     public float animationSpeed = 1f;
     /** Showcase mode (/glassify showcase on): invented names, white covers and made-up lyrics everywhere. */

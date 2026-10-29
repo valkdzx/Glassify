@@ -115,7 +115,20 @@ public final class DynamicIsland implements HudElement {
     private long lastPlayingAt;
     private long lastFrame;
 
-    /** GUI pixels the boss bars shift down while the compact island is shown at the top centre. */
+    /** How much bigger the island is drawn than its layout (the size setting); its mouse input is scaled back. */
+    public static float scale() {
+        return Math.clamp(GlassifyConfig.get().islandScale, 0.5f, 2f);
+    }
+
+    /** The island's area in GUI pixels (left, top, right, bottom + a small gap) while shown at the top, or null. */
+    private static volatile float[] topArea;
+
+    /** Where the island is at the top of the screen, for other overlays (Jade) to move out of its way; or null. */
+    public static float[] topArea() {
+        return topArea;
+    }
+
+    /** GUI pixels the boss bars shift down while the island is shown at the top centre (it follows the expansion). */
     public static float reservedTop() {
         return reservedTop;
     }
@@ -131,11 +144,11 @@ public final class DynamicIsland implements HudElement {
     }
 
     private double mouseX() {
-        return screen != null ? screen.mouseX() : host != null ? hostMouseX : -1;
+        return (screen != null ? screen.mouseX() : host != null ? hostMouseX : -1) / scale();
     }
 
     private double mouseY() {
-        return screen != null ? screen.mouseY() : host != null ? hostMouseY : -1;
+        return (screen != null ? screen.mouseY() : host != null ? hostMouseY : -1) / scale();
     }
 
     /**
@@ -147,9 +160,9 @@ public final class DynamicIsland implements HudElement {
         hostMouseX = mouseX;
         hostMouseY = mouseY;
         long now = System.currentTimeMillis();
-        boolean inside = mouseX >= lastX - HOVER_MARGIN && mouseX < lastX + lastWidth + HOVER_MARGIN
-                && mouseY >= lastY - HOVER_MARGIN && mouseY < lastY + lastHeight + HOVER_MARGIN;
-        if (inside && visibility > 0.5f && GlassifyConfig.get().islandHoverExpand) {
+        boolean inside = mouseX() >= lastX - HOVER_MARGIN && mouseX() < lastX + lastWidth + HOVER_MARGIN
+                && mouseY() >= lastY - HOVER_MARGIN && mouseY() < lastY + lastHeight + HOVER_MARGIN;
+        if (inside && visibility > 0.5f && GlassifyConfig.get().islandHoverExpand && GlassifyConfig.get().hudEnabled) {
             hoverExpanded = true;
             leftAt = -1;
         } else if (hoverExpanded && !timeline.isDragging()) {
@@ -187,7 +200,9 @@ public final class DynamicIsland implements HudElement {
     }
 
     /** Clicks from {@link IslandScreen}; returns true when a control or the timeline was hit. */
-    public boolean click(double mouseX, double mouseY) {
+    public boolean click(double guiX, double guiY) {
+        double mouseX = guiX / scale();
+        double mouseY = guiY / scale();
         if (timelineVisible && timeline.mousePressed(mouseX, mouseY)) {
             return true;
         }
@@ -201,7 +216,7 @@ public final class DynamicIsland implements HudElement {
     }
 
     boolean drag(double mouseX) {
-        return timeline.mouseDragged(mouseX);
+        return timeline.mouseDragged(mouseX / scale());
     }
 
     /** Ends a timeline drag (also when Alt is let go mid-drag) and seeks. */
@@ -226,16 +241,18 @@ public final class DynamicIsland implements HudElement {
         controls.clear();
         timelineVisible = false;
 
-        MediaState state = GlassifyConfig.get().hudEnabled ? service.state() : null;
+        // A hidden island (toggled off) still opens while the expand key is held.
+        boolean hidden = !GlassifyConfig.get().hudEnabled;
+        MediaState state = service.state();
         if (state != null && state.playing()) {
             lastPlayingAt = now;
         }
         boolean overScreen = host != null && Minecraft.getInstance().gui.screen() == host;
-        boolean expanded = state != null && (screen != null || overScreen && hoverExpanded);
+        boolean expanded = state != null && (screen != null || !hidden && overScreen && hoverExpanded);
         // In an inventory or the chat it stays visible (also paused), so it can be hovered.
         int linger = GlassifyConfig.get().islandLingerSeconds;
         boolean recent = linger >= GlassifyConfig.ISLAND_ALWAYS || now - lastPlayingAt < linger * 1000L;
-        boolean show = state != null && (expanded || overScreen || recent);
+        boolean show = state != null && (expanded || !hidden && (overScreen || recent));
         if (state != null) {
             // Keep drawing the last track while fading out.
             shown = state;
@@ -245,9 +262,11 @@ public final class DynamicIsland implements HudElement {
         GlassifyConfig config = GlassifyConfig.get();
         IslandPosition position = IslandPosition.current();
         boolean withCover = config.islandCover;
+        float k = scale();
         reservedTop = config.bossBarShift && position == IslandPosition.TOP && shown != null
-                ? Math.max(0, config.islandOffset + COMPACT_HEIGHT + 2 - BOSS_BARS_TOP) * visibility : 0;
+                ? Math.max(0, config.islandOffset + height * k + 2 - BOSS_BARS_TOP) * visibility : 0;
         if (visibility < 0.02f || shown == null) {
+            topArea = null;
             // Start small again so the island grows in next time.
             width = COMPACT_WIDTH * 0.6f;
             height = COMPACT_HEIGHT;
@@ -261,13 +280,18 @@ public final class DynamicIsland implements HudElement {
 
         float e = clamp01((height - COMPACT_HEIGHT) / (EXPANDED_HEIGHT - COMPACT_HEIGHT));
         // Anchored to its edge or corner, so it grows away from it when expanded.
-        float x = position.x(graphics.guiWidth(), width, config.islandOffset);
-        float y = position.y(graphics.guiHeight(), height, config.islandOffset);
+        // Everything below is laid out in island units (GUI pixels / k); the offset stays in GUI pixels.
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(k, k);
+        float x = position.x(Math.round(graphics.guiWidth() / k), width, config.islandOffset / k);
+        float y = position.y(Math.round(graphics.guiHeight() / k), height, config.islandOffset / k);
         lastX = x;
         lastY = y;
         lastWidth = width;
         lastHeight = height;
-        float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        topArea = position.top() && visibility > 0.05f ? new float[]{x * k, y * k, (x + width) * k, (y + height) * k + 4} : null;
+        // Physical pixels per island unit.
+        float scale = (float) Minecraft.getInstance().getWindow().getGuiScale() * k;
         int accent = CoverArt.INSTANCE.accent();
         Font font = UiFont.get();
 
@@ -340,6 +364,7 @@ public final class DynamicIsland implements HudElement {
             extractIcons(graphics, layout, controlsAlpha);
             controls.addAll(layout);
         }
+        graphics.pose().popMatrix();
     }
 
     /** Previous, play/pause, next, centred on the bottom row. */
@@ -374,20 +399,18 @@ public final class DynamicIsland implements HudElement {
         }
     }
 
-    /** "Title • Artist" in bold, the album below it. */
+    /** The title in bold, the artists below it. */
     private void extractTitle(GuiGraphicsExtractor graphics, Font font, int textX, int top, int textRight, float alpha) {
         int maxWidth = textRight - textX;
         if (maxWidth < 20) {
             return;
         }
         String title = shown.title() != null ? shown.title() : Component.translatable("glassify.unknown_title").getString();
-        if (shown.artist() != null) {
-            title += " \u2022 " + shown.artist();
-        }
         graphics.text(font, GuiText.bold(font, title, maxWidth),
                 textX, top, withAlpha(0xFFFFFFFF, alpha), false);
-        if (shown.album() != null) {
-            graphics.text(font, GuiText.plain(font, shown.album(), maxWidth), textX, top + 12, withAlpha(CoverArt.INSTANCE.secondaryText(), alpha), false);
+        if (shown.artist() != null) {
+            graphics.text(font, GuiText.plain(font, shown.artist(), maxWidth), textX, top + 12,
+                    withAlpha(CoverArt.INSTANCE.secondaryText(), alpha), false);
         }
     }
 
