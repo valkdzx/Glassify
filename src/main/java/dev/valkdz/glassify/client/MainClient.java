@@ -81,7 +81,9 @@ public class MainClient implements ClientModInitializer {
         });
 
         DynamicIsland island = new DynamicIsland();
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "island"), island);
+        // Added once every mod has started, so the island is drawn after (above) the HUD of other mods too.
+        ClientLifecycleEvents.CLIENT_STARTED.register(client ->
+                HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "island"), island));
         // In inventories and the chat the island is drawn over the screen and expands on hover.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof AbstractContainerScreen<?> || screen instanceof ChatScreen) {

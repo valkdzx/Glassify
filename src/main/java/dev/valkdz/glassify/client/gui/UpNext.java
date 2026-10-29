@@ -17,6 +17,13 @@ import java.util.concurrent.CompletableFuture;
 public final class UpNext {
     public static final int SHOWN = 3;
     private static final long REFRESH_MS = 10_000;
+    /**
+     * Right after a track change the players are briefly out of step (the session reports the new track before the
+     * app's page does), so the queue is asked again every second for a few seconds, keeping the old list meanwhile.
+     */
+    private static final long SETTLE_MS = 4000;
+    private static final long SETTLE_REFRESH_MS = 1000;
+    private long changedAt;
 
     private volatile List<LibraryProvider.Track> tracks = List.of();
     private String key;
@@ -30,17 +37,23 @@ public final class UpNext {
         boolean changed = !Objects.equals(current, key);
         if (changed) {
             key = current;
+            changedAt = now;
         }
-        if (!loading && (changed || now - fetchedAt > REFRESH_MS)) {
+        boolean settling = now - changedAt < SETTLE_MS;
+        long interval = settling ? SETTLE_REFRESH_MS : REFRESH_MS;
+        if (!loading && (changed || now - fetchedAt > interval)) {
             CompletableFuture<List<LibraryProvider.Track>> source = source(state);
             if (source == null) {
-                tracks = List.of();
+                if (!settling) {
+                    tracks = List.of();
+                }
                 fetchedAt = now;
             } else {
                 loading = true;
                 fetchedAt = now;
                 source.whenComplete((list, error) -> {
-                    if (error == null && list != null) {
+                    // An empty answer while settling is most likely the switch itself: keep the old list until it's over.
+                    if (error == null && list != null && (!list.isEmpty() || System.currentTimeMillis() - changedAt >= SETTLE_MS)) {
                         tracks = list.subList(0, Math.min(SHOWN, list.size()));
                     }
                     loading = false;
