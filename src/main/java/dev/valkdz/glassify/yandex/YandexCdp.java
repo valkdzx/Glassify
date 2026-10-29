@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.Workers;
 import dev.valkdz.glassify.library.Http;
+import dev.valkdz.glassify.library.LibraryProvider;
 import dev.valkdz.glassify.media.MediaState;
 
 import java.io.File;
@@ -81,6 +82,38 @@ public final class YandexCdp {
               b.click();
               return true;
             })(%s, %%s)""".formatted(BAR_JS);
+
+    /**
+     * The next tracks of the app's queue, in play order (shuffled order when shuffled). The playback controller is
+     * found through the React context of the player bar; its queue entries carry the same track JSON as the API.
+     */
+    private static final String QUEUE_JS = """
+            ((count) => {
+              const el = document.querySelector('[data-test-id=NEXT_TRACK_BUTTON]');
+              if (!el) return '[]';
+              const key = Object.keys(el).find(k => k.startsWith('__reactFiber'));
+              let f = el[key], pc = null;
+              for (let d = 0; f && d < 30 && !pc; d++, f = f.return) {
+                for (let c = f.dependencies && f.dependencies.firstContext; c; c = c.next) {
+                  if (c.memoizedValue && c.memoizedValue.playbackController) pc = c.memoizedValue.playbackController;
+                }
+              }
+              const playback = pc && pc.activePlayback && pc.activePlayback.value;
+              const q = playback && playback.state && playback.state.queueState;
+              if (!q) return '[]';
+              const unwrap = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
+              const list = unwrap(q.entityList) || [], order = unwrap(q.order) || [], index = unwrap(q.index);
+              const at = order.indexOf(index);
+              const out = [];
+              for (let i = at + 1; at >= 0 && i < order.length && out.length < count; i++) {
+                const entry = list[order[i]];
+                const meta = entry && entry.entity && entry.entity.data && entry.entity.data.meta;
+                if (meta) out.push({id: meta.id, title: meta.title, durationMs: meta.durationMs, coverUri: meta.coverUri,
+                  artists: (meta.artists || []).map(a => ({id: a.id, name: a.name})),
+                  albums: (meta.albums || []).slice(0, 1).map(a => ({id: a.id, title: a.title, coverUri: a.coverUri, artists: []}))});
+              }
+              return JSON.stringify(out);
+            })(%d)""";
 
     /** So a fallback hotkey isn't typed into the search box. */
     private static final String BLUR_JS = "(() => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur(); })()";
@@ -172,9 +205,20 @@ public final class YandexCdp {
         return current != null ? current.liked() : null;
     }
 
-    /** The upcoming tracks of the app's queue (filled in once the app's queue is read; see {@link UpNext}). */
-    public CompletableFuture<List<dev.valkdz.glassify.library.LibraryProvider.Track>> queue() {
-        return CompletableFuture.completedFuture(List.of());
+    /** The next {@code count} tracks of the app's queue (empty when it can't be read, e.g. before anything plays). */
+    public CompletableFuture<List<LibraryProvider.Track>> queue(int count) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                JsonElement value = evaluate(QUEUE_JS.formatted(count));
+                if (value == null || !value.isJsonPrimitive()) {
+                    return List.<LibraryProvider.Track>of();
+                }
+                return YandexMusic.parseTracks(JsonParser.parseString(value.getAsString()).getAsJsonArray());
+            } catch (Exception e) {
+                Glassify.LOGGER.debug("Could not read the Yandex Music queue", e);
+                return List.<LibraryProvider.Track>of();
+            }
+        }, Workers.IO);
     }
 
     public void next() {

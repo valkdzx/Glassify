@@ -55,7 +55,7 @@ public final class UpNext {
             return null;
         }
         if (YandexCdp.get().controls(state)) {
-            return YandexCdp.get().queue();
+            return YandexCdp.get().queue(SHOWN);
         }
         if ("spotify".equals(GlassifyConfig.get().sourceApp) && SpotifyLibrary.get().isLoggedIn()) {
             return SpotifyLibrary.get().queue();
