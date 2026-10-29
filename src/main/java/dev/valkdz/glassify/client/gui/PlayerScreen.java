@@ -72,6 +72,18 @@ public class PlayerScreen extends ScaledScreen {
     /** Spotify track behind the current Windows media track, for the heart; looked up when the track changes. */
 
     private final ScreenAnimation animation = new ScreenAnimation();
+    private final TrackLine titleLine = new TrackLine(true);
+    private final TrackLine artistLine = new TrackLine(false);
+    private final TrackLine albumLine = new TrackLine(false);
+    /** "Up next": the following tracks in a small glass panel under the player. */
+    private final UpNext upNext = new UpNext();
+    private float upNextAlpha;
+    private int upNextCount;
+    private long upNextFrame;
+    private static final int UP_NEXT_GAP = 8;
+    private static final int UP_NEXT_HEADER = 22;
+    private static final int UP_NEXT_ROW = 20;
+    private static final int UP_NEXT_COVER = 16;
     /** The animation's alpha for this frame. */
     private float alpha = 1;
 
@@ -275,7 +287,61 @@ public class PlayerScreen extends ScaledScreen {
                     PANEL_RADIUS, alpha * (1 - lyricsSlide.value()));
             graphics.pose().popMatrix();
         }
+        // Up next fades in under the player once the queue is known (and keeps its size while fading out).
+        List<LibraryProvider.Track> next = upNext.tracks(service.state());
+        long now = System.nanoTime();
+        float dt = upNextFrame == 0 ? 0 : Math.min(0.1f, (now - upNextFrame) / 1e9f);
+        upNextFrame = now;
+        if (!next.isEmpty()) {
+            upNextCount = next.size();
+        }
+        upNextAlpha = Anim.approach(upNextAlpha, next.isEmpty() ? 0 : 1, dt, 10);
+        if (upNextAlpha > 0.01f && upNextCount > 0) {
+            IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, upNextTop(), PANEL_WIDTH, upNextHeight(),
+                    PANEL_RADIUS, alpha * upNextAlpha);
+        }
         endTransform(graphics);
+    }
+
+    private int upNextTop() {
+        return top + PANEL_HEIGHT + UP_NEXT_GAP;
+    }
+
+    private int upNextHeight() {
+        return UP_NEXT_HEADER + upNextCount * UP_NEXT_ROW + 4;
+    }
+
+    /** "Up next" and the following tracks: cover, title in bold, artists after it. */
+    private void extractUpNext(GuiGraphicsExtractor graphics) {
+        float a = alpha * upNextAlpha;
+        List<LibraryProvider.Track> next = upNext.tracks(service.state());
+        if (a < 0.02f || next.isEmpty()) {
+            return;
+        }
+        int panelTop = upNextTop();
+        int x = left + PADDING;
+        graphics.text(font, UiFont.bold(Component.translatable("glassify.player.up_next")), x, panelTop + 8,
+                Anim.withAlpha(0xFFFFFFFF, a), false);
+        int textX = x + UP_NEXT_COVER + 8;
+        int textWidth = left + PANEL_WIDTH - PADDING - textX;
+        for (int i = 0; i < next.size(); i++) {
+            LibraryProvider.Track track = next.get(i);
+            int rowTop = panelTop + UP_NEXT_HEADER + i * UP_NEXT_ROW;
+            Identifier cover = track.coverUrl() != null ? RemoteImages.INSTANCE.get(track.coverUrl()) : null;
+            if (cover != null) {
+                IslandRendering.roundedTexture(graphics, cover, x, rowTop, UP_NEXT_COVER, Anim.withAlpha(0xFFFFFFFF, a));
+            } else {
+                IslandRendering.shape(graphics, IslandRendering.SOLID, x, rowTop, UP_NEXT_COVER, UP_NEXT_COVER,
+                        Anim.withAlpha(0xFF2A2A2E, a));
+            }
+            Component title = GuiText.bold(font, track.title() != null ? track.title() : "?", textWidth);
+            int titleWidth = font.width(title);
+            graphics.text(font, title, textX, rowTop + 4, Anim.withAlpha(0xFFFFFFFF, a), false);
+            if (track.artists() != null && !track.artists().isEmpty() && titleWidth + 12 < textWidth) {
+                graphics.text(font, GuiText.plain(font, "  " + track.artists(), textWidth - titleWidth), textX + titleWidth,
+                        rowTop + 4, Anim.withAlpha(CoverArt.INSTANCE.secondaryText(), a), false);
+            }
+        }
     }
 
     @Override
@@ -288,6 +354,7 @@ public class PlayerScreen extends ScaledScreen {
                     lyricsAlpha());
         }
         extractStatusLine(graphics);
+        extractUpNext(graphics);
         endTransform(graphics);
     }
 
@@ -314,13 +381,11 @@ public class PlayerScreen extends ScaledScreen {
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
         // The first two lines stop short of the icons in the corner (lyrics, like, library, settings).
         int besideGear = infoWidth - 4 * GEAR_SIZE - 16;
-        graphics.text(font, GuiText.bold(font, title, besideGear), infoX, textY, fade(COLOR_WHITE), false);
-        if (state.artist() != null) {
-            graphics.text(font, GuiText.plain(font, state.artist(), besideGear), infoX, textY + 12, fade(CoverArt.INSTANCE.secondaryText()), false);
-        }
-        if (state.album() != null) {
-            graphics.text(font, GuiText.plain(font, state.album(), infoWidth), infoX, textY + 24, fade(CoverArt.INSTANCE.secondaryText() & 0xFFFFFF | 0xB0000000), false);
-        }
+        // Each line slides over to the new track and scrolls when it's too long to fit.
+        titleLine.draw(graphics, font, title, infoX, textY, besideGear, fade(COLOR_WHITE));
+        artistLine.draw(graphics, font, state.artist(), infoX, textY + 12, besideGear, fade(CoverArt.INSTANCE.secondaryText()));
+        albumLine.draw(graphics, font, state.album(), infoX, textY + 24, infoWidth,
+                fade(CoverArt.INSTANCE.secondaryText() & 0xFFFFFF | 0xB0000000));
 
         extractTimeline(graphics, state, mouseX, mouseY);
     }

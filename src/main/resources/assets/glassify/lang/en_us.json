@@ -143,5 +143,14 @@
   "glassify.yandex.full_control": "Full Yandex Music control",
   "glassify.yandex.full_control.tooltip": "Restarts Yandex Music with its debug port so next, shuffle, repeat and like work",
   "glassify.yandex.restart.title": "Restart Yandex Music?",
-  "glassify.yandex.restart.message": "The app closes and opens again with its debug port (only reachable from this computer). The music stops for a few seconds."
+  "glassify.yandex.restart.message": "The app closes and opens again with its debug port (only reachable from this computer). The music stops for a few seconds.",
+  "glassify.yandex.status.on": "Yandex Music: full control on",
+  "glassify.yandex.status.off": "Yandex Music: turn on full control",
+  "glassify.yandex.status.restarting": "Yandex Music: restarting…",
+  "glassify.yandex.status.closed": "Yandex Music isn't running",
+  "key.glassify.like": "Like",
+  "key.glassify.shuffle": "Shuffle",
+  "key.glassify.repeat": "Repeat",
+  "glassify.player.up_next": "Up next",
+  "glassify.settings.up_next": "Up next"
 }

@@ -72,6 +72,31 @@ public final class LikeController {
         });
     }
 
+    /**
+     * The like key: works without the player open, so for Spotify the playing track is looked up first.
+     * Yandex Music (over its debug port) presses its own like button.
+     */
+    public void toggleFromKey() {
+        if (yandex()) {
+            YandexCdp.get().toggleLike();
+            return;
+        }
+        if (!available()) {
+            return;
+        }
+        SpotifyLibrary spotify = SpotifyLibrary.get();
+        spotify.currentTrack().thenCompose(playing -> playing == null ? CompletableFuture.completedFuture(null)
+                : spotify.isLiked(playing).thenCompose(isLiked -> {
+                    track = playing;
+                    liked = !isLiked;
+                    return spotify.setLiked(playing, !isLiked);
+                })).whenComplete((ignored, failure) -> {
+                    if (failure != null) {
+                        Glassify.LOGGER.warn("Could not change the like from the key", failure);
+                    }
+                });
+    }
+
     /** Likes or unlikes right away and reverts if Spotify refuses. */
     public void toggle() {
         if (yandex()) {

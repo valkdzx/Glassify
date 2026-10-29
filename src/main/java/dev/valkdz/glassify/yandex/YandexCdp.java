@@ -109,9 +109,14 @@ public final class YandexCdp {
         return instance;
     }
 
+    /** The desktop app with a debug port only exists on Windows. */
+    public static boolean supported() {
+        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+    }
+
     /** Polls the app while wanted (the game is watching the player); Windows only. */
     public synchronized void setWanted(boolean wanted) {
-        wanted = wanted && System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        wanted = wanted && supported();
         if (this.wanted == wanted) {
             return;
         }
@@ -165,6 +170,11 @@ public final class YandexCdp {
     public Boolean liked() {
         Bar current = bar;
         return current != null ? current.liked() : null;
+    }
+
+    /** The upcoming tracks of the app's queue (filled in once the app's queue is read; see {@link UpNext}). */
+    public CompletableFuture<List<dev.valkdz.glassify.library.LibraryProvider.Track>> queue() {
+        return CompletableFuture.completedFuture(List.of());
     }
 
     public void next() {

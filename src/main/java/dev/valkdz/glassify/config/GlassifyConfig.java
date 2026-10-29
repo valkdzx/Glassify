@@ -71,6 +71,8 @@ public final class GlassifyConfig {
     public boolean nowPlayingToast = true;
     /** How long the toast stays, in seconds. */
     public int toastSeconds = 3;
+    /** The "Up next" list under the player (Spotify, or Yandex Music over its debug port). */
+    public boolean upNext = true;
     /** The mini player in the pause menu. */
     public boolean pauseMiniPlayer = true;
     /** The library refreshes its lists in the background while open. */

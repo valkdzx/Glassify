@@ -9,6 +9,7 @@ import dev.valkdz.glassify.client.gui.IconSwap;
 import dev.valkdz.glassify.client.gui.Timeline;
 import dev.valkdz.glassify.client.gui.Icon;
 import dev.valkdz.glassify.client.gui.LyricLine;
+import dev.valkdz.glassify.client.gui.TrackLine;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.MediaService;
@@ -88,6 +89,11 @@ public final class DynamicIsland implements HudElement {
     private static final long COLLAPSE_DELAY_MS = 250;
 
     private final List<Control> controls = new ArrayList<>();
+    /** When the volume was last changed by scrolling (the percent popup shows for a moment after). */
+    private long volumeShownAt;
+    private static final long VOLUME_POPUP_MS = 1200;
+    private static final int VOLUME_POPUP_WIDTH = 50;
+    private static final int VOLUME_POPUP_HEIGHT = 14;
     /** An inventory or the chat the island is drawn over, with the mouse position it reported. */
     private Screen host;
     private double hostMouseX = -1;
@@ -104,6 +110,8 @@ public final class DynamicIsland implements HudElement {
     /** The Alt overlay while it is open: the island is expanded and takes mouse input through it. */
     private IslandScreen screen;
     private final LyricLine lyric = new LyricLine();
+    private final TrackLine titleLine = new TrackLine(true);
+    private final TrackLine artistLine = new TrackLine(false);
     private final IconSwap playIcon = new IconSwap(Icon.PLAY);
     private final HoverAnimation[] controlHover = {new HoverAnimation(), new HoverAnimation(), new HoverAnimation()};
 
@@ -197,6 +205,27 @@ public final class DynamicIsland implements HudElement {
 
     public boolean hostRelease() {
         return host != null && release();
+    }
+
+    /** Scrolling over the island in the inventory / chat changes the volume; true when it was over the island. */
+    public boolean hostScroll(double mouseX, double mouseY, double amount) {
+        return host != null && scroll(mouseX, mouseY, amount);
+    }
+
+    /** Scrolling over the shown island changes the player's volume in 5% steps, with a short percent popup. */
+    boolean scroll(double guiX, double guiY, double amount) {
+        double mouseX = guiX / scale();
+        double mouseY = guiY / scale();
+        boolean inside = mouseX >= lastX - HOVER_MARGIN && mouseX < lastX + lastWidth + HOVER_MARGIN
+                && mouseY >= lastY - HOVER_MARGIN && mouseY < lastY + lastHeight + HOVER_MARGIN;
+        MediaState state = MediaService.get().state();
+        if (!inside || visibility < 0.5f || amount == 0 || state == null || !state.hasVolume()) {
+            return false;
+        }
+        int volume = Math.clamp(Math.round(state.volume() / 5f) * 5 + (amount > 0 ? 5 : -5), 0, 100);
+        MediaService.get().setVolume(volume);
+        volumeShownAt = System.currentTimeMillis();
+        return true;
     }
 
     /** Clicks from {@link IslandScreen}; returns true when a control or the timeline was hit. */
@@ -364,7 +393,25 @@ public final class DynamicIsland implements HudElement {
             extractIcons(graphics, layout, controlsAlpha);
             controls.addAll(layout);
         }
+        drawVolumePopup(graphics, font, x, y, position.top(), now);
         graphics.pose().popMatrix();
+    }
+
+    /** A small glass pill with the volume next to the island (below it at the top), fading out after scrolling. */
+    private void drawVolumePopup(GuiGraphicsExtractor graphics, Font font, float x, float y, boolean top, long now) {
+        long age = now - volumeShownAt;
+        if (age > VOLUME_POPUP_MS || shown == null || !shown.hasVolume()) {
+            return;
+        }
+        float alpha = visibility * clamp01((VOLUME_POPUP_MS - age) / 250f) * clamp01(age / 80f + 0.3f);
+        int left = Math.round(x + (width - VOLUME_POPUP_WIDTH) / 2f);
+        int popupTop = Math.round(top ? y + height + 4 : y - VOLUME_POPUP_HEIGHT - 4);
+        IslandRendering.glassGui(graphics, IslandRendering.Glass.ISLAND, left, popupTop, VOLUME_POPUP_WIDTH,
+                VOLUME_POPUP_HEIGHT, VOLUME_POPUP_HEIGHT / 2f, alpha);
+        int color = withAlpha(0xFFFFFFFF, alpha);
+        Icon.VOLUME.draw(graphics, left + 5, popupTop + 3, 8, color);
+        String text = MediaService.get().state() != null ? MediaService.get().state().volume() + "%" : "";
+        graphics.text(font, text, left + 16, popupTop + 3, color, false);
     }
 
     /** Previous, play/pause, next, centred on the bottom row. */
@@ -406,12 +453,9 @@ public final class DynamicIsland implements HudElement {
             return;
         }
         String title = shown.title() != null ? shown.title() : Component.translatable("glassify.unknown_title").getString();
-        graphics.text(font, GuiText.bold(font, title, maxWidth),
-                textX, top, withAlpha(0xFFFFFFFF, alpha), false);
-        if (shown.artist() != null) {
-            graphics.text(font, GuiText.plain(font, shown.artist(), maxWidth), textX, top + 12,
-                    withAlpha(CoverArt.INSTANCE.secondaryText(), alpha), false);
-        }
+        titleLine.draw(graphics, font, title, textX, top, maxWidth, withAlpha(0xFFFFFFFF, alpha));
+        artistLine.draw(graphics, font, shown.artist(), textX, top + 12, maxWidth,
+                withAlpha(CoverArt.INSTANCE.secondaryText(), alpha));
     }
 
     private void updateBars(float[] spectrum, float peak, boolean playing, int count, float dt, long now) {

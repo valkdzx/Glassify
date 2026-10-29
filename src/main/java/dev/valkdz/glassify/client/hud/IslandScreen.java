@@ -90,6 +90,11 @@ public final class IslandScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        return island.scroll(mouseX, mouseY, vertical);
+    }
+
+    @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         return island.release();
     }
