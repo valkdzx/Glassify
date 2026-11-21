@@ -34,13 +34,14 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Spotify Authorization Code flow with PKCE (no client secret in the mod). The browser redirect is caught by a
- * one-shot listener on 127.0.0.1:8888; tokens live in config/glassify-spotify.json and refresh themselves.
+ * Spotify login. With only a Client ID it uses the Authorization Code flow with PKCE (no secret); when the user set
+ * their app's Client Secret it uses the classic Authorization Code flow with HTTP Basic client authentication.
+ * The browser redirect is caught by a one-shot listener on 127.0.0.1 (port from the config, 8888 by default);
+ * tokens live in config/glassify-spotify.json and refresh themselves.
  */
 public final class SpotifyAuth {
     private static final String AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
     private static final String TOKEN_URL = "https://accounts.spotify.com/api/token";
-    private static final String REDIRECT_URI = "http://127.0.0.1:8888/callback";
     /** Needed to like tracks; logins from before it was requested lack it and have to log in again. */
     private static final String LIBRARY_MODIFY = "user-library-modify";
     private static final String SCOPES = "user-library-read " + LIBRARY_MODIFY + " playlist-read-private playlist-read-collaborative "
@@ -59,6 +60,8 @@ public final class SpotifyAuth {
         long expiresAt;
         /** Scopes Spotify granted, space separated. */
         String scope;
+        /** The app that issued these tokens; null in files written before custom apps (taken as the current one). */
+        String clientId;
     }
 
     private volatile Tokens tokens;
@@ -78,6 +81,7 @@ public final class SpotifyAuth {
     public boolean isLoggedIn() {
         Tokens current = tokens;
         return current != null && current.refreshToken != null && current.scope != null
+                && (current.clientId == null || current.clientId.equals(clientId()))
                 && java.util.Arrays.asList(current.scope.split(" ")).contains(LIBRARY_MODIFY);
     }
 
@@ -95,7 +99,6 @@ public final class SpotifyAuth {
             Map<String, String> form = new LinkedHashMap<>();
             form.put("grant_type", "refresh_token");
             form.put("refresh_token", current.refreshToken);
-            form.put("client_id", clientId());
             requestToken(form, current.refreshToken);
         }
         return tokens.accessToken;
@@ -121,24 +124,32 @@ public final class SpotifyAuth {
         cancelLogin();
         String clientId = clientId();
         if (clientId.isBlank()) {
-            throw new IOException("Set spotifyClientId in config/glassify.json");
+            throw new IOException("Set the Spotify Client ID in Glassify settings");
         }
         ServerSocket socket = new ServerSocket();
         socket.setReuseAddress(true);
-        socket.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 8888));
+        try {
+            socket.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), redirectPort()));
+        } catch (IOException e) {
+            socket.close();
+            throw new IOException("Port " + redirectPort() + " is busy: pick another redirect port in Glassify settings", e);
+        }
         socket.setSoTimeout(1000);
         server = socket;
 
-        String verifier = randomUrlSafe(48);
+        // With a secret the classic flow is used, so no PKCE verifier is sent.
+        String verifier = hasSecret() ? null : randomUrlSafe(48);
         String state = randomUrlSafe(16);
         Map<String, String> query = new LinkedHashMap<>();
         query.put("client_id", clientId);
         query.put("response_type", "code");
-        query.put("redirect_uri", REDIRECT_URI);
+        query.put("redirect_uri", redirectUri());
         query.put("scope", SCOPES);
         query.put("state", state);
-        query.put("code_challenge_method", "S256");
-        query.put("code_challenge", challenge(verifier));
+        if (verifier != null) {
+            query.put("code_challenge_method", "S256");
+            query.put("code_challenge", challenge(verifier));
+        }
         String url = AUTHORIZE_URL + "?" + form(query);
 
         CompletableFuture<Void> result = new CompletableFuture<>();
@@ -211,9 +222,10 @@ public final class SpotifyAuth {
         Map<String, String> form = new LinkedHashMap<>();
         form.put("grant_type", "authorization_code");
         form.put("code", query.get("code"));
-        form.put("redirect_uri", REDIRECT_URI);
-        form.put("client_id", clientId());
-        form.put("code_verifier", verifier);
+        form.put("redirect_uri", redirectUri());
+        if (verifier != null) {
+            form.put("code_verifier", verifier);
+        }
         try {
             requestToken(form, null);
             respond(client, 200, page(true));
@@ -225,7 +237,17 @@ public final class SpotifyAuth {
     }
 
     private synchronized void requestToken(Map<String, String> form, String previousRefresh) throws IOException {
-        Http.Response response = Http.request("POST", TOKEN_URL, Map.of(), form(form));
+        Map<String, String> headers;
+        if (hasSecret()) {
+            // Confidential client: the app authenticates with its id and secret instead of a PKCE verifier.
+            String credentials = clientId() + ":" + clientSecret();
+            headers = Map.of("Authorization", "Basic "
+                    + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8)));
+        } else {
+            headers = Map.of();
+            form.put("client_id", clientId());
+        }
+        Http.Response response = Http.request("POST", TOKEN_URL, headers, form(form));
         if (response.status() != 200) {
             if (response.status() == 400 && previousRefresh != null) {
                 logout();
@@ -238,6 +260,7 @@ public final class SpotifyAuth {
         updated.refreshToken = json.has("refresh_token") ? json.get("refresh_token").getAsString() : previousRefresh;
         Tokens previous = tokens;
         updated.scope = json.has("scope") ? json.get("scope").getAsString() : previous != null ? previous.scope : null;
+        updated.clientId = clientId();
         long expiresIn = json.has("expires_in") ? json.get("expires_in").getAsLong() : 3600;
         updated.expiresAt = System.currentTimeMillis() + Math.max(60, expiresIn - 60) * 1000;
         tokens = updated;
@@ -251,7 +274,26 @@ public final class SpotifyAuth {
 
     private static String clientId() {
         String id = GlassifyConfig.get().spotifyClientId;
-        return id == null ? "" : id.trim();
+        return id == null || id.isBlank() ? GlassifyConfig.DEFAULT_SPOTIFY_CLIENT_ID : id.trim();
+    }
+
+    private static String clientSecret() {
+        String secret = GlassifyConfig.get().spotifyClientSecret;
+        return secret == null ? "" : secret.trim();
+    }
+
+    /** The built-in app has no secret here; a secret only means something with the user's own Client ID. */
+    private static boolean hasSecret() {
+        return !clientSecret().isEmpty() && !GlassifyConfig.DEFAULT_SPOTIFY_CLIENT_ID.equals(clientId());
+    }
+
+    private static int redirectPort() {
+        return GlassifyConfig.get().spotifyRedirectPort;
+    }
+
+    /** What to add as a Redirect URI in the Spotify app; it must match exactly. */
+    public static String redirectUri() {
+        return "http://127.0.0.1:" + redirectPort() + "/callback";
     }
 
     private static String challenge(String verifier) {

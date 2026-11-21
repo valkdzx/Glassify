@@ -3,9 +3,12 @@ package dev.valkdz.glassify.client.hud;
 import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
 import dev.valkdz.glassify.client.util.Anim;
+import dev.valkdz.glassify.client.gui.CoverArt;
 import dev.valkdz.glassify.client.gui.RemoteImages;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
+import dev.valkdz.glassify.media.MediaService;
+import dev.valkdz.glassify.media.MediaState;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
@@ -15,9 +18,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
+import java.util.Objects;
+
 /**
  * Glass "Now playing" notification that slides out from under the island when a track is started
- * from the library, then slides back after a few seconds.
+ * from the library (or, with the option on, whenever the playing track changes), then slides back.
  */
 public final class NowPlayingToast implements HudElement {
     private static final long SLIDE_MS = 260;
@@ -28,6 +33,8 @@ public final class NowPlayingToast implements HudElement {
     private static String title;
     private static String coverUrl;
     private static long shownAt = -1;
+    /** The track {@link #follow} saw last. */
+    private static String followedKey;
 
     /** Call on the render thread (or via Minecraft.execute). */
     public static void show(String trackTitle, String trackCover) {
@@ -37,6 +44,24 @@ public final class NowPlayingToast implements HudElement {
         title = trackTitle;
         coverUrl = trackCover;
         shownAt = System.currentTimeMillis();
+    }
+
+    /** Call every client tick: with "toast on track change" on, announces each new playing track. */
+    public static void follow(MediaState state) {
+        String key = state != null ? state.key() : null;
+        if (Objects.equals(key, followedKey)) {
+            return;
+        }
+        followedKey = key;
+        if (key == null || !state.playing() || state.title() == null || !GlassifyConfig.get().toastOnTrackChange) {
+            return;
+        }
+        // A track started from the library already got its toast (with the library's cover).
+        if (shownAt >= 0 && state.title().equalsIgnoreCase(title) && System.currentTimeMillis() - shownAt < 5000) {
+            return;
+        }
+        // No cover URL: the toast draws the media session's own cover.
+        show(state.title(), null);
     }
 
     @Override
@@ -87,7 +112,8 @@ public final class NowPlayingToast implements HudElement {
         int coverX = Math.round(x + 6);
         int coverY = Math.round(y + (HEIGHT - COVER) / 2f);
         int a = Math.round(255 * alpha) << 24;
-        Identifier cover = RemoteImages.INSTANCE.get(coverUrl);
+        Identifier cover = coverUrl != null ? RemoteImages.INSTANCE.get(coverUrl)
+                : CoverArt.INSTANCE.current(MediaService.get().thumbnail());
         if (cover != null) {
             IslandRendering.roundedTexture(graphics, cover, coverX, coverY, COVER, a | 0xFFFFFF);
         } else {

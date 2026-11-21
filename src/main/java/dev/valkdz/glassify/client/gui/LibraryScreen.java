@@ -401,6 +401,13 @@ public class LibraryScreen extends ScaledScreen {
             addRenderableWidget(new GlassTextButton(x, y, buttonWidth, 20,
                     Component.translatable(provider instanceof SpotifyLibrary ? "glassify.library.login_spotify" : "glassify.library.login"),
                     b -> startLogin()));
+            if (provider instanceof SpotifyLibrary) {
+                // Logging in needs a Spotify app the account is allowed into: the guide sets up the user's own.
+                int guideWidth = 200;
+                addRenderableWidget(new GlassTextButton(left + (panelWidth - guideWidth) / 2, y + 26, guideWidth, 20,
+                        Component.translatable("glassify.guide.library_button"),
+                        b -> minecraft.gui.setScreen(new SpotifyGuideScreen(this))));
+            }
             return;
         }
         String openUrl = url;
