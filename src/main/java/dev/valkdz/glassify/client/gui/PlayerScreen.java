@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.valkdz.glassify.client.MainClient;
 import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
@@ -67,6 +68,9 @@ public class PlayerScreen extends ScaledScreen {
     private IconButton repeatButton;
     private GlassSlider volumeSlider;
     private IconButton likeButton;
+    private IconButton lyricsButton;
+    private int lyricsIconX;
+    private int likeIconX;
     /** Offered while Yandex Music runs without its debug port: restarts it so next, shuffle and repeat work. */
     private GlassTextButton yandexControlButton;
     /** Spotify track behind the current Windows media track, for the heart; looked up when the track changes. */
@@ -127,8 +131,12 @@ public class PlayerScreen extends ScaledScreen {
                 v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
         // The heart saves the playing track to Spotify's liked songs (when logged in to the Spotify library).
         // Shows or hides the lyrics panel on the right.
+        int settingsX = left + PANEL_WIDTH - PADDING - GEAR_SIZE;
+        int libraryX = settingsX - GEAR_SIZE - BUTTON_GAP;
+        likeIconX = libraryX - GEAR_SIZE - BUTTON_GAP;
+        lyricsIconX = likeIconX - GEAR_SIZE - 4;
         if (GlassifyConfig.get().showLyrics) {
-            IconButton lyricsButton = addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 4 * GEAR_SIZE - 12,
+            lyricsButton = addRenderableWidget(new IconButton(lyricsIconX,
                     top + PADDING - 2, GEAR_SIZE, Icon.LYRICS, Component.translatable("glassify.library.lyrics"), () -> {
                         GlassifyConfig.get().lyricsPanel = !GlassifyConfig.get().lyricsPanel;
                         GlassifyConfig.get().save();
@@ -146,13 +154,13 @@ public class PlayerScreen extends ScaledScreen {
         yandexControlButton = addRenderableWidget(new GlassTextButton(left + (PANEL_WIDTH - 230) / 2, top + PANEL_HEIGHT + 8,
                 230, 20, Component.translatable("glassify.yandex.full_control"), button -> confirmYandexRestart()));
         yandexControlButton.setTooltip(Tooltip.create(Component.translatable("glassify.yandex.full_control.tooltip")));
-        likeButton = addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 3 * GEAR_SIZE - 8, top + PADDING - 2, GEAR_SIZE,
+        likeButton = addRenderableWidget(new IconButton(likeIconX, top + PADDING - 2, GEAR_SIZE,
                 Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle).popOnPress());
         // The list icon opens the library, the gear all settings.
-        addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - 2 * GEAR_SIZE - 4, top + PADDING - 2, GEAR_SIZE,
+        addRenderableWidget(new IconButton(libraryX, top + PADDING - 2, GEAR_SIZE,
                 Icon.LIBRARY, Component.translatable("glassify.library.title"),
                 () -> minecraft.gui.setScreen(new LibraryScreen(this))));
-        addRenderableWidget(new IconButton(left + PANEL_WIDTH - PADDING - GEAR_SIZE, top + PADDING - 2, GEAR_SIZE,
+        addRenderableWidget(new IconButton(settingsX, top + PADDING - 2, GEAR_SIZE,
                 Icon.SETTINGS, Component.translatable("glassify.settings.title"),
                 () -> minecraft.gui.setScreen(new SettingsScreen(this))));
         updateWidgets();
@@ -258,6 +266,10 @@ public class PlayerScreen extends ScaledScreen {
         repeatButton.setTooltip(has && !repeatButton.active ? unsupported : null);
 
         LikeController.INSTANCE.update(likeButton, state);
+        if (lyricsButton != null) {
+            // With no heart button, slide the microphone into its vacant slot to keep the header compact.
+            lyricsButton.setX(likeButton.visible ? lyricsIconX : likeIconX);
+        }
         yandexControlButton.visible = followsYandex() && YandexCdp.get().canOfferRestart();
         volumeSlider.active = has && state.hasVolume();
         if (has && state.hasVolume() && !volumeSlider.isDragging()) {
@@ -424,10 +436,10 @@ public class PlayerScreen extends ScaledScreen {
 
     @Override
     protected boolean scaledMouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && timeline.mousePressed(event.x(), event.y())) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && timeline.mousePressed(event.x(), event.y())) {
             return true;
         }
-        if (event.button() == 0 && lyricsShown && lyricsPanel.click(event.x(), event.y(), service.state())) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && lyricsShown && lyricsPanel.click(event.x(), event.y(), service.state())) {
             return true;
         }
         return super.scaledMouseClicked(event, doubleClick);

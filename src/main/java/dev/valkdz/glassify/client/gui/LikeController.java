@@ -8,6 +8,7 @@ import dev.valkdz.glassify.media.MediaState;
 import dev.valkdz.glassify.yandex.YandexCdp;
 import dev.valkdz.glassify.spotify.SpotifyLibrary;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
@@ -26,7 +27,22 @@ public final class LikeController {
     }
 
     public static boolean available() {
-        return SpotifyLibrary.get().isLoggedIn() && "spotify".equals(GlassifyConfig.get().sourceApp) || yandex();
+        return SpotifyLibrary.get().isLoggedIn() && spotifySource() || yandex();
+    }
+
+    /**
+     * The source can be "spotify", "any" or an app id like "spotify.exe"; another app (Yandex Music, a browser)
+     * never plays a Spotify track, so the heart would like whatever Spotify happens to have loaded.
+     */
+    private static boolean spotifySource() {
+        String source = GlassifyConfig.get().sourceApp;
+        return source == null || source.isEmpty() || source.toLowerCase(Locale.ROOT).contains("spotify");
+    }
+
+    /** With "any" source the playing session may be another app: only trust Spotify's track when the titles agree. */
+    private static boolean sameTrack(LibraryProvider.Track track, MediaState state) {
+        return track != null && state != null && track.title() != null && state.title() != null
+                && track.title().strip().equalsIgnoreCase(state.title().strip());
     }
 
     /** The Yandex Music app over its debug port: its own like button is used. */
@@ -60,7 +76,7 @@ public final class LikeController {
         // Windows media gives no Spotify id: ask Spotify what it is playing, then whether that is liked.
         SpotifyLibrary spotify = SpotifyLibrary.get();
         spotify.currentTrack().thenCompose(playing -> {
-            if (playing == null) {
+            if (!sameTrack(playing, state)) {
                 return CompletableFuture.completedFuture(false);
             }
             track = playing;
@@ -85,7 +101,8 @@ public final class LikeController {
             return;
         }
         SpotifyLibrary spotify = SpotifyLibrary.get();
-        spotify.currentTrack().thenCompose(playing -> playing == null ? CompletableFuture.completedFuture(null)
+        MediaState state = MediaService.get().state();
+        spotify.currentTrack().thenCompose(playing -> !sameTrack(playing, state) ? CompletableFuture.completedFuture(null)
                 : spotify.isLiked(playing).thenCompose(isLiked -> {
                     track = playing;
                     liked = !isLiked;

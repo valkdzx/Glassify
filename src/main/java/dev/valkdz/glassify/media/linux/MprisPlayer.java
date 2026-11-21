@@ -9,6 +9,10 @@ import org.freedesktop.dbus.interfaces.DBusInterface;
 public interface MprisPlayer extends DBusInterface {
     void PlayPause();
 
+    void Play();
+
+    void Pause();
+
     void Next();
 
     void Previous();

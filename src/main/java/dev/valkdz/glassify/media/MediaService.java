@@ -14,6 +14,7 @@ import net.minecraft.util.Util;
 import java.util.Objects;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Glue between the GUI and the system media bridge (Windows, Linux or macOS). Commands update the shown state right away
@@ -46,6 +47,9 @@ public final class MediaService {
     private volatile MediaState state;
     private volatile MediaState optimistic;
     private volatile long optimisticUntil;
+    private record PendingPlayback(String key, boolean playing, long until) { }
+    private final AtomicReference<PendingPlayback> optimisticPlayback = new AtomicReference<>();
+    private ScheduledFuture<?> playbackTask;
     private volatile Thumbnail thumbnail;
     private volatile Status status;
     private volatile float peak;
@@ -98,10 +102,17 @@ public final class MediaService {
     /** The real state, for the commands that build on it. */
     private MediaState rawState() {
         MediaState pending = optimistic;
-        if (pending != null && System.currentTimeMillis() < optimisticUntil) {
-            return pending;
+        long now = System.currentTimeMillis();
+        MediaState current = pending != null && now < optimisticUntil ? pending : state;
+        PendingPlayback playback = optimisticPlayback.get();
+        if (playback != null) {
+            if (now >= playback.until()) {
+                optimisticPlayback.compareAndSet(playback, null);
+            } else if (current != null && Objects.equals(current.key(), playback.key())) {
+                current = current.withPlaying(playback.playing());
+            }
         }
-        return state;
+        return current;
     }
 
     private Thumbnail showcaseCover;
@@ -187,9 +198,14 @@ public final class MediaService {
 
     /** Follow another app (Spotify, Yandex Music, any player): restarts the bridge on the new source. */
     public synchronized void changeSource(String sourceApp) {
+        if (playbackTask != null) {
+            playbackTask.cancel(false);
+            playbackTask = null;
+        }
         bridge.setSourceApp(sourceApp);
         state = null;
         optimistic = null;
+        optimisticPlayback.set(null);
         thumbnail = null;
         if (bridge.isRunning()) {
             bridge.stop();
@@ -201,12 +217,20 @@ public final class MediaService {
 
     // ---- Commands ----
 
-    public void togglePlay() {
+    public synchronized void togglePlay() {
         MediaState current = rawState();
-        if (current != null) {
-            applyOptimistic(current.withPlaying(!current.playing()));
+        if (current == null) {
+            bridge.togglePlayPause();
+            return;
         }
-        bridge.togglePlayPause();
+        boolean target = !current.playing();
+        optimisticPlayback.set(new PendingPlayback(current.key(), target,
+                System.currentTimeMillis() + OPTIMISTIC_MS));
+        if (playbackTask != null) {
+            playbackTask.cancel(false);
+        }
+        // Collapse rapid clicks into the final desired state instead of queueing a long series of commands.
+        playbackTask = Workers.SCHEDULER.schedule(() -> bridge.setPlaying(target), 120, TimeUnit.MILLISECONDS);
     }
 
     public void next() {
@@ -319,6 +343,10 @@ public final class MediaService {
         @Override
         public void onState(MediaState parsed) {
             sessionLostAt = 0;
+            PendingPlayback playback = optimisticPlayback.get();
+            if (playback != null && (!Objects.equals(playback.key(), parsed.key()) || playback.playing() == parsed.playing())) {
+                optimisticPlayback.compareAndSet(playback, null);
+            }
             MediaState pending = optimistic;
             if (pending != null && (!Objects.equals(pending.key(), parsed.key()) || confirms(parsed, pending))) {
                 optimistic = null;
@@ -337,6 +365,7 @@ public final class MediaService {
             sessionLostAt = lostAt;
             state = last.withPlaying(false);
             optimistic = null;
+            optimisticPlayback.set(null);
             Workers.SCHEDULER.schedule(() -> {
                 if (sessionLostAt == lostAt) {
                     state = null;

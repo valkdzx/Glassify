@@ -45,6 +45,11 @@ public interface MediaBridge {
 
     void togglePlayPause();
 
+    /** Sets an explicit playback state; bridges with a native Play/Pause command should override this. */
+    default void setPlaying(boolean playing) {
+        togglePlayPause();
+    }
+
     void next();
 
     void previous();

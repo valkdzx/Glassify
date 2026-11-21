@@ -51,6 +51,12 @@ public final class GlassifyConfig {
     public boolean interFont = false;
     /** Island placement: "top", "top_left", "top_right", "bottom_left" or "bottom_right" (see IslandPosition). */
     public String islandPosition = "top";
+    /** Place the island at a manually chosen screen position. */
+    public boolean islandFreePlace = false;
+    /** Free placement as a fraction of the available horizontal travel (0 = left, 1 = right). */
+    public float islandFreeX = 0.5f;
+    /** Free placement as a fraction of the available vertical travel (0 = top, 1 = bottom). */
+    public float islandFreeY = 0f;
     /** Show the album cover in the compact island; off leaves only the equalizer. */
     public boolean islandCover = true;
     /** The lyrics panel next to the /glassify player (its own button toggles it). */
@@ -63,6 +69,8 @@ public final class GlassifyConfig {
     public boolean bossBarShift = true;
     /** The synced lyrics line in the expanded island. */
     public boolean islandLyrics = true;
+    /** Show playback progress along the bottom edge of the compact island. */
+    public boolean islandProgress = false;
     /** How long the island stays after playback pauses, in seconds; ISLAND_ALWAYS keeps it shown. */
     public int islandLingerSeconds = 8;
     /** Equalizer sensitivity, 0.5..2. */

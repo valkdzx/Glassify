@@ -31,7 +31,6 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 public class MainClient implements ClientModInitializer {
     /** Opens the player (X by default); pressing it again in the player closes it. */
@@ -90,7 +89,7 @@ public class MainClient implements ClientModInitializer {
                 ScreenEvents.afterExtract(screen).register((over, graphics, mouseX, mouseY, partialTick) ->
                         island.drawOver(over, graphics, mouseX, mouseY));
                 ScreenMouseEvents.allowMouseClick(screen).register((over, event) ->
-                        event.button() != 0 || !island.hostClick(event.x(), event.y()));
+                        event.button() != InputConstants.MOUSE_BUTTON_LEFT || !island.hostClick(event.x(), event.y()));
                 ScreenMouseEvents.allowMouseDrag(screen).register((over, event, dragX, dragY) -> !island.hostDrag(event.x()));
                 ScreenMouseEvents.allowMouseRelease(screen).register((over, event) -> !island.hostRelease());
                 ScreenMouseEvents.allowMouseScroll(screen).register((over, mouseX, mouseY, horizontal, vertical) ->
@@ -102,24 +101,24 @@ public class MainClient implements ClientModInitializer {
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "main"));
         KeyMapping toggleIsland = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.glassify.toggle_island", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, category));
+                "key.glassify.toggle_island", InputConstants.Type.KEYSYM, InputConstants.KEY_M, category));
         openPlayer = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.glassify.open_player", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, category));
+                "key.glassify.open_player", InputConstants.Type.KEYSYM, InputConstants.KEY_X, category));
         KeyMapping expandIsland = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.glassify.expand_island", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
+                "key.glassify.expand_island", InputConstants.Type.KEYSYM, InputConstants.KEY_LALT, category));
         // Playback keys are unbound by default so they don't clash with other mods; set them in Controls.
         KeyMapping playPause = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.glassify.play_pause", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.glassify.play_pause", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         KeyMapping nextTrack = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.glassify.next", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.glassify.next", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         KeyMapping previousTrack = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.glassify.previous", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.glassify.previous", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         KeyMapping likeTrack = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.glassify.like", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.glassify.like", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         KeyMapping shuffle = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.glassify.shuffle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.glassify.shuffle", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         KeyMapping repeat = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.glassify.repeat", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.glassify.repeat", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             GlassifyConfig config = GlassifyConfig.get();

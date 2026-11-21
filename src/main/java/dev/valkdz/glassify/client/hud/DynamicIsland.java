@@ -128,6 +128,8 @@ public final class DynamicIsland implements HudElement {
 
     /** The island's area in GUI pixels (left, top, right, bottom + a small gap) while shown at the top, or null. */
     private static volatile float[] topArea;
+    /** Whether the top area overlaps the centered player list. */
+    private static volatile boolean centeredAtTop;
 
     /** Where the vanilla player list (Tab) starts. */
     private static final float TAB_LIST_TOP = 10;
@@ -135,7 +137,7 @@ public final class DynamicIsland implements HudElement {
     /** GUI pixels the player list moves down so it starts below the island at the top centre (0 elsewhere). */
     public static float tabListShift() {
         float[] area = topArea;
-        return area != null && IslandPosition.current() == IslandPosition.TOP ? Math.max(0, area[3] - TAB_LIST_TOP) : 0;
+        return area != null && centeredAtTop ? Math.max(0, area[3] - TAB_LIST_TOP) : 0;
     }
 
     /** Where the island is at the top of the screen, for other overlays (Jade) to move out of its way; or null. */
@@ -286,13 +288,18 @@ public final class DynamicIsland implements HudElement {
 
         visibility = approach(visibility, show ? 1 : 0, dt, 10);
         GlassifyConfig config = GlassifyConfig.get();
+        float[] spectrum = service.spectrum();
         IslandPosition position = IslandPosition.current();
         boolean withCover = config.islandCover;
         float k = scale();
-        reservedTop = config.bossBarShift && position == IslandPosition.TOP && shown != null
+        boolean centeredTop = config.islandFreePlace
+                ? config.islandFreeY < 0.08f && Math.abs(config.islandFreeX - 0.5f) < 0.1f
+                : position == IslandPosition.TOP;
+        reservedTop = config.bossBarShift && centeredTop && shown != null
                 ? Math.max(0, config.islandOffset + height * k + 2 - BOSS_BARS_TOP) * visibility : 0;
         if (visibility < 0.02f || shown == null) {
             topArea = null;
+            centeredAtTop = false;
             // Start small again so the island grows in next time.
             width = COMPACT_WIDTH * 0.6f;
             height = COMPACT_HEIGHT;
@@ -309,13 +316,22 @@ public final class DynamicIsland implements HudElement {
         // Everything below is laid out in island units (GUI pixels / k); the offset stays in GUI pixels.
         graphics.pose().pushMatrix();
         graphics.pose().scale(k, k);
-        float x = position.x(Math.round(graphics.guiWidth() / k), width, config.islandOffset / k);
-        float y = position.y(Math.round(graphics.guiHeight() / k), height, config.islandOffset / k);
+        int screenWidth = Math.round(graphics.guiWidth() / k);
+        int screenHeight = Math.round(graphics.guiHeight() / k);
+        float margin = config.islandOffset / k;
+        float x = config.islandFreePlace
+                ? margin + clamp01(config.islandFreeX) * Math.max(0, screenWidth - width - 2 * margin)
+                : position.x(screenWidth, width, margin);
+        float y = config.islandFreePlace
+                ? margin + clamp01(config.islandFreeY) * Math.max(0, screenHeight - height - 2 * margin)
+                : position.y(screenHeight, height, margin);
         lastX = x;
         lastY = y;
         lastWidth = width;
         lastHeight = height;
-        topArea = position.top() && visibility > 0.05f ? new float[]{x * k, y * k, (x + width) * k, (y + height) * k + 4} : null;
+        boolean nearTop = config.islandFreePlace ? config.islandFreeY < 0.08f : position.top();
+        centeredAtTop = centeredTop && nearTop;
+        topArea = nearTop && visibility > 0.05f ? new float[]{x * k, y * k, (x + width) * k, (y + height) * k + 4} : null;
         // Physical pixels per island unit.
         float scale = (float) Minecraft.getInstance().getWindow().getGuiScale() * k;
         int accent = CoverArt.INSTANCE.accent();
@@ -335,7 +351,7 @@ public final class DynamicIsland implements HudElement {
         float compactBarsX = withCover ? x + width - COMPACT_BARS_INSET - barsWidth : x + (width - barsWidth) / 2f;
         float barsX = lerp(compactBarsX, expandedBarsX, e);
         float barsCenterY = lerp(y + COMPACT_HEIGHT / 2f, y + EXPANDED_COVER_TOP + EXPANDED_COVER / 2f, e);
-        updateBars(service.spectrum(), service.peak(), shown.playing(), barCount, dt, now);
+        updateBars(spectrum, service.peak(), shown.playing(), barCount, dt, now);
 
         float detailAlpha = visibility * clamp01((e - 0.55f) / 0.45f);
         float controlsAlpha = visibility * clamp01((e - 0.65f) / 0.35f);
@@ -353,6 +369,7 @@ public final class DynamicIsland implements HudElement {
         int ph = Math.round(height * scale);
         IslandRendering.glass(graphics, IslandRendering.Glass.ISLAND, px, py, pw, ph, EXPANDED_CORNER * scale,
                 visibility, Math.round(scale));
+        drawCompactProgress(graphics, shown, px, py, pw, ph, scale, accent, visibility * (1 - e));
         drawBars(graphics, barCount, barsX * scale, barsCenterY * scale, barWidth * scale, barGap * scale,
                 lerp(COMPACT_BAR_HEIGHT, EXPANDED_BAR_HEIGHT, e) * scale, withAlpha(accent, visibility));
 
@@ -390,8 +407,27 @@ public final class DynamicIsland implements HudElement {
             extractIcons(graphics, layout, controlsAlpha);
             controls.addAll(layout);
         }
-        drawVolumePopup(graphics, font, x, y, position.top(), now);
+        drawVolumePopup(graphics, font, x, y, config.islandFreePlace ? config.islandFreeY < 0.5f : position.top(), now);
         graphics.pose().popMatrix();
+    }
+
+    /** Thin accent line on the compact pill; the expanded island already has its own elapsed-time timeline. */
+    private static void drawCompactProgress(GuiGraphicsExtractor graphics, MediaState state, int x, int y,
+                                            int width, int height, float scale, int accent, float alpha) {
+        if (!GlassifyConfig.get().islandProgress || state == null || !state.hasTimeline() || alpha <= 0.01f) {
+            return;
+        }
+        int inset = Math.round(6 * scale);
+        int left = x + inset;
+        int trackWidth = Math.max(0, width - 2 * inset);
+        int thickness = Math.max(1, Math.round(scale));
+        int bottomInset = Math.max(1, Math.round(2 * scale));
+        int top = y + height - bottomInset - thickness;
+        float progress = Math.clamp((float) state.currentProgress() / state.durationMs(), 0, 1);
+        IslandRendering.shape(graphics, IslandRendering.SOLID, left, top, trackWidth, thickness,
+                withAlpha(0xFFFFFFFF, alpha * 0.28f));
+        IslandRendering.shape(graphics, IslandRendering.SOLID, left, top, Math.round(trackWidth * progress), thickness,
+                withAlpha(accent, alpha));
     }
 
     /** A small glass pill with the volume next to the island (below it at the top), fading out after scrolling. */

@@ -163,16 +163,22 @@ public class SettingsScreen extends ScaledScreen {
         int right = x + w / 2 + 4;
         toggle(x, y, half, "glassify.settings.island", () -> config.hudEnabled, v -> config.hudEnabled = v);
         toggle(right, y, half, "glassify.settings.island_cover", () -> config.islandCover, v -> config.islandCover = v);
-        addRenderableWidget(new GlassTextButton(x, y + ROW + 2, w, 20, positionLabel(), button -> {
+        addRenderableWidget(new GlassTextButton(x, y + ROW + 2, half, 20, positionLabel(), button -> {
             config.islandPosition = IslandPosition.current().next().id();
+            config.islandFreePlace = false;
             button.setMessage(positionLabel());
         }));
+        addRenderableWidget(new GlassTextButton(right, y + ROW + 2, half, 20,
+                Component.translatable("glassify.settings.free_to_place"),
+                button -> minecraft.gui.setScreen(new IslandPlacementScreen(this))));
         slider(x, y + 2 * ROW + 6, w, "glassify.settings.offset", config.islandOffset / 40.0,
                 v -> Math.round(v * 40) + "px", v -> config.islandOffset = (int) Math.round(v * 40), true);
         int row = y + 3 * ROW + 4;
         toggle(x, row, half, "glassify.settings.hover_expand", () -> config.islandHoverExpand, v -> config.islandHoverExpand = v);
         toggle(right, row, half, "glassify.settings.boss_bars", () -> config.bossBarShift, v -> config.bossBarShift = v);
         toggle(x, row + ROW + 2, half, "glassify.settings.island_lyrics", () -> config.islandLyrics, v -> config.islandLyrics = v);
+        toggle(right, row + ROW + 2, half, "glassify.settings.island_progress", () -> config.islandProgress,
+                v -> config.islandProgress = v);
         // How long it stays after pausing: 0..30 s, the far right keeps it always visible.
         slider(x, row + 2 * ROW + 6, w, "glassify.settings.linger", config.islandLingerSeconds / (double) GlassifyConfig.ISLAND_ALWAYS,
                 v -> Math.round(v * GlassifyConfig.ISLAND_ALWAYS) >= GlassifyConfig.ISLAND_ALWAYS
@@ -294,7 +300,7 @@ public class SettingsScreen extends ScaledScreen {
     }
 
     private Component positionLabel() {
-        return Component.translatable("glassify.settings.position", Component.translatable(IslandPosition.current().translationKey()));
+        return Component.translatable(IslandPosition.current().translationKey());
     }
 
     private Component themeLabel() {
