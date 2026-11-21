@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.Workers;
+import dev.valkdz.glassify.client.gui.LibraryScreen;
 import dev.valkdz.glassify.client.gui.LikeController;
 import dev.valkdz.glassify.client.gui.MiniPlayerWidget;
 import dev.valkdz.glassify.client.gui.PlayerScreen;
@@ -119,6 +120,12 @@ public class MainClient implements ClientModInitializer {
                 "key.glassify.shuffle", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         KeyMapping repeat = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.glassify.repeat", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
+        KeyMapping volumeUp = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.volume_up", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
+        KeyMapping volumeDown = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.volume_down", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
+        KeyMapping openLibrary = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.glassify.open_library", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             GlassifyConfig config = GlassifyConfig.get();
@@ -150,6 +157,18 @@ public class MainClient implements ClientModInitializer {
             while (repeat.consumeClick()) {
                 media.cycleRepeat();
             }
+            while (volumeUp.consumeClick()) {
+                island.nudgeVolume(config.volumeStep);
+            }
+            while (volumeDown.consumeClick()) {
+                island.nudgeVolume(-config.volumeStep);
+            }
+            while (openLibrary.consumeClick()) {
+                if (client.gui.screen() == null) {
+                    client.gui.setScreen(new LibraryScreen(null));
+                }
+            }
+            NowPlayingToast.follow(media.state());
             // Watched in game even while the island is toggled off, so the expand key can still open it.
             media.setHudActive(client.level != null);
             // Holding the expand key opens the island controls (only in game, with something playing).

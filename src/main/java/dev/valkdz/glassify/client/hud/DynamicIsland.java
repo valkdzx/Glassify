@@ -227,6 +227,16 @@ public final class DynamicIsland implements HudElement {
         return true;
     }
 
+    /** The volume keys: changes the player's volume by {@code delta} percent and shows the island's volume popup. */
+    public void nudgeVolume(int delta) {
+        MediaState state = MediaService.get().state();
+        if (state == null || !state.hasVolume() || delta == 0) {
+            return;
+        }
+        MediaService.get().setVolume(Math.clamp(state.volume() + delta, 0, 100));
+        volumeShownAt = System.currentTimeMillis();
+    }
+
     /** Clicks while held open ({@link IslandControl}); returns true when a control or the timeline was hit. */
     public boolean click(double guiX, double guiY) {
         double mouseX = guiX / scale();

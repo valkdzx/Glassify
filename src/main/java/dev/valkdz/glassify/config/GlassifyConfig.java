@@ -36,11 +36,17 @@ public final class GlassifyConfig {
     public float glassRim = 0.5f;
     /** Shadow under the island and panels, 0..1 (0.5 = default). */
     public float glassShadow = 0.5f;
+    /** The Spotify app built into the mod; a development-mode app only lets in users its owner added. */
+    public static final String DEFAULT_SPOTIFY_CLIENT_ID = "";
     /**
-     * Spotify app Client ID for the library (PKCE login, no secret). The app needs the redirect URI
-     * http://127.0.0.1:8888/callback; its owner must have Premium while it is in development mode.
+     * Spotify app Client ID for the library. The app needs the redirect URI http://127.0.0.1:<port>/callback;
+     * its owner must have Premium while it is in development mode. Empty uses the built-in app.
      */
-    public String spotifyClientId = "";
+    public String spotifyClientId = DEFAULT_SPOTIFY_CLIENT_ID;
+    /** Optional Client Secret of that app: empty logs in with PKCE, set uses the classic Authorization Code flow. */
+    public String spotifyClientSecret = "";
+    /** Local port the login redirect comes back to; must match the redirect URI in the Spotify app. */
+    public int spotifyRedirectPort = 8888;
     /** Library service shown first: "spotify" or "yandex". */
     public String libraryProvider = "spotify";
     /** Show time-synced lyrics (from lrclib.net) in the player. */
@@ -79,6 +85,10 @@ public final class GlassifyConfig {
     public boolean nowPlayingToast = true;
     /** How long the toast stays, in seconds. */
     public int toastSeconds = 3;
+    /** Also show the toast whenever the playing track changes, not only for tracks started from the library. */
+    public boolean toastOnTrackChange = false;
+    /** Volume step of the volume up / down keys, in percent. */
+    public int volumeStep = 5;
     /** The "Up next" list under the player (Spotify, or Yandex Music over its debug port). */
     public boolean upNext = true;
     /** The mini player in the pause menu. */
@@ -125,6 +135,16 @@ public final class GlassifyConfig {
         if (config.sourceApp == null) {
             config.sourceApp = "";
         }
+        if (config.spotifyClientId == null || config.spotifyClientId.isBlank()) {
+            config.spotifyClientId = DEFAULT_SPOTIFY_CLIENT_ID;
+        }
+        if (config.spotifyClientSecret == null) {
+            config.spotifyClientSecret = "";
+        }
+        if (config.spotifyRedirectPort < 1024 || config.spotifyRedirectPort > 65535) {
+            config.spotifyRedirectPort = 8888;
+        }
+        config.volumeStep = Math.clamp(config.volumeStep, 1, 25);
         config.save();
         return config;
     }

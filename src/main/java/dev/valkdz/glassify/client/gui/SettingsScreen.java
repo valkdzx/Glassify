@@ -6,7 +6,6 @@ import dev.valkdz.glassify.client.render.Theme;
 import dev.valkdz.glassify.client.hud.IslandPosition;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.MediaService;
-import dev.valkdz.glassify.spotify.SpotifyLibrary;
 import dev.valkdz.glassify.yandex.YandexCdp;
 import dev.valkdz.glassify.yandex.YandexMusic;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -204,6 +203,11 @@ public class SettingsScreen extends ScaledScreen {
         // Toast duration 1..10 s.
         slider(x, y + 3 * (ROW + 2) + 2, w, "glassify.settings.toast_time", (config.toastSeconds - 1) / 9.0,
                 v -> Math.round(1 + v * 9) + "s", v -> config.toastSeconds = (int) Math.round(1 + v * 9), true);
+        toggle(x, y + 4 * (ROW + 2) + 4, w, "glassify.settings.toast_track_change", () -> config.toastOnTrackChange,
+                v -> config.toastOnTrackChange = v);
+        // Step of the volume keys, 1..25%.
+        slider(x, y + 5 * (ROW + 2) + 6, w, "glassify.settings.volume_step", (config.volumeStep - 1) / 24.0,
+                v -> Math.round(1 + v * 24) + "%", v -> config.volumeStep = (int) Math.round(1 + v * 24), true);
     }
 
     private void initGeneral(int x, int y, int w) {
@@ -229,13 +233,10 @@ public class SettingsScreen extends ScaledScreen {
         // Animation speed 50..200%.
         slider(x, y + 3 * (ROW + 2) + 2, w, "glassify.settings.animation_speed", (config.animationSpeed - 0.5) / 1.5,
                 v -> Math.round((0.5 + v * 1.5) * 100) + "%", v -> config.animationSpeed = (float) (0.5 + v * 1.5), true);
-        // Logging out of the library services lives here, not in the library.
-        GlassTextButton spotify = addRenderableWidget(new GlassTextButton(x, y + 4 * (ROW + 2) + 4, half, 20,
-                Component.translatable("glassify.settings.logout_spotify"), button -> {
-                    SpotifyLibrary.get().logout();
-                    rebuildWidgets();
-                }));
-        spotify.active = SpotifyLibrary.get().isLoggedIn();
+        // The Spotify app (own Client ID / Secret) and its logout; logging out of Yandex Music lives here too.
+        addRenderableWidget(new GlassTextButton(x, y + 4 * (ROW + 2) + 4, half, 20,
+                Component.translatable("glassify.settings.spotify_app"),
+                button -> minecraft.gui.setScreen(new SpotifyAppScreen(this))));
         GlassTextButton yandex = addRenderableWidget(new GlassTextButton(right, y + 4 * (ROW + 2) + 4, half, 20,
                 Component.translatable("glassify.settings.logout_yandex"), button -> {
                     YandexMusic.get().logout();
