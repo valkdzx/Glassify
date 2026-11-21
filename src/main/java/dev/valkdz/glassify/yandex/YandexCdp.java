@@ -26,7 +26,9 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Full control of the Yandex Music desktop app (Electron) through its Chrome DevTools port, when the app runs with
@@ -132,6 +134,10 @@ public final class YandexCdp {
     private volatile Bar bar;
     private volatile boolean wanted;
     private volatile boolean restarting;
+    /** Cached because enumerating OS processes can stall the render thread on some Windows installations. */
+    private volatile boolean clientRunning;
+    private final AtomicLong lastClientCheckAt = new AtomicLong();
+    private final AtomicBoolean clientCheckRunning = new AtomicBoolean();
     private ScheduledFuture<?> poller;
     private long nextConnectAt;
 
@@ -171,7 +177,33 @@ public final class YandexCdp {
 
     /** Whether the Yandex Music app runs without the debug port, so the mod can offer to restart it with it. */
     public boolean canOfferRestart() {
-        return !connected() && !restarting && clientProcess().isPresent();
+        refreshClientProcessStatus();
+        return !connected() && !restarting && clientRunning;
+    }
+
+    /** Refreshes the process cache at most every two seconds, never on the caller (usually render) thread. */
+    private void refreshClientProcessStatus() {
+        long now = System.nanoTime();
+        long last = lastClientCheckAt.get();
+        if ((last != 0 && now - last < TimeUnit.SECONDS.toNanos(2))
+                || !lastClientCheckAt.compareAndSet(last, now)
+                || !clientCheckRunning.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            Workers.IO.execute(() -> {
+                try {
+                    clientRunning = clientProcess().isPresent();
+                } catch (RuntimeException e) {
+                    Glassify.LOGGER.debug("Could not check whether Yandex Music is running", e);
+                } finally {
+                    clientCheckRunning.set(false);
+                }
+            });
+        } catch (RuntimeException e) {
+            clientCheckRunning.set(false);
+            lastClientCheckAt.set(0);
+        }
     }
 
     public boolean restarting() {

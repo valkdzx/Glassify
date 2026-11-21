@@ -111,6 +111,17 @@ public final class LinuxMediaBridge implements MediaBridge {
     }
 
     @Override
+    public void setPlaying(boolean playing) {
+        commands.add((connection, name, props) -> {
+            if (playing) {
+                player(connection, name).Play();
+            } else {
+                player(connection, name).Pause();
+            }
+        });
+    }
+
+    @Override
     public void next() {
         commands.add((connection, name, props) -> player(connection, name).Next());
     }

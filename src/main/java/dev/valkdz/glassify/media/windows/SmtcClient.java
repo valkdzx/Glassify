@@ -46,6 +46,8 @@ public final class SmtcClient implements AutoCloseable {
     private static final int SESSION_GET_MEDIA_PROPERTIES = S + 1;
     private static final int SESSION_GET_TIMELINE = S + 2;
     private static final int SESSION_GET_PLAYBACK_INFO = S + 3;
+    private static final int SESSION_TRY_PLAY = S + 4;
+    private static final int SESSION_TRY_PAUSE = S + 5;
     private static final int SESSION_SKIP_NEXT = S + 10;
     private static final int SESSION_SKIP_PREVIOUS = S + 11;
     private static final int SESSION_TOGGLE_PLAY_PAUSE = S + 14;
@@ -63,6 +65,8 @@ public final class SmtcClient implements AutoCloseable {
     private static final int INFO_REPEAT_MODE = S + 3;
     private static final int INFO_SHUFFLE = S + 5;
     // IGlobalSystemMediaTransportControlsSessionPlaybackControls
+    private static final int CONTROLS_PLAY = S;
+    private static final int CONTROLS_PAUSE = S + 1;
     private static final int CONTROLS_NEXT = S + 6;
     private static final int CONTROLS_PREVIOUS = S + 7;
     private static final int CONTROLS_PLAY_PAUSE_TOGGLE = S + 10;
@@ -291,6 +295,49 @@ public final class SmtcClient implements AutoCloseable {
 
     public boolean togglePlayPause(Pointer session) {
         return WinRt.awaitBoolean(session, SESSION_TOGGLE_PLAY_PAUSE, TIMEOUT_MS, "TryTogglePlayPauseAsync");
+    }
+
+    public boolean setPlaying(Pointer session, boolean playing) {
+        Pointer info = WinRt.getPointer(session, SESSION_GET_PLAYBACK_INFO, "GetPlaybackInfo");
+        boolean explicitSupported;
+        try {
+            Pointer controls = WinRt.getPointer(info, INFO_CONTROLS, "Controls");
+            try {
+                explicitSupported = WinRt.getBoolean(controls, playing ? CONTROLS_PLAY : CONTROLS_PAUSE,
+                        playing ? "IsPlayEnabled" : "IsPauseEnabled");
+            } finally {
+                WinRt.release(controls);
+            }
+        } finally {
+            WinRt.release(info);
+        }
+
+        if (explicitSupported) {
+            int method = playing ? SESSION_TRY_PLAY : SESSION_TRY_PAUSE;
+            String name = playing ? "TryPlayAsync" : "TryPauseAsync";
+            try {
+                if (WinRt.awaitBoolean(session, method, TIMEOUT_MS, name)) {
+                    return true;
+                }
+            } catch (RuntimeException ignored) {
+                // Fall through to the generic toggle supported by a wider range of media sessions.
+            }
+        }
+
+        // Browser media sessions often expose only TryTogglePlayPauseAsync, not separate Play/Pause.
+        if (isPlaying(session) == playing) {
+            return true;
+        }
+        return togglePlayPause(session);
+    }
+
+    private boolean isPlaying(Pointer session) {
+        Pointer info = WinRt.getPointer(session, SESSION_GET_PLAYBACK_INFO, "GetPlaybackInfo");
+        try {
+            return WinRt.getInt(info, INFO_STATUS, "PlaybackStatus") == STATUS_PLAYING;
+        } finally {
+            WinRt.release(info);
+        }
     }
 
     public boolean next(Pointer session) {

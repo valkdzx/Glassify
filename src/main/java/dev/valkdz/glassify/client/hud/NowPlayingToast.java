@@ -62,12 +62,26 @@ public final class NowPlayingToast implements HudElement {
         int width = 6 + COVER + 7 + textWidth + 10;
         // Slides out of the island towards the middle of the screen.
         IslandPosition position = IslandPosition.current();
-        float offset = GlassifyConfig.get().islandOffset;
-        float x = position.x(graphics.guiWidth(), width, offset);
+        GlassifyConfig config = GlassifyConfig.get();
+        float offset = config.islandOffset;
+        float x;
+        if (config.islandFreePlace) {
+            float islandWidth = (config.islandCover ? 44 : 30) * DynamicIsland.scale();
+            float left = offset + Math.clamp(config.islandFreeX, 0, 1)
+                    * Math.max(0, graphics.guiWidth() - islandWidth - 2 * offset);
+            x = Math.clamp(left + islandWidth / 2f - width / 2f, 4, Math.max(4, graphics.guiWidth() - width - 4));
+        } else {
+            x = position.x(graphics.guiWidth(), width, offset);
+        }
         float slide = (HEIGHT + 6) * t;
         // Slides out from under the compact island (18 high at size 100%).
         float island = 18 * DynamicIsland.scale();
-        float y = position.top() ? offset + island - HEIGHT + slide : graphics.guiHeight() - offset - island - slide;
+        boolean islandAtTop = config.islandFreePlace ? config.islandFreeY < 0.5f : position.top();
+        // A freely placed island can sit anywhere: slide from its real top edge, not the screen edge.
+        float islandTop = config.islandFreePlace
+                ? offset + Math.clamp(config.islandFreeY, 0, 1) * Math.max(0, graphics.guiHeight() - island - 2 * offset)
+                : islandAtTop ? offset : graphics.guiHeight() - offset - island;
+        float y = islandAtTop ? islandTop + island - HEIGHT + slide : islandTop - slide;
 
         IslandRendering.glassGui(graphics, IslandRendering.Glass.ISLAND, x, y, width, HEIGHT, HEIGHT / 2f, alpha);
         int coverX = Math.round(x + 6);

@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.valkdz.glassify.showcase.Showcase;
 import dev.valkdz.glassify.showcase.ShowcaseLibrary;
 import dev.valkdz.glassify.Glassify;
@@ -1426,7 +1427,7 @@ public class LibraryScreen extends ScaledScreen {
             popupEntries = null;
             return true;
         }
-        if (event.button() != 0) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         if (timeline.mousePressed(mouseX, mouseY)) {

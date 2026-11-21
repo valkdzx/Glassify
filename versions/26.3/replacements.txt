@@ -1,0 +1,13 @@
+# 26.2 -> 26.3 renames (regex => replacement), see gradle/port.gradle.
+# The render API moved from blaze3d to renderpearl.
+com\.mojang\.blaze3d\.pipeline\.RenderPipeline\b => com.mojang.renderpearl.api.pipeline.RenderPipeline
+com\.mojang\.blaze3d\.textures\. => com.mojang.renderpearl.api.textures.
+com\.mojang\.blaze3d\.systems\.GpuDevice\b => com.mojang.renderpearl.api.device.GpuDevice
+# Keyboard input is SDL now: key mappings are of type KEYBOARD.
+InputConstants\.Type\.KEYSYM => InputConstants.Type.KEYBOARD
+# Opening links moved to Blaze3D and takes a URI.
+Util\.getPlatform\(\)\.openUri\(([^()]*)\) => com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create($1))
+# GameRenderer.render() lost its parameters.
+DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci => CallbackInfo ci
+# MouseHandler.onMove also gets the movement since the last event.
+long window, double x, double y, CallbackInfo ci => long window, double x, double y, double dx, double dy, CallbackInfo ci

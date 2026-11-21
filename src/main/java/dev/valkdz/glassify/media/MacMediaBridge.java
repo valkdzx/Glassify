@@ -156,6 +156,11 @@ public final class MacMediaBridge implements MediaBridge {
     }
 
     @Override
+    public void setPlaying(boolean playing) {
+        commands.add(p -> playing ? "play" : "pause");
+    }
+
+    @Override
     public void next() {
         commands.add(p -> "next track");
     }

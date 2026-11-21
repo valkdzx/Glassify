@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MouseHandlerMixin {
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void glassify$islandButton(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
-        // action: 1 = press, 0 = release (GLFW)
+        // action: 1 = press, 0 = release
         if (IslandControl.button(info.button(), action == 1)) {
             ci.cancel();
         }

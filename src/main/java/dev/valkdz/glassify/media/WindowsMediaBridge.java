@@ -95,6 +95,11 @@ public final class WindowsMediaBridge implements MediaBridge {
     }
 
     @Override
+    public void setPlaying(boolean playing) {
+        enqueue(playing ? "play" : "pause", (client, session, process) -> client.setPlaying(session, playing));
+    }
+
+    @Override
     public void next() {
         enqueue("next", (client, session, process) -> client.next(session));
     }

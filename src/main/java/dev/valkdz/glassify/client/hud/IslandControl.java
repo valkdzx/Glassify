@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.client.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.valkdz.glassify.media.MediaService;
 import net.minecraft.client.Minecraft;
 
@@ -56,10 +57,10 @@ public final class IslandControl {
         if (!active || island == null) {
             return false;
         }
-        if (button == 0 && pressed) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && pressed) {
             dragging = true;
             island.click(guiX(), guiY());
-        } else if (button == 0 && dragging) {
+        } else if (button == InputConstants.MOUSE_BUTTON_LEFT && dragging) {
             dragging = false;
             island.release();
         }
