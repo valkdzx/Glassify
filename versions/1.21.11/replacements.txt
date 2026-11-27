@@ -4,6 +4,7 @@ graphics\.text\( => graphics.drawString(
 graphics\.centeredText\( => graphics.drawCenteredString(
 graphics\.textWithWordWrap\( => graphics.drawWordWrap(
 graphics\.horizontalLine\( => graphics.hLine(
+graphics\.verticalLine\( => graphics.vLine(
 \bextractWidgetRenderState\b => renderWidget
 \bextractRenderState\b => render
 \bextractBackground\b => renderBackground

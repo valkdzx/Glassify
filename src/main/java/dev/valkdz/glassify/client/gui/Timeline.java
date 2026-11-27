@@ -14,6 +14,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 public final class Timeline {
     private static final int TRACK_COLOR = 0x40FFFFFF;
+    /** Thickness of the bar, and its centre below the row's top. */
+    public static final float BAR_THICKNESS = 4;
+    public static final float BAR_CENTER = 4;
 
     private final MediaService service = MediaService.get();
     private final HoverAnimation hover = new HoverAnimation();
@@ -21,11 +24,22 @@ public final class Timeline {
     private int barRight;
     private int y;
     private boolean dragging;
+    /** Colour of the played part (the island can tint it). */
+    private int fillColor = 0xFFFFFFFF;
     private double dragFraction;
 
     /** Draws the row with its top at {@code y}, spanning {@code x .. x + width}. */
     public void draw(GuiGraphicsExtractor graphics, Font font, MediaState state, int x, int y, int width,
                      int mouseX, int mouseY, float alpha) {
+        draw(graphics, font, state, x, y, width, mouseX, mouseY, alpha, true);
+    }
+
+    /**
+     * As {@link #draw}, optionally without the bar: the island draws it itself, morphing from its compact progress
+     * bar (see {@link #barSpan}, {@link #shownFraction} and {@link #hoverAmount}). Input works the same either way.
+     */
+    public void draw(GuiGraphicsExtractor graphics, Font font, MediaState state, int x, int y, int width,
+                     int mouseX, int mouseY, float alpha, boolean withBar) {
         this.y = y;
         if (!state.hasTimeline()) {
             barLeft = barRight = Integer.MIN_VALUE / 2;
@@ -44,7 +58,9 @@ public final class Timeline {
         boolean seekable = state.canSeek() && duration > 0;
         float h = hover.update(seekable && (dragging || contains(mouseX, mouseY)));
         float fraction = duration > 0 ? Math.min(1, (float) shown / duration) : 0;
-        drawBar(graphics, barLeft, barRight, y + 4, fraction, h, alpha);
+        if (withBar) {
+            drawBar(graphics, barLeft, barRight, y + BAR_CENTER, fraction, h, alpha, BAR_THICKNESS, fillColor);
+        }
 
         int textColor = Anim.withAlpha(CoverArt.INSTANCE.secondaryText(), alpha);
         graphics.text(font, elapsed, x, y, textColor, false);
@@ -57,23 +73,55 @@ public final class Timeline {
      */
     static void drawBar(GuiGraphicsExtractor graphics, float left, float right, float centerY, float fraction,
                         float hover, float alpha) {
+        drawBar(graphics, left, right, centerY, fraction, hover, alpha, BAR_THICKNESS, 0xFFFFFFFF);
+    }
+
+    /** Sets the colour of the played part, for the following draws. */
+    public void fillColor(int color) {
+        fillColor = color;
+    }
+
+    /** The bar with any thickness (in the current pose's units): the island morphs it from its thin compact bar. */
+    public static void drawBar(GuiGraphicsExtractor graphics, float left, float right, float centerY, float fraction,
+                               float hover, float alpha, float barThickness, int fillColor) {
         float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
         graphics.pose().pushMatrix();
         graphics.pose().scale(1 / scale, 1 / scale);
         int x0 = Math.round(left * scale);
         int x1 = Math.round(right * scale);
-        int thickness = Math.round(4 * scale);
+        int thickness = Math.max(1, Math.round(barThickness * scale));
         int top = Math.round(centerY * scale - thickness / 2f);
         int fillEnd = Math.round(x0 + (x1 - x0) * fraction);
         IslandRendering.shape(graphics, IslandRendering.SOLID, x0, top, x1 - x0, thickness, Anim.withAlpha(TRACK_COLOR, alpha));
         IslandRendering.shape(graphics, IslandRendering.SOLID, x0, top, Math.max(thickness, fillEnd - x0), thickness,
-                Anim.withAlpha(0xFFFFFFFF, alpha));
+                Anim.withAlpha(fillColor, alpha));
         if (hover > 0.01f) {
             int knob = Math.round(11 * scale * hover);
             IslandRendering.shape(graphics, IslandRendering.SOLID, fillEnd - knob / 2, Math.round(centerY * scale) - knob / 2,
                     knob, knob, Anim.withAlpha(0xFFFFFFFF, alpha * Math.min(1, hover * 1.5f)));
         }
         graphics.pose().popMatrix();
+    }
+
+    /** Where the bar of a row at {@code x .. x + width} runs: {left, right}, as {@link #draw} lays it out. */
+    public static float[] barSpan(Font font, MediaState state, int x, int width) {
+        int slot = timeSlotWidth(font, state.durationMs());
+        return new float[]{x + slot + 6, x + width - slot - font.width("-") - 6};
+    }
+
+    /** The played fraction the bar shows: the knob's preview while dragging. */
+    public float shownFraction(MediaState state) {
+        long duration = state.durationMs();
+        if (duration <= 0) {
+            return 0;
+        }
+        long shown = dragging ? (long) (dragFraction * duration) : state.currentProgress();
+        return Math.clamp((float) shown / duration, 0, 1);
+    }
+
+    /** How far the knob has grown in (0..1), from the last {@link #draw}. */
+    public float hoverAmount() {
+        return hover.value();
     }
 
     public boolean contains(double mouseX, double mouseY) {

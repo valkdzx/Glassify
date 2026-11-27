@@ -80,7 +80,7 @@ public final class SpotifyAuth {
 
     public boolean isLoggedIn() {
         Tokens current = tokens;
-        return current != null && current.refreshToken != null && current.scope != null
+        return configured() && current != null && current.refreshToken != null && current.scope != null
                 && (current.clientId == null || current.clientId.equals(clientId()))
                 && java.util.Arrays.asList(current.scope.split(" ")).contains(LIBRARY_MODIFY);
     }
@@ -274,7 +274,7 @@ public final class SpotifyAuth {
 
     private static String clientId() {
         String id = GlassifyConfig.get().spotifyClientId;
-        return id == null || id.isBlank() ? GlassifyConfig.DEFAULT_SPOTIFY_CLIENT_ID : id.trim();
+        return id == null ? "" : id.trim();
     }
 
     private static String clientSecret() {
@@ -282,9 +282,13 @@ public final class SpotifyAuth {
         return secret == null ? "" : secret.trim();
     }
 
-    /** The built-in app has no secret here; a secret only means something with the user's own Client ID. */
     private static boolean hasSecret() {
-        return !clientSecret().isEmpty() && !GlassifyConfig.DEFAULT_SPOTIFY_CLIENT_ID.equals(clientId());
+        return !clientSecret().isEmpty();
+    }
+
+    /** Whether the user entered the Client ID of their own Spotify app (the mod has none built in). */
+    public static boolean configured() {
+        return !clientId().isEmpty();
     }
 
     private static int redirectPort() {

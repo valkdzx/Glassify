@@ -99,8 +99,8 @@ public final class NowPlayingToast implements HudElement {
             x = position.x(graphics.guiWidth(), width, offset);
         }
         float slide = (HEIGHT + 6) * t;
-        // Slides out from under the compact island (18 high at size 100%).
-        float island = 18 * DynamicIsland.scale();
+        // Slides out from under the compact island (18 high at size 100%, more with the progress strip).
+        float island = DynamicIsland.compactHeight(MediaService.get().state()) * DynamicIsland.scale();
         boolean islandAtTop = config.islandFreePlace ? config.islandFreeY < 0.5f : position.top();
         // A freely placed island can sit anywhere: slide from its real top edge, not the screen edge.
         float islandTop = config.islandFreePlace

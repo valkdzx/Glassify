@@ -24,7 +24,9 @@ public enum Icon {
     ISLAND(13),
     CLOSE(14),
     LYRICS(15),
-    DEVICES(16);
+    DEVICES(16),
+    PALETTE(17),
+    MUSIC(18);
 
     private final RenderPipeline pipeline;
 
