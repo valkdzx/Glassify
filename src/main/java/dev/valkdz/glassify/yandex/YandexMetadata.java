@@ -38,13 +38,24 @@ public final class YandexMetadata {
         }
     });
     private static final String COVER_SIZE = "600x600";
+    /** Lookups that failed (network, server): tried again after RETRY_MS instead of remembering "no match". */
+    private static final Map<String, Long> RETRY_AT = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long RETRY_MS = 30_000;
 
     private YandexMetadata() {
     }
 
     /** The sharp Yandex cover of this track once downloaded, or null (then the system thumbnail is used). */
     public static MediaService.Thumbnail cover(MediaState state) {
-        return state == null || state.title() == null ? null : COVERS.get(state.title() + "|" + state.artist());
+        return state == null || state.title() == null ? null : COVERS.get(key(state));
+    }
+
+    /**
+     * The length is part of the key: right after a track change the session can report the new title with the
+     * previous track's length, and the search (which matches on length) would then remember "no match".
+     */
+    private static String key(MediaState state) {
+        return state.title() + "|" + state.artist() + "|" + Math.round(state.durationMs() / 1000.0);
     }
 
     /** The state with the album and artists from Yandex once known; until then (or without a match) as it was. */
@@ -52,7 +63,11 @@ public final class YandexMetadata {
         if (state == null || state.title() == null || state.album() != null || !YandexMusic.get().isLoggedIn()) {
             return state;
         }
-        String key = state.title() + "|" + state.artist();
+        String key = key(state);
+        Long retry = RETRY_AT.get(key);
+        if (retry != null && System.currentTimeMillis() < retry) {
+            return state;
+        }
         if (FOUND.containsKey(key)) {
             LibraryProvider.Track track = FOUND.get(key);
             if (track == null) {
@@ -69,11 +84,15 @@ public final class YandexMetadata {
             String artist = state.artist();
             long duration = state.durationMs();
             Workers.IO.execute(() -> {
-                LibraryProvider.Track track = null;
+                LibraryProvider.Track track;
                 try {
                     track = YandexMusic.get().findTrack(title, artist, duration);
                 } catch (Exception e) {
+                    // A failed request isn't "no match": look again later.
                     Glassify.LOGGER.debug("Yandex lookup failed for {}", key, e);
+                    RETRY_AT.put(key, System.currentTimeMillis() + RETRY_MS);
+                    PENDING.remove(key);
+                    return;
                 }
                 if (track != null && track.coverUrl() != null) {
                     try {

@@ -1,14 +1,15 @@
 package dev.valkdz.glassify.client.gui;
 
 import dev.valkdz.glassify.Glassify;
-import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.library.LibraryProvider;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
 import dev.valkdz.glassify.yandex.YandexCdp;
 import dev.valkdz.glassify.spotify.SpotifyLibrary;
+import dev.valkdz.glassify.spotify.SpotifyMetadata;
+import net.minecraft.client.Minecraft;
 
-import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
@@ -19,24 +20,26 @@ import java.util.concurrent.CompletableFuture;
 public final class LikeController {
     public static final LikeController INSTANCE = new LikeController();
 
-    private volatile LibraryProvider.Track track;
-    private volatile boolean liked;
+    /**
+     * Right after a track change Spotify's "currently playing" can still report the previous track for a moment,
+     * so a lookup that doesn't match the playing title is tried again a few times before giving up on this track.
+     */
+    private static final long LOOKUP_RETRY_MS = 1500;
+    private static final int LOOKUP_ATTEMPTS = 4;
+
+    // All fields are only touched on the render thread (async results come back through Minecraft.execute).
+    private LibraryProvider.Track track;
+    private boolean liked;
     private String key;
+    private int attempts;
+    private long nextLookupAt;
+    private boolean looking;
 
     private LikeController() {
     }
 
     public static boolean available() {
-        return SpotifyLibrary.get().isLoggedIn() && spotifySource() || yandex();
-    }
-
-    /**
-     * The source can be "spotify", "any" or an app id like "spotify.exe"; another app (Yandex Music, a browser)
-     * never plays a Spotify track, so the heart would like whatever Spotify happens to have loaded.
-     */
-    private static boolean spotifySource() {
-        String source = GlassifyConfig.get().sourceApp;
-        return source == null || source.isEmpty() || source.toLowerCase(Locale.ROOT).contains("spotify");
+        return SpotifyLibrary.get().isLoggedIn() && SpotifyMetadata.spotifySource() || yandex();
     }
 
     /** With "any" source the playing session may be another app: only trust Spotify's track when the titles agree. */
@@ -63,29 +66,41 @@ public final class LikeController {
         button.active = track != null;
         button.setIcon(liked ? Icon.HEART : Icon.HEART_OUTLINE);
         button.setHighlighted(liked);
+        if (!button.visible) {
+            return;
+        }
         String current = state != null ? state.key() : null;
-        if (!button.visible || Objects.equals(current, key)) {
+        if (!Objects.equals(current, key)) {
+            key = current;
+            track = null;
+            liked = false;
+            attempts = 0;
+            nextLookupAt = 0;
+        }
+        long now = System.currentTimeMillis();
+        if (current == null || track != null || looking || attempts >= LOOKUP_ATTEMPTS || now < nextLookupAt) {
             return;
         }
-        key = current;
-        track = null;
-        liked = false;
-        if (current == null) {
-            return;
-        }
+        attempts++;
+        looking = true;
         // Windows media gives no Spotify id: ask Spotify what it is playing, then whether that is liked.
         SpotifyLibrary spotify = SpotifyLibrary.get();
-        spotify.currentTrack().thenCompose(playing -> {
-            if (!sameTrack(playing, state)) {
-                return CompletableFuture.completedFuture(false);
-            }
-            track = playing;
-            return spotify.isLiked(playing);
-        }).whenComplete((isLiked, failure) -> {
-            if (failure == null && isLiked != null) {
-                liked = isLiked;
-            }
-        });
+        spotify.currentTrack().thenCompose(playing -> !sameTrack(playing, state)
+                ? CompletableFuture.completedFuture((Map.Entry<LibraryProvider.Track, Boolean>) null)
+                : spotify.isLiked(playing).thenApply(isLiked -> Map.entry(playing, Boolean.TRUE.equals(isLiked))))
+                .whenComplete((found, failure) -> Minecraft.getInstance().execute(() -> {
+                    looking = false;
+                    // The track changed while Spotify answered: that answer is about the previous one.
+                    if (!Objects.equals(current, key)) {
+                        return;
+                    }
+                    if (failure == null && found != null) {
+                        track = found.getKey();
+                        liked = found.getValue();
+                    } else {
+                        nextLookupAt = System.currentTimeMillis() + LOOKUP_RETRY_MS;
+                    }
+                }));
     }
 
     /**
@@ -104,9 +119,14 @@ public final class LikeController {
         MediaState state = MediaService.get().state();
         spotify.currentTrack().thenCompose(playing -> !sameTrack(playing, state) ? CompletableFuture.completedFuture(null)
                 : spotify.isLiked(playing).thenCompose(isLiked -> {
-                    track = playing;
-                    liked = !isLiked;
-                    return spotify.setLiked(playing, !isLiked);
+                    boolean target = !Boolean.TRUE.equals(isLiked);
+                    Minecraft.getInstance().execute(() -> {
+                        // Only the heart of that same track follows (the player may show another one by now).
+                        if (track != null && Objects.equals(track.id(), playing.id())) {
+                            liked = target;
+                        }
+                    });
+                    return spotify.setLiked(playing, target);
                 })).whenComplete((ignored, failure) -> {
                     if (failure != null) {
                         Glassify.LOGGER.warn("Could not change the like from the key", failure);
@@ -129,7 +149,12 @@ public final class LikeController {
         SpotifyLibrary.get().setLiked(current, target).whenComplete((ignored, failure) -> {
             if (failure != null) {
                 Glassify.LOGGER.warn("Could not change the like on {}", current.uri(), failure);
-                liked = !target;
+                // Revert only if the heart still shows that track, not the next one.
+                Minecraft.getInstance().execute(() -> {
+                    if (track == current) {
+                        liked = !target;
+                    }
+                });
             }
         });
     }
