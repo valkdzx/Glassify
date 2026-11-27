@@ -97,7 +97,7 @@
   "glassify.settings.island_cover_on": "Обложка: вкл",
   "glassify.settings.island_cover_off": "Обложка: выкл",
   "glassify.settings.position": "Положение: %s",
-  "glassify.settings.free_to_place": "FreeToPlace",
+  "glassify.settings.free_to_place": "Свободное размещение",
   "glassify.placement.title": "Расположение острова",
   "glassify.placement.hint": "Перетащите остров. Он притягивается к краям, центру и углам экрана.",
   "glassify.position.top": "Сверху по центру",

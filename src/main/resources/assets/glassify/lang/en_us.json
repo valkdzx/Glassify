@@ -97,7 +97,7 @@
   "glassify.settings.island_cover_on": "Cover: on",
   "glassify.settings.island_cover_off": "Cover: off",
   "glassify.settings.position": "Position: %s",
-  "glassify.settings.free_to_place": "FreeToPlace",
+  "glassify.settings.free_to_place": "Place freely",
   "glassify.placement.title": "Island placement",
   "glassify.placement.hint": "Drag the island. It snaps to the screen edges, center, and corners.",
   "glassify.position.top": "Top center",
