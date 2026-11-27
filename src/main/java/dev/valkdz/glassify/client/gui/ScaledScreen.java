@@ -21,7 +21,35 @@ public abstract class ScaledScreen extends Screen {
 
     /** Whether the size setting changed since the layout was made (call {@link #rebuildWidgets()} then). */
     protected boolean sizeChanged() {
-        return size != size();
+        return size != fittedSize();
+    }
+
+    /**
+     * The smallest area (in normal-size GUI pixels) the screen's content needs, or 0 for any. On small windows the
+     * screen is drawn smaller than the size setting so this still fits, with a small margin around it.
+     */
+    protected int fitWidth() {
+        return 0;
+    }
+
+    protected int fitHeight() {
+        return 0;
+    }
+
+    private static final int FIT_MARGIN = 8;
+
+    /** The size setting, reduced as far as the window needs for {@link #fitWidth} x {@link #fitHeight} to fit. */
+    private float fittedSize() {
+        float fitted = size();
+        float guiWidth = minecraft.getWindow().getGuiScaledWidth();
+        float guiHeight = minecraft.getWindow().getGuiScaledHeight();
+        if (fitWidth() > 0) {
+            fitted = Math.min(fitted, guiWidth / (fitWidth() + 2 * FIT_MARGIN));
+        }
+        if (fitHeight() > 0) {
+            fitted = Math.min(fitted, guiHeight / (fitHeight() + 2 * FIT_MARGIN));
+        }
+        return Math.max(0.5f, fitted);
     }
 
     /** How much bigger than normal the Glassify screens are drawn. */
@@ -31,7 +59,7 @@ public abstract class ScaledScreen extends Screen {
 
     @Override
     protected final void init() {
-        size = size();
+        size = fittedSize();
         width = Math.max(1, Math.round(minecraft.getWindow().getGuiScaledWidth() / size));
         height = Math.max(1, Math.round(minecraft.getWindow().getGuiScaledHeight() / size));
         scaledInit();

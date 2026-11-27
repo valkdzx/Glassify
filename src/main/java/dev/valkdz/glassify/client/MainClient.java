@@ -38,6 +38,40 @@ public class MainClient implements ClientModInitializer {
     public static KeyMapping openPlayer;
 
 
+    /** Space between the pause menu buttons and the mini player, and around the screen's edge. */
+    private static final int PAUSE_GAP = 8;
+    /** The pause menu's "Game Menu" title ends about here; its buttons never move above it. */
+    private static final int PAUSE_TITLE_BOTTOM = 54;
+
+    /**
+     * The mini player for the pause menu, placed for the window: below the buttons when it fits; beside them on a
+     * wide but short window; otherwise the compact version below, moving the buttons up (never over the title)
+     * when even that doesn't fit.
+     */
+    private static MiniPlayerWidget pauseMiniPlayer(java.util.List<AbstractWidget> buttons, int width, int height,
+                                                    int top, int bottom, int right) {
+        int centredX = (width - MiniPlayerWidget.WIDTH) / 2;
+        int free = height - PAUSE_GAP - bottom - PAUSE_GAP;
+        if (free >= MiniPlayerWidget.HEIGHT) {
+            return new MiniPlayerWidget(centredX, bottom + PAUSE_GAP + Math.min(2, free - MiniPlayerWidget.HEIGHT));
+        }
+        int side = width - right - 2 * PAUSE_GAP;
+        if (side >= MiniPlayerWidget.WIDTH) {
+            int x = right + PAUSE_GAP + (side - MiniPlayerWidget.WIDTH) / 2;
+            int y = Math.max(PAUSE_GAP, top + (bottom - top - MiniPlayerWidget.HEIGHT) / 2);
+            return new MiniPlayerWidget(x, y);
+        }
+        int missing = MiniPlayerWidget.COMPACT_HEIGHT - free;
+        int shift = Math.clamp(missing, 0, Math.max(0, top - PAUSE_TITLE_BOTTOM));
+        if (shift > 0) {
+            for (AbstractWidget button : buttons) {
+                button.setY(button.getY() - shift);
+            }
+        }
+        int y = Math.min(bottom - shift + PAUSE_GAP, height - PAUSE_GAP - MiniPlayerWidget.COMPACT_HEIGHT);
+        return new MiniPlayerWidget(centredX, Math.max(PAUSE_GAP, y), true);
+    }
+
     /** Showcase mode: invented names, white covers and made-up lyrics, for recording without showing one's music. */
     private static int showcase(FabricClientCommandSource source, boolean on) {
         GlassifyConfig config = GlassifyConfig.get();
@@ -49,6 +83,8 @@ public class MainClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // TEMPORARY: applies `gradlew classes` to the running dev client (does nothing outside runClient).
+        dev.valkdz.glassify.dev.HotSwap.start();
         MediaService.init();
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             MediaService.get().shutdown();
@@ -68,13 +104,16 @@ public class MainClient implements ClientModInitializer {
         // A player under the pause menu buttons.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && GlassifyConfig.get().pauseMiniPlayer) {
+                java.util.List<AbstractWidget> buttons = java.util.List.copyOf(Screens.getWidgets(screen));
+                int top = height;
                 int bottom = 0;
-                for (AbstractWidget widget : Screens.getWidgets(screen)) {
+                int right = 0;
+                for (AbstractWidget widget : buttons) {
+                    top = Math.min(top, widget.getY());
                     bottom = Math.max(bottom, widget.getBottom());
+                    right = Math.max(right, widget.getRight());
                 }
-                // Below the menu buttons when it fits, otherwise pinned to the bottom edge.
-                int y = Math.max(6, Math.min(height - MiniPlayerWidget.HEIGHT - 6, bottom + 10));
-                Screens.getWidgets(screen).add(new MiniPlayerWidget((width - MiniPlayerWidget.WIDTH) / 2, y));
+                Screens.getWidgets(screen).add(pauseMiniPlayer(buttons, width, height, top, bottom, right));
                 MediaService.get().startWatching();
                 ScreenEvents.remove(screen).register(removed -> MediaService.get().stopWatching());
             }

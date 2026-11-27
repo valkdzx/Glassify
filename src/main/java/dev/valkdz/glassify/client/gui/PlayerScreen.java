@@ -88,6 +88,36 @@ public class PlayerScreen extends ScaledScreen {
     private static final int UP_NEXT_HEADER = 22;
     private static final int UP_NEXT_ROW = 20;
     private static final int UP_NEXT_COVER = 16;
+    /** Space kept free around the panels on small windows. */
+    private static final int SCREEN_MARGIN = 8;
+    /** Where "Up next" goes: below the player (as many rows as fit), or beside it on short windows. */
+    private int upNextX;
+    private int upNextWidth;
+    private int upNextRows;
+    private boolean upNextBeside;
+    /** Width of everything shown side by side, for centring and the open animation. */
+    private int totalWidth;
+
+    /**
+     * Compact player for small windows (where the player with Up next under it doesn't fit): the same controls in a
+     * smaller panel (cover, track lines and transport side by side, the timeline and volume rows below), and a side
+     * panel that switches between the lyrics and Up next.
+     */
+    private static final int COMPACT_WIDTH = 262;
+    private static final int COMPACT_HEIGHT = 120;
+    private static final int COMPACT_COVER = 64;
+    private static final int SIDE_WIDTH = 164;
+    private static final int SIDE_GAP = 6;
+    private static final int TAB_HEIGHT = 16;
+    private boolean compact;
+    private int panelWidth = PANEL_WIDTH;
+    private int panelHeight = PANEL_HEIGHT;
+    private int coverSize = COVER_SIZE;
+    private int sideX;
+    private boolean sideLyrics;
+    private boolean sideUpNext;
+    /** Which side panel tab is open (remembered while the game runs). */
+    private static boolean sideLyricsTab = true;
     /** The animation's alpha for this frame. */
     private float alpha = 1;
 
@@ -96,20 +126,103 @@ public class PlayerScreen extends ScaledScreen {
     }
 
     @Override
+    protected int fitWidth() {
+        if (!wantsCompact()) {
+            return PANEL_WIDTH;
+        }
+        GlassifyConfig config = GlassifyConfig.get();
+        return COMPACT_WIDTH + (config.showLyrics || config.upNext ? SIDE_GAP + SIDE_WIDTH : 0);
+    }
+
+    @Override
+    protected int fitHeight() {
+        return wantsCompact() ? COMPACT_HEIGHT : PANEL_HEIGHT;
+    }
+
+    /** Whether the normal player (with Up next below it, when on) doesn't fit the window at the size setting. */
+    private boolean wantsCompact() {
+        float guiWidth = minecraft.getWindow().getGuiScaledWidth() / size();
+        float guiHeight = minecraft.getWindow().getGuiScaledHeight() / size();
+        int upNextSpace = GlassifyConfig.get().upNext ? UP_NEXT_GAP + UP_NEXT_HEADER + UpNext.SHOWN * UP_NEXT_ROW + 4 : 0;
+        return guiHeight < PANEL_HEIGHT + upNextSpace + 2 * SCREEN_MARGIN || guiWidth < PANEL_WIDTH + 2 * SCREEN_MARGIN;
+    }
+
+    @Override
     protected void scaledInit() {
         font = UiFont.get();
+        compact = wantsCompact();
+        if (compact) {
+            initCompact();
+            return;
+        }
+        panelWidth = PANEL_WIDTH;
+        panelHeight = PANEL_HEIGHT;
+        coverSize = COVER_SIZE;
+        sideLyrics = false;
+        sideUpNext = false;
         lyricsShown = GlassifyConfig.get().showLyrics && GlassifyConfig.get().lyricsPanel
                 && width >= PANEL_WIDTH + LYRICS_GAP + LyricsPanel.WIDTH + 16;
-        int total = PANEL_WIDTH + (lyricsShown ? LYRICS_GAP + LyricsPanel.WIDTH : 0);
-        left = (width - total) / 2;
-        lyricsX = left + PANEL_WIDTH + LYRICS_GAP;
-        top = (height - PANEL_HEIGHT) / 2;
+        layoutPanels();
         infoX = left + PADDING + COVER_SIZE + PADDING;
         infoWidth = left + PANEL_WIDTH - PADDING - infoX;
 
+        addTransport();
+        addVolume(top + PADDING + COVER_SIZE + 12);
+        addHeaderIcons();
+        updateWidgets();
+    }
+
+    /** The compact layout: player panel and the lyrics / Up next side panel, centred together. */
+    private void initCompact() {
+        GlassifyConfig config = GlassifyConfig.get();
+        panelWidth = COMPACT_WIDTH;
+        panelHeight = COMPACT_HEIGHT;
+        coverSize = COMPACT_COVER;
+        lyricsShown = false;
+        upNextBeside = false;
+        upNextRows = UpNext.SHOWN;
+        sideLyrics = config.showLyrics;
+        sideUpNext = config.upNext;
+        boolean side = sideLyrics || sideUpNext;
+        totalWidth = panelWidth + (side ? SIDE_GAP + SIDE_WIDTH : 0);
+        left = (width - totalWidth) / 2;
+        top = (height - panelHeight) / 2;
+        sideX = left + panelWidth + SIDE_GAP;
+        infoX = left + PADDING + coverSize + PADDING;
+        infoWidth = left + panelWidth - PADDING - infoX;
+
+        addTransport();
+        addVolume(timelineY() + 14);
+        addHeaderIcons();
+        if (sideLyrics && sideUpNext) {
+            // Two tabs on top of the side panel, like the settings tabs.
+            int tabWidth = (SIDE_WIDTH - 2 * 6 - 4) / 2;
+            GlassTextButton lyricsTab = addRenderableWidget(new GlassTextButton(sideX + 6, top + 6, tabWidth, TAB_HEIGHT,
+                    Component.translatable("glassify.library.lyrics"), button -> {
+                        sideLyricsTab = true;
+                        rebuildWidgets();
+                    }).icon(Icon.LYRICS).fixedSize());
+            GlassTextButton upNextTab = addRenderableWidget(new GlassTextButton(sideX + 6 + tabWidth + 4, top + 6, tabWidth,
+                    TAB_HEIGHT, Component.translatable("glassify.player.up_next"), button -> {
+                        sideLyricsTab = false;
+                        rebuildWidgets();
+                    }).icon(Icon.LIBRARY).fixedSize());
+            lyricsTab.setSelected(sideLyricsTab);
+            upNextTab.setSelected(!sideLyricsTab);
+        }
+        updateWidgets();
+    }
+
+    /** Whether the side panel shows the lyrics (else Up next). */
+    private boolean sideShowsLyrics() {
+        return sideLyrics && (!sideUpNext || sideLyricsTab);
+    }
+
+    /** Shuffle, previous, play, next and repeat, at the bottom of the info column (level with the cover's bottom). */
+    private void addTransport() {
         int rowWidth = 5 * BUTTON_SIZE + 4 * BUTTON_GAP;
         int x = infoX + (infoWidth - rowWidth) / 2;
-        int y = top + PADDING + COVER_SIZE - BUTTON_SIZE;
+        int y = top + PADDING + coverSize - BUTTON_SIZE;
         int step = BUTTON_SIZE + BUTTON_GAP;
 
         shuffleButton = addRenderableWidget(new IconButton(x, y, BUTTON_SIZE, Icon.SHUFFLE,
@@ -122,22 +235,36 @@ public class PlayerScreen extends ScaledScreen {
                 Component.translatable("glassify.button.next"), service::next));
         repeatButton = addRenderableWidget(new IconButton(x + 4 * step, y, BUTTON_SIZE, Icon.REPEAT,
                 Component.translatable("glassify.button.repeat"), service::cycleRepeat));
+    }
 
+    /** The volume row across the panel. */
+    private void addVolume(int y) {
         MediaState state = service.state();
         int sliderX = left + PADDING + GlassSlider.ICON_SPACE;
-        int sliderWidth = PANEL_WIDTH - 2 * PADDING - GlassSlider.ICON_SPACE - GlassSlider.VALUE_SPACE;
-        volumeSlider = addRenderableWidget(new GlassSlider(sliderX, top + PADDING + COVER_SIZE + 12, sliderWidth, 16,
+        int sliderWidth = panelWidth - 2 * PADDING - GlassSlider.ICON_SPACE - GlassSlider.VALUE_SPACE;
+        volumeSlider = addRenderableWidget(new GlassSlider(sliderX, y, sliderWidth, 16,
                 Icon.VOLUME, null, state != null && state.hasVolume() ? state.volume() / 100.0 : 1.0,
                 v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
+    }
+
+    /** Lyrics, like, library and settings in the panel's top-right corner, and the Yandex Music offer under it. */
+    private void addHeaderIcons() {
         // The heart saves the playing track to Spotify's liked songs (when logged in to the Spotify library).
         // Shows or hides the lyrics panel on the right.
-        int settingsX = left + PANEL_WIDTH - PADDING - GEAR_SIZE;
+        int settingsX = left + panelWidth - PADDING - GEAR_SIZE;
         int libraryX = settingsX - GEAR_SIZE - BUTTON_GAP;
         likeIconX = libraryX - GEAR_SIZE - BUTTON_GAP;
         lyricsIconX = likeIconX - GEAR_SIZE - 4;
+        lyricsButton = null;
         if (GlassifyConfig.get().showLyrics) {
             lyricsButton = addRenderableWidget(new IconButton(lyricsIconX,
                     top + PADDING - 2, GEAR_SIZE, Icon.LYRICS, Component.translatable("glassify.library.lyrics"), () -> {
+                        if (compact) {
+                            // Compact: the side panel's lyrics tab (or back to Up next).
+                            sideLyricsTab = !sideShowsLyrics();
+                            rebuildWidgets();
+                            return;
+                        }
                         GlassifyConfig.get().lyricsPanel = !GlassifyConfig.get().lyricsPanel;
                         GlassifyConfig.get().save();
                         // Slide the player from where it was to its new place; a closed panel fades out in place.
@@ -149,9 +276,9 @@ public class PlayerScreen extends ScaledScreen {
                         ghostLyricsX = wasShown && !lyricsShown ? oldLyricsX : Integer.MIN_VALUE;
                         lyricsSlide.start();
                     }));
-            lyricsButton.setHighlighted(lyricsShown);
+            lyricsButton.setHighlighted(compact ? sideShowsLyrics() : lyricsShown);
         }
-        yandexControlButton = addRenderableWidget(new GlassTextButton(left + (PANEL_WIDTH - 230) / 2, top + PANEL_HEIGHT + 8,
+        yandexControlButton = addRenderableWidget(new GlassTextButton(left + (panelWidth - 230) / 2, top + panelHeight + 8,
                 230, 20, Component.translatable("glassify.yandex.full_control"), button -> confirmYandexRestart()));
         yandexControlButton.setTooltip(Tooltip.create(Component.translatable("glassify.yandex.full_control.tooltip")));
         likeButton = addRenderableWidget(new IconButton(likeIconX, top + PADDING - 2, GEAR_SIZE,
@@ -163,7 +290,6 @@ public class PlayerScreen extends ScaledScreen {
         addRenderableWidget(new IconButton(settingsX, top + PADDING - 2, GEAR_SIZE,
                 Icon.SETTINGS, Component.translatable("glassify.settings.title"),
                 () -> minecraft.gui.setScreen(new SettingsScreen(this))));
-        updateWidgets();
     }
 
     @Override
@@ -196,9 +322,35 @@ public class PlayerScreen extends ScaledScreen {
         animation.close(super::onClose);
     }
 
+    /**
+     * Places the player, the lyrics and "Up next". Normally Up next sits below the centred player; on a short window
+     * the player moves up to make room, Up next shows as many rows as fit, and when not even all of them fit it
+     * moves beside the player instead (where the lyrics would be, if they're off and the window is wide enough).
+     */
+    private void layoutPanels() {
+        boolean wantsUpNext = GlassifyConfig.get().upNext;
+        int fullUpNext = UP_NEXT_GAP + UP_NEXT_HEADER + UpNext.SHOWN * UP_NEXT_ROW + 4;
+        int centred = (height - PANEL_HEIGHT) / 2;
+        top = wantsUpNext ? Math.max(Math.min(centred, height - SCREEN_MARGIN - PANEL_HEIGHT - fullUpNext),
+                Math.min(centred, SCREEN_MARGIN)) : centred;
+        int below = height - SCREEN_MARGIN - (top + PANEL_HEIGHT + UP_NEXT_GAP + UP_NEXT_HEADER + 4);
+        upNextRows = wantsUpNext ? Math.clamp(below / UP_NEXT_ROW, 0, UpNext.SHOWN) : 0;
+        upNextBeside = wantsUpNext && upNextRows < UpNext.SHOWN && !lyricsShown
+                && width >= PANEL_WIDTH + LYRICS_GAP + LyricsPanel.WIDTH + 2 * SCREEN_MARGIN;
+        if (upNextBeside) {
+            top = centred;
+            upNextRows = UpNext.SHOWN;
+        }
+        boolean side = lyricsShown || upNextBeside;
+        totalWidth = PANEL_WIDTH + (side ? LYRICS_GAP + LyricsPanel.WIDTH : 0);
+        left = (width - totalWidth) / 2;
+        lyricsX = left + PANEL_WIDTH + LYRICS_GAP;
+        upNextX = upNextBeside ? lyricsX : left;
+        upNextWidth = upNextBeside ? LyricsPanel.WIDTH : PANEL_WIDTH;
+    }
+
     private void beginTransform(GuiGraphicsExtractor graphics) {
-        float total = PANEL_WIDTH + (lyricsShown ? LYRICS_GAP + LyricsPanel.WIDTH : 0);
-        animation.begin(graphics, left + total / 2f, top + PANEL_HEIGHT / 2f);
+        animation.begin(graphics, left + totalWidth / 2f, top + panelHeight / 2f);
         graphics.pose().pushMatrix();
         graphics.pose().translate(currentSlide(), 0);
     }
@@ -286,7 +438,22 @@ public class PlayerScreen extends ScaledScreen {
         animation.update(children());
         alpha = animation.alpha();
         beginTransform(graphics);
-        IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, PANEL_RADIUS, alpha);
+        IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, panelWidth, panelHeight, PANEL_RADIUS, alpha);
+        if (compact) {
+            if (sideLyrics || sideUpNext) {
+                IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, sideX, top, SIDE_WIDTH, panelHeight,
+                        PANEL_RADIUS, alpha);
+            }
+            if (sideLyrics && sideUpNext) {
+                // The selected tab's bubble.
+                int tabWidth = (SIDE_WIDTH - 2 * 6 - 4) / 2;
+                IslandRendering.glassButton(graphics, sideX + 6 + (sideLyricsTab ? 0 : tabWidth + 4), top + 6, tabWidth,
+                        TAB_HEIGHT, 1, true, alpha);
+            }
+            updateUpNext();
+            endTransform(graphics);
+            return;
+        }
         if (lyricsShown) {
             float panelAlpha = lyricsAlpha();
             IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT,
@@ -300,23 +467,61 @@ public class PlayerScreen extends ScaledScreen {
             graphics.pose().popMatrix();
         }
         // Up next fades in under the player once the queue is known (and keeps its size while fading out).
-        List<LibraryProvider.Track> next = upNext.tracks(service.state());
-        long now = System.nanoTime();
-        float dt = upNextFrame == 0 ? 0 : Math.min(0.1f, (now - upNextFrame) / 1e9f);
-        upNextFrame = now;
-        if (!next.isEmpty()) {
-            upNextCount = next.size();
-        }
-        upNextAlpha = Anim.approach(upNextAlpha, next.isEmpty() ? 0 : 1, dt, 10);
+        updateUpNext();
         if (upNextAlpha > 0.01f && upNextCount > 0) {
-            IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, upNextTop(), PANEL_WIDTH, upNextHeight(),
+            IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, upNextX, upNextTop(), upNextWidth, upNextHeight(),
                     PANEL_RADIUS, alpha * upNextAlpha);
         }
         endTransform(graphics);
     }
 
+    /** Follows the queue: how many rows to show and the fade in / out. */
+    private void updateUpNext() {
+        List<LibraryProvider.Track> next = upNext.tracks(service.state());
+        long now = System.nanoTime();
+        float dt = upNextFrame == 0 ? 0 : Math.min(0.1f, (now - upNextFrame) / 1e9f);
+        upNextFrame = now;
+        if (!next.isEmpty()) {
+            upNextCount = Math.min(next.size(), upNextRows);
+        }
+        upNextAlpha = Anim.approach(upNextAlpha, next.isEmpty() ? 0 : 1, dt, 10);
+    }
+
+    /** Top of the side panel's content: below the tabs when there are two. */
+    private int sideContentTop() {
+        return top + (sideLyrics && sideUpNext ? 6 + TAB_HEIGHT + 4 : 8);
+    }
+
+    /** The compact side panel: the lyrics, or Up next (with its own heading when it has no tab). */
+    private void extractSide(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int contentTop = sideContentTop();
+        int contentHeight = top + panelHeight - 6 - contentTop;
+        if (sideShowsLyrics()) {
+            lyricsPanel.draw(graphics, font, service.state(), sideX, contentTop, SIDE_WIDTH, contentHeight, mouseX, mouseY,
+                    alpha);
+            return;
+        }
+        if (!sideUpNext) {
+            return;
+        }
+        int rowsTop = contentTop + 2;
+        if (!sideLyrics) {
+            graphics.text(font, UiFont.bold(Component.translatable("glassify.player.up_next")), sideX + PADDING, contentTop,
+                    fade(COLOR_WHITE), false);
+            rowsTop = contentTop + 16;
+        }
+        List<LibraryProvider.Track> next = upNext.tracks(service.state());
+        if (next.isEmpty()) {
+            UiFont.centered(graphics, font, Component.translatable("glassify.player.up_next_empty"), sideX + SIDE_WIDTH / 2,
+                    contentTop + contentHeight / 2 - 4, fade(0xB0FFFFFF));
+            return;
+        }
+        int rows = Math.min(upNextCount, Math.max(0, (top + panelHeight - 6 - rowsTop) / UP_NEXT_ROW));
+        drawUpNextRows(graphics, next, sideX + PADDING, rowsTop, SIDE_WIDTH - 2 * PADDING, rows, alpha * upNextAlpha);
+    }
+
     private int upNextTop() {
-        return top + PANEL_HEIGHT + UP_NEXT_GAP;
+        return upNextBeside ? top : top + PANEL_HEIGHT + UP_NEXT_GAP;
     }
 
     private int upNextHeight() {
@@ -327,18 +532,24 @@ public class PlayerScreen extends ScaledScreen {
     private void extractUpNext(GuiGraphicsExtractor graphics) {
         float a = alpha * upNextAlpha;
         List<LibraryProvider.Track> next = upNext.tracks(service.state());
-        if (a < 0.02f || next.isEmpty()) {
+        if (a < 0.02f || next.isEmpty() || upNextCount == 0) {
             return;
         }
         int panelTop = upNextTop();
-        int x = left + PADDING;
+        int x = upNextX + PADDING;
         graphics.text(font, UiFont.bold(Component.translatable("glassify.player.up_next")), x, panelTop + 8,
                 Anim.withAlpha(0xFFFFFFFF, a), false);
+        drawUpNextRows(graphics, next, x, panelTop + UP_NEXT_HEADER, upNextWidth - 2 * PADDING, upNextCount, a);
+    }
+
+    /** The rows of Up next: cover, title in bold, artists after it. */
+    private void drawUpNextRows(GuiGraphicsExtractor graphics, List<LibraryProvider.Track> next, int x, int rowsTop,
+                                int width, int rows, float a) {
         int textX = x + UP_NEXT_COVER + 8;
-        int textWidth = left + PANEL_WIDTH - PADDING - textX;
-        for (int i = 0; i < next.size(); i++) {
+        int textWidth = x + width - textX;
+        for (int i = 0; i < Math.min(next.size(), rows); i++) {
             LibraryProvider.Track track = next.get(i);
-            int rowTop = panelTop + UP_NEXT_HEADER + i * UP_NEXT_ROW;
+            int rowTop = rowsTop + i * UP_NEXT_ROW;
             Identifier cover = track.coverUrl() != null ? RemoteImages.INSTANCE.get(track.coverUrl()) : null;
             if (cover != null) {
                 IslandRendering.roundedTexture(graphics, cover, x, rowTop, UP_NEXT_COVER, Anim.withAlpha(0xFFFFFFFF, a));
@@ -361,12 +572,16 @@ public class PlayerScreen extends ScaledScreen {
         beginTransform(graphics);
         super.scaledRender(graphics, mouseX, mouseY, partialTick);
         extractPlayer(graphics, mouseX, mouseY);
-        if (lyricsShown) {
+        if (compact) {
+            extractSide(graphics, mouseX, mouseY);
+        } else if (lyricsShown) {
             lyricsPanel.draw(graphics, font, service.state(), lyricsX, top, LyricsPanel.WIDTH, PANEL_HEIGHT, mouseX, mouseY,
                     lyricsAlpha());
         }
         extractStatusLine(graphics);
-        extractUpNext(graphics);
+        if (!compact) {
+            extractUpNext(graphics);
+        }
         endTransform(graphics);
     }
 
@@ -376,10 +591,10 @@ public class PlayerScreen extends ScaledScreen {
         int coverY = top + PADDING;
 
         boolean hasCover = state != null
-                && CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverX, coverY, COVER_SIZE, fade(0xFFFFFFFF));
+                && CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverX, coverY, coverSize, fade(0xFFFFFFFF));
         if (!hasCover) {
-            graphics.fill(coverX, coverY, coverX + COVER_SIZE, coverY + COVER_SIZE, fade(COLOR_PLACEHOLDER));
-            graphics.centeredText(font, "♪", coverX + COVER_SIZE / 2, coverY + COVER_SIZE / 2 - 4, fade(COLOR_DARK_GRAY));
+            graphics.fill(coverX, coverY, coverX + coverSize, coverY + coverSize, fade(COLOR_PLACEHOLDER));
+            graphics.centeredText(font, "♪", coverX + coverSize / 2, coverY + coverSize / 2 - 4, fade(COLOR_DARK_GRAY));
         }
 
         int textY = top + PADDING + 2;
@@ -421,7 +636,9 @@ public class PlayerScreen extends ScaledScreen {
     }
 
     private void extractTimeline(GuiGraphicsExtractor graphics, MediaState state, int mouseX, int mouseY) {
-        timeline.draw(graphics, font, state, infoX, timelineY(), infoWidth, mouseX, mouseY, alpha);
+        // Compact: a full-width row under the cover; normal: in the info column.
+        timeline.draw(graphics, font, state, compact ? left + PADDING : infoX, timelineY(),
+                compact ? panelWidth - 2 * PADDING : infoWidth, mouseX, mouseY, alpha);
     }
 
     /** Only errors are shown; there is no "connected" line any more. */
@@ -430,8 +647,8 @@ public class PlayerScreen extends ScaledScreen {
         if (status == null) {
             return;
         }
-        String line = GuiText.plain(font, status.text().getString(), PANEL_WIDTH - 2 * PADDING);
-        graphics.text(font, line, left + PADDING, top + PANEL_HEIGHT - 12, fade(COLOR_ERROR), false);
+        String line = GuiText.plain(font, status.text().getString(), panelWidth - 2 * PADDING);
+        graphics.text(font, line, left + PADDING, top + panelHeight - 12, fade(COLOR_ERROR), false);
     }
 
     @Override
@@ -439,7 +656,7 @@ public class PlayerScreen extends ScaledScreen {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && timeline.mousePressed(event.x(), event.y())) {
             return true;
         }
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && lyricsShown && lyricsPanel.click(event.x(), event.y(), service.state())) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && lyricsVisible() && lyricsPanel.click(event.x(), event.y(), service.state())) {
             return true;
         }
         return super.scaledMouseClicked(event, doubleClick);
@@ -447,7 +664,7 @@ public class PlayerScreen extends ScaledScreen {
 
     @Override
     protected boolean scaledMouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        return lyricsShown && lyricsPanel.scrolled(mouseX, mouseY, vertical)
+        return lyricsVisible() && lyricsPanel.scrolled(mouseX, mouseY, vertical)
                 || super.scaledMouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
 
@@ -466,8 +683,13 @@ public class PlayerScreen extends ScaledScreen {
         return false;
     }
 
+    /** Whether the lyrics are on screen (their own panel, or the compact side panel's tab). */
+    private boolean lyricsVisible() {
+        return compact ? sideShowsLyrics() : lyricsShown;
+    }
+
     private int timelineY() {
-        return top + PADDING + 48;
+        return compact ? top + PADDING + coverSize + 6 : top + PADDING + 48;
     }
 
 }

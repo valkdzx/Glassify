@@ -25,6 +25,11 @@ public class MiniPlayerWidget extends AbstractWidget {
     /** Same width as the vanilla pause menu buttons. */
     public static final int WIDTH = 204;
     public static final int HEIGHT = 52;
+    /**
+     * Compact version for small windows, with everything still there in one row: cover, "title · artist" over a
+     * seekable timeline with its times, and previous / play / next.
+     */
+    public static final int COMPACT_HEIGHT = 38;
     private static final int PADDING = 7;
     private static final int COVER = 24;
     /** The timeline row sits under the cover row. */
@@ -41,9 +46,15 @@ public class MiniPlayerWidget extends AbstractWidget {
     private final Timeline timeline = new Timeline();
     private final IconSwap playIcon = new IconSwap(Icon.PLAY);
     private final HoverAnimation[] hovers = {new HoverAnimation(), new HoverAnimation(), new HoverAnimation()};
+    private final boolean compact;
 
     public MiniPlayerWidget(int x, int y) {
-        super(x, y, WIDTH, HEIGHT, Component.translatable("glassify.screen.title"));
+        this(x, y, false);
+    }
+
+    public MiniPlayerWidget(int x, int y, boolean compact) {
+        super(x, y, WIDTH, compact ? COMPACT_HEIGHT : HEIGHT, Component.translatable("glassify.screen.title"));
+        this.compact = compact;
     }
 
     @Override
@@ -72,12 +83,24 @@ public class MiniPlayerWidget extends AbstractWidget {
         int textX = coverX + COVER + 7;
         int textWidth = buttonX(0) - 6 - textX;
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
-        graphics.text(font, GuiText.fit(font, title, textWidth, true), textX, coverY + 2, white, false);
-        if (state.artist() != null) {
-            graphics.text(font, GuiText.fit(font, state.artist(), textWidth, false), textX, coverY + 14, Anim.withAlpha(CoverArt.INSTANCE.secondaryText(), shown), false);
+        if (compact) {
+            // One line of text, the timeline (with its times, seekable) right under it.
+            Component titleText = GuiText.fit(font, title, textWidth, true);
+            int titleWidth = font.width(titleText);
+            graphics.text(font, titleText, textX, coverY + 1, white, false);
+            if (state.artist() != null && titleWidth + 20 < textWidth) {
+                graphics.text(font, GuiText.fit(font, " · " + state.artist(), textWidth - titleWidth, false),
+                        textX + titleWidth, coverY + 1, Anim.withAlpha(CoverArt.INSTANCE.secondaryText(), shown), false);
+            }
+            timeline.draw(graphics, font, state, textX, coverY + 14, textWidth, mouseX, mouseY, shown);
+        } else {
+            graphics.text(font, GuiText.fit(font, title, textWidth, true), textX, coverY + 2, white, false);
+            if (state.artist() != null) {
+                graphics.text(font, GuiText.fit(font, state.artist(), textWidth, false), textX, coverY + 14,
+                        Anim.withAlpha(CoverArt.INSTANCE.secondaryText(), shown), false);
+            }
+            timeline.draw(graphics, font, state, x + PADDING, y + TIMELINE_TOP, width - 2 * PADDING, mouseX, mouseY, shown);
         }
-
-        timeline.draw(graphics, font, state, x + PADDING, y + TIMELINE_TOP, width - 2 * PADDING, mouseX, mouseY, shown);
 
         playIcon.set(state.playing() ? Icon.PAUSE : Icon.PLAY);
         int[] iconSizes = {11, 13, 11};
@@ -112,7 +135,11 @@ public class MiniPlayerWidget extends AbstractWidget {
                 return;
             }
         }
-        if (event.y() < getY() + PADDING + COVER + 2 && event.x() < buttonX(0)) {
+        // The cover and the text open the full player (compact: the cover and the title line, not the timeline).
+        boolean overInfo = compact
+                ? event.x() < getX() + PADDING + COVER + 7 || event.y() < getY() + PADDING + 11
+                : event.y() < getY() + PADDING + COVER + 2;
+        if (overInfo && event.x() < buttonX(0)) {
             Minecraft.getInstance().gui.setScreen(new PlayerScreen());
         }
     }
