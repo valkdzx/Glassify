@@ -42,6 +42,9 @@ public final class Lyrics {
         }
     });
     private final Map<String, CompletableFuture<?>> pending = new LinkedHashMap<>();
+    /** Lookups that failed (network, server): tried again after RETRY_MS instead of caching "no lyrics". */
+    private final Map<String, Long> retryAt = new LinkedHashMap<>();
+    private static final long RETRY_MS = 30_000;
 
     public static synchronized Lyrics get() {
         if (instance == null) {
@@ -59,21 +62,35 @@ public final class Lyrics {
             // Real lyrics would give the song away.
             return Showcase.lyrics(title, durationMs);
         }
-        String key = title + "|" + artist;
+        // The length is part of the key: right after a track change the session can report the new title with the
+        // previous track's length, and a lookup matched on that length must not stick to the new track.
+        String key = title + "|" + artist + "|" + Math.round(durationMs / 1000.0);
         List<Line> cached = cache.get(key);
         if (cached != null) {
             return cached;
         }
+        Long retry = retryAt.get(key);
+        if (retry != null && System.currentTimeMillis() < retry) {
+            return List.of();
+        }
         if (!pending.containsKey(key)) {
+            retryAt.remove(key);
             pending.put(key, CompletableFuture.runAsync(() -> {
-                List<Line> lines = List.of();
+                List<Line> lines = null;
                 try {
                     lines = fetch(title, artist, durationMs);
                 } catch (Exception e) {
                     Glassify.LOGGER.debug("Lyrics lookup failed for {}", key, e);
                 }
-                cache.put(key, lines);
                 synchronized (this) {
+                    if (lines != null) {
+                        cache.put(key, lines);
+                    } else {
+                        retryAt.put(key, System.currentTimeMillis() + RETRY_MS);
+                        if (retryAt.size() > CACHE_SIZE) {
+                            retryAt.remove(retryAt.keySet().iterator().next());
+                        }
+                    }
                     pending.remove(key);
                 }
             }, Workers.IO));

@@ -267,8 +267,10 @@ public final class MacMediaBridge implements MediaBridge {
                     thumbnailKey = null;
                     continue;
                 }
-                if (!Objects.equals(state.key(), thumbnailKey)) {
-                    thumbnailKey = state.key();
+                // Keyed by Spotify's artwork URL too, in case it changes a poll after the track itself.
+                String artKey = state.key() + "|" + artUrl;
+                if (!Objects.equals(artKey, thumbnailKey)) {
+                    thumbnailKey = artKey;
                     byte[] image = artwork();
                     if (image != null) {
                         listener.onThumbnail(state.key(), image);

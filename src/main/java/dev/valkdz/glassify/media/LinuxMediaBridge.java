@@ -242,8 +242,11 @@ public final class LinuxMediaBridge implements MediaBridge {
                     properties = properties(connection, player).GetAll(PLAYER);
                     MediaState state = state(properties);
                     String art = string(metadata(properties), "mpris:artUrl");
-                    if (!Objects.equals(state.key(), thumbnailKey) && art != null) {
-                        thumbnailKey = state.key();
+                    // Keyed by the art URL too: players (Spotify) can publish the new track before its artUrl,
+                    // so the first poll of a track may still carry the previous cover.
+                    String artKey = state.key() + "|" + art;
+                    if (!Objects.equals(artKey, thumbnailKey) && art != null) {
+                        thumbnailKey = artKey;
                         byte[] image = artwork(art);
                         if (image != null) {
                             listener.onThumbnail(state.key(), image);

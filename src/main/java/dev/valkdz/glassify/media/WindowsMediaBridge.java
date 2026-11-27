@@ -6,6 +6,7 @@ import dev.valkdz.glassify.media.windows.SmtcClient;
 import dev.valkdz.glassify.media.windows.SpectrumCapture;
 import dev.valkdz.glassify.media.windows.WinRt;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -17,6 +18,11 @@ import java.util.concurrent.TimeUnit;
  */
 public final class WindowsMediaBridge implements MediaBridge {
     private static final long COMMAND_SETTLE_MS = 150;
+    /**
+     * After a track change the thumbnail is read again for this long: players (Spotify) publish the new title
+     * before the new cover, so the first read can still return the previous track's image.
+     */
+    private static final long THUMBNAIL_RETRY_MS = 5000;
     private static final long METER_INTERVAL_MS = 33;
     private static final long SPECTRUM_RETRY_MS = 10_000;
 
@@ -160,6 +166,8 @@ public final class WindowsMediaBridge implements MediaBridge {
 
         MediaState lastState = null;
         String thumbnailKey = null;
+        long thumbnailRetryUntil = 0;
+        byte[] lastThumbnail = null;
         String meterProcess = null;
         boolean hadSession = true;
         long nextPoll = 0;
@@ -221,16 +229,26 @@ public final class WindowsMediaBridge implements MediaBridge {
                         lastState = null;
                         meterProcess = null;
                         thumbnailKey = null;
+                        thumbnailRetryUntil = 0;
+                        lastThumbnail = null;
                         continue;
                     }
                     snapshot = client.read(session);
                     meterProcess = snapshot.processName();
                     MediaState state = snapshot.state();
-                    if (!Objects.equals(state.key(), thumbnailKey) && snapshot.thumbnailReference() != null) {
-                        // Remember the key first so a broken thumbnail isn't retried every poll.
-                        thumbnailKey = state.key();
+                    boolean newTrack = !Objects.equals(state.key(), thumbnailKey);
+                    boolean retrying = !newTrack && System.currentTimeMillis() < thumbnailRetryUntil;
+                    if ((newTrack || retrying) && snapshot.thumbnailReference() != null) {
+                        if (newTrack) {
+                            thumbnailKey = state.key();
+                            thumbnailRetryUntil = System.currentTimeMillis() + THUMBNAIL_RETRY_MS;
+                        }
                         byte[] image = client.readThumbnail(snapshot.thumbnailReference());
-                        if (image != null) {
+                        // The same bytes as the last cover are either the previous track's image (not updated yet:
+                        // read again next poll) or the same album art (already shown): either way nothing to send.
+                        if (image != null && !Arrays.equals(image, lastThumbnail)) {
+                            lastThumbnail = image;
+                            thumbnailRetryUntil = 0;
                             listener.onThumbnail(state.key(), image);
                         }
                     }

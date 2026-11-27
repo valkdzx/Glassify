@@ -1,5 +1,6 @@
 package dev.valkdz.glassify.media;
 
+import dev.valkdz.glassify.spotify.SpotifyMetadata;
 import dev.valkdz.glassify.yandex.YandexMetadata;
 import dev.valkdz.glassify.yandex.YandexCdp;
 import dev.valkdz.glassify.yandex.YnisonRemote;
@@ -96,7 +97,7 @@ public final class MediaService {
 
     /** @return the shown state, or null when the app has no media session (invented names in showcase mode). */
     public MediaState state() {
-        return Showcase.state(YandexCdp.get().apply(YnisonRemote.get().apply(YandexMetadata.enrich(rawState()))));
+        return Showcase.state(YandexCdp.get().apply(YnisonRemote.get().apply(SpotifyMetadata.enrich(YandexMetadata.enrich(rawState())))));
     }
 
     /** The real state, for the commands that build on it. */
