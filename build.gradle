@@ -57,6 +57,20 @@ tasks.register("winrtCheck", JavaExec) {
     args(project.findProperty("source") ?: "spotify")
 }
 
+// TEMPORARY dev hot swap (src/main/java/dev/valkdz/glassify/dev): `gradlew classes` while runClient is open swaps
+// the changed classes into the game and reloads changed resources, without a restart.
+loom {
+    runs {
+        client {
+            vmArg "-Djdk.attach.allowAttachSelf=true"
+            vmArg "-XX:+EnableDynamicAgentLoading"
+            property "glassify.dev", "true"
+            property "glassify.dev.classes", file("build/classes/java/main").absolutePath
+            property "glassify.dev.resources", file("build/resources/main").absolutePath
+        }
+    }
+}
+
 processResources {
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version
