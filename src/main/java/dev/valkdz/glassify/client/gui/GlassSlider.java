@@ -33,6 +33,8 @@ public class GlassSlider extends AbstractSliderButton {
     private final HoverAnimation hover = new HoverAnimation();
     private boolean dragging;
     private int labelSpace;
+    /** When set, the track is a gradient of these colours (a colour picker) instead of a white fill. */
+    private java.util.function.DoubleToIntFunction trackColors;
 
     public GlassSlider(int x, int y, int width, int height, Icon icon, Component label, double value,
                        DoubleFunction<String> format, DoubleConsumer onChange) {
@@ -47,6 +49,12 @@ public class GlassSlider extends AbstractSliderButton {
     /** Where the label starts, as an offset to the left of the track. */
     public GlassSlider labelSpace(int space) {
         this.labelSpace = space;
+        return this;
+    }
+
+    /** Draws the track as a gradient of {@code colorAt(0..1)}; the knob shows the picked colour. */
+    public GlassSlider trackColors(java.util.function.DoubleToIntFunction colorAt) {
+        this.trackColors = colorAt;
         return this;
     }
 
@@ -106,13 +114,35 @@ public class GlassSlider extends AbstractSliderButton {
         float h = hover.update(isHovered() || dragging);
         graphics.pose().pushMatrix();
         graphics.pose().scale(1 / scale, 1 / scale);
-        IslandRendering.shape(graphics, IslandRendering.SOLID, trackLeft, top, trackWidth, thickness, Anim.withAlpha(0x40FFFFFF, a));
-        IslandRendering.shape(graphics, IslandRendering.SOLID, trackLeft, top, Math.max(thickness, knobX - trackLeft), thickness,
-                Anim.withAlpha(active ? 0xFFFFFFFF : 0xFF7F7F7F, a));
+        if (trackColors != null) {
+            // A thicker gradient track with round ends, dimmed while inactive.
+            float dim = active ? a : a * 0.35f;
+            int gradient = Math.round(6 * scale);
+            int gradientTop = Math.round(centerY * scale - gradient / 2f);
+            IslandRendering.shape(graphics, IslandRendering.SOLID, trackLeft - gradient / 2, gradientTop, gradient, gradient,
+                    Anim.withAlpha(0xFF000000 | trackColors.applyAsInt(0), dim));
+            IslandRendering.shape(graphics, IslandRendering.SOLID, trackLeft + trackWidth - gradient / 2, gradientTop, gradient,
+                    gradient, Anim.withAlpha(0xFF000000 | trackColors.applyAsInt(1), dim));
+            int stepPx = Math.max(1, Math.round(scale));
+            for (int px = 0; px < trackWidth; px += stepPx) {
+                int color = 0xFF000000 | trackColors.applyAsInt((px + stepPx / 2.0) / trackWidth);
+                graphics.fill(trackLeft + px, gradientTop, Math.min(trackLeft + trackWidth, trackLeft + px + stepPx),
+                        gradientTop + gradient, Anim.withAlpha(color, dim));
+            }
+        } else {
+            IslandRendering.shape(graphics, IslandRendering.SOLID, trackLeft, top, trackWidth, thickness, Anim.withAlpha(0x40FFFFFF, a));
+            IslandRendering.shape(graphics, IslandRendering.SOLID, trackLeft, top, Math.max(thickness, knobX - trackLeft), thickness,
+                    Anim.withAlpha(active ? 0xFFFFFFFF : 0xFF7F7F7F, a));
+        }
         if (active) {
             int knob = Math.round((10 + 2 * h) * scale);
             IslandRendering.shape(graphics, IslandRendering.SOLID, knobX - knob / 2, Math.round(centerY * scale) - knob / 2,
                     knob, knob, Anim.withAlpha(0xFFF4F4F6, a));
+            if (trackColors != null) {
+                int inner = Math.round((6 + 2 * h) * scale);
+                IslandRendering.shape(graphics, IslandRendering.SOLID, knobX - inner / 2, Math.round(centerY * scale) - inner / 2,
+                        inner, inner, Anim.withAlpha(0xFF000000 | trackColors.applyAsInt(value), a));
+            }
         }
         graphics.pose().popMatrix();
 

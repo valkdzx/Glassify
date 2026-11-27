@@ -40,6 +40,15 @@ public final class DynamicIsland implements HudElement {
     /** Where the vanilla boss bars start (their name text), see {@link #reservedTop()}. */
     private static final float BOSS_BARS_TOP = 3;
     private static final int COMPACT_HEIGHT = 18;
+    /**
+     * With the progress setting the compact island grows by this strip for a thin rounded progress bar, laid out
+     * evenly: a {@link #PROGRESS_GAP} below the cover, and as far from the pill's bottom as the cover is from its top.
+     */
+    private static final int PROGRESS_STRIP = 4;
+    private static final float PROGRESS_THICKNESS = 2;
+    private static final float PROGRESS_GAP = 2;
+    /** Centre of the bar: the compact cover (12 high, centred in the 18 of content) ends at 15. */
+    private static final float PROGRESS_CENTER = (COMPACT_HEIGHT + 12) / 2f + PROGRESS_GAP + PROGRESS_THICKNESS / 2;
     private static final int EXPANDED_WIDTH = 240;
     private static final int EXPANDED_HEIGHT = 96;
     /** Corner radius once expanded; the compact island is a pill because this exceeds half its height. */
@@ -124,6 +133,37 @@ public final class DynamicIsland implements HudElement {
     /** How much bigger the island is drawn than its layout (the size setting); its mouse input is scaled back. */
     public static float scale() {
         return Math.clamp(GlassifyConfig.get().islandScale, 0.5f, 2f);
+    }
+
+    /** Height of the compact island in island units (taller with the progress strip on a track with a timeline). */
+    public static float compactHeight(MediaState state) {
+        return COMPACT_HEIGHT + (progressStrip(state) ? PROGRESS_STRIP : 0);
+    }
+
+    /** Whether the compact island shows the progress strip along its bottom. */
+    public static boolean progressStrip(MediaState state) {
+        return GlassifyConfig.get().islandProgress && (state == null || state.hasTimeline());
+    }
+
+    /**
+     * The compact progress bar in island units from the pill's top-left: {left, right, centre y, thickness}.
+     * Its ends line up with the content above: the cover's left edge and the equalizer's right edge
+     * (without a cover, the centred equalizer's edges).
+     */
+    public static float[] compactProgressBar(float width, boolean cover) {
+        float barsWidth = COMPACT_BARS * COMPACT_BAR_WIDTH + (COMPACT_BARS - 1) * COMPACT_BAR_GAP;
+        float left = cover ? COMPACT_PADDING : (width - barsWidth) / 2f;
+        float right = cover ? width - COMPACT_BARS_INSET : (width + barsWidth) / 2f;
+        // This low in the pill its sides already curve in: keep the ends clear of the curve and the glass rim.
+        float radius = (COMPACT_HEIGHT + PROGRESS_STRIP) / 2f;
+        float below = PROGRESS_CENTER + PROGRESS_THICKNESS / 2 - radius;
+        float side = radius - (float) Math.sqrt(radius * radius - below * below) + 2.5f;
+        return new float[]{Math.max(left, side), Math.min(right, width - side), PROGRESS_CENTER, PROGRESS_THICKNESS};
+    }
+
+    /** Compact height for a preview without a track (the placement screen): the strip counts when it's on. */
+    public static float compactHeightPreview() {
+        return COMPACT_HEIGHT + (GlassifyConfig.get().islandProgress ? PROGRESS_STRIP : 0);
     }
 
     /** The island's area in GUI pixels (left, top, right, bottom + a small gap) while shown at the top, or null. */
@@ -312,16 +352,17 @@ public final class DynamicIsland implements HudElement {
             centeredAtTop = false;
             // Start small again so the island grows in next time.
             width = COMPACT_WIDTH * 0.6f;
-            height = COMPACT_HEIGHT;
+            height = compactHeight(shown);
             return;
         }
+        float compactHeight = compactHeight(shown);
         int compactWidth = withCover ? COMPACT_WIDTH : COMPACT_WIDTH_BARS_ONLY;
         width = approach(width, expanded ? EXPANDED_WIDTH : compactWidth, dt, 11);
         boolean lyrics = expanded && GlassifyConfig.get().showLyrics && GlassifyConfig.get().islandLyrics
                 && LyricLine.available(shown);
-        height = approach(height, expanded ? EXPANDED_HEIGHT + (lyrics ? LYRICS_HEIGHT : 0) : COMPACT_HEIGHT, dt, 11);
+        height = approach(height, expanded ? EXPANDED_HEIGHT + (lyrics ? LYRICS_HEIGHT : 0) : compactHeight, dt, 11);
 
-        float e = clamp01((height - COMPACT_HEIGHT) / (EXPANDED_HEIGHT - COMPACT_HEIGHT));
+        float e = clamp01((height - compactHeight) / (EXPANDED_HEIGHT - compactHeight));
         // Anchored to its edge or corner, so it grows away from it when expanded.
         // Everything below is laid out in island units (GUI pixels / k); the offset stays in GUI pixels.
         graphics.pose().pushMatrix();
@@ -344,12 +385,18 @@ public final class DynamicIsland implements HudElement {
         topArea = nearTop && visibility > 0.05f ? new float[]{x * k, y * k, (x + width) * k, (y + height) * k + 4} : null;
         // Physical pixels per island unit.
         float scale = (float) Minecraft.getInstance().getWindow().getGuiScale() * k;
-        int accent = CoverArt.INSTANCE.accent();
+        // Load the cover even when the compact island doesn't show it: the equalizer takes its colour from it, and
+        // without this a track that was already playing before the game started stays green until the island opens.
+        CoverArt.INSTANCE.get(service.thumbnail());
+        int accent = equalizerColor();
+        timeline.fillColor(progressColor(accent));
         Font font = UiFont.get();
 
         // Compact: cover and bars centred vertically. Expanded (iOS media player): cover top-left,
         // bars top-right, then the timeline row and the big transport buttons.
-        float coverSize = lerp(withCover ? COMPACT_COVER : 0, EXPANDED_COVER, e);
+        // Without a cover in the compact island it fades in / out at its small size instead of growing from a dot.
+        float coverSize = lerp(COMPACT_COVER, EXPANDED_COVER, e);
+        float coverAlpha = withCover ? visibility : visibility * clamp01((e - 0.15f) / 0.45f);
         float coverX = x + lerp(COMPACT_PADDING, EXPANDED_PADDING, e);
         float coverY = lerp(y + (COMPACT_HEIGHT - COMPACT_COVER) / 2f, y + EXPANDED_COVER_TOP, e);
         int barCount = e > 0.5f ? EXPANDED_BARS : COMPACT_BARS;
@@ -364,7 +411,7 @@ public final class DynamicIsland implements HudElement {
         updateBars(spectrum, service.peak(), shown.playing(), barCount, dt, now);
 
         float detailAlpha = visibility * clamp01((e - 0.55f) / 0.45f);
-        float controlsAlpha = visibility * clamp01((e - 0.65f) / 0.35f);
+        float controlsAlpha = visibility * clamp01((e - 0.7f) / 0.3f);
         float textX = coverX + coverSize + TEXT_GAP;
         float textRight = barsX - 10;
         float timelineY = y + TIMELINE_TOP;
@@ -379,16 +426,17 @@ public final class DynamicIsland implements HudElement {
         int ph = Math.round(height * scale);
         IslandRendering.glass(graphics, IslandRendering.Glass.ISLAND, px, py, pw, ph, EXPANDED_CORNER * scale,
                 visibility, Math.round(scale));
-        drawCompactProgress(graphics, shown, px, py, pw, ph, scale, accent, visibility * (1 - e));
+        // While the island grows or shrinks, everything inside is cut to it, so nothing hangs out of the glass.
+        graphics.enableScissor(px, py, px + pw, py + ph);
         drawBars(graphics, barCount, barsX * scale, barsCenterY * scale, barWidth * scale, barGap * scale,
                 lerp(COMPACT_BAR_HEIGHT, EXPANDED_BAR_HEIGHT, e) * scale, withAlpha(accent, visibility));
 
         int coverPx = Math.round(coverSize * scale);
         int coverLeft = Math.round(coverX * scale);
         int coverTop = Math.round(coverY * scale);
-        if (coverPx > 1 && !CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverLeft, coverTop, coverPx,
-                withAlpha(0xFFFFFFFF, visibility))) {
-            IslandRendering.shape(graphics, IslandRendering.SOLID, coverLeft, coverTop, coverPx, coverPx, withAlpha(0xFF2A2A2E, visibility));
+        if (coverAlpha > 0.01f && coverPx > 1 && !CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), coverLeft,
+                coverTop, coverPx, withAlpha(0xFFFFFFFF, coverAlpha))) {
+            IslandRendering.shape(graphics, IslandRendering.SOLID, coverLeft, coverTop, coverPx, coverPx, withAlpha(0xFF2A2A2E, coverAlpha));
         }
 
         for (int i = 0; i < layout.size(); i++) {
@@ -398,15 +446,25 @@ public final class DynamicIsland implements HudElement {
             IslandRendering.hoverBubble(graphics, Math.round(control.x() * scale), Math.round(control.y() * scale),
                     Math.round(control.size() * scale), Math.round(control.size() * scale), hover, controlsAlpha);
         }
+        graphics.disableScissor();
         graphics.pose().popMatrix();
 
+        graphics.enableScissor((int) Math.floor(x), (int) Math.floor(y), (int) Math.ceil(x + width), (int) Math.ceil(y + height));
+
+        // With the progress bar on, the compact bar itself grows into the timeline's bar (the times fade in around it).
+        boolean morphBar = progressStrip(shown) && shown.hasTimeline();
+        int timelineLeft = Math.round(x + EXPANDED_PADDING);
+        int timelineWidth = Math.round(width - 2 * EXPANDED_PADDING);
         if (detailAlpha > 0.05f) {
             extractTitle(graphics, font, Math.round(textX), Math.round(coverY + 4), Math.round(textRight), detailAlpha);
             // Same draggable timeline as /glassify; it only takes input while held open (Alt).
-            timeline.draw(graphics, font, shown, Math.round(x + EXPANDED_PADDING), Math.round(timelineY),
-                    Math.round(width - 2 * EXPANDED_PADDING),
-                    (int) mouseX(), (int) mouseY(), detailAlpha);
+            timeline.draw(graphics, font, shown, timelineLeft, Math.round(timelineY), timelineWidth,
+                    (int) mouseX(), (int) mouseY(), detailAlpha, !morphBar);
             timelineVisible = detailAlpha > 0.9f;
+        }
+        if (morphBar) {
+            drawMorphingBar(graphics, font, shown, x, y, width, e, timelineLeft, timelineWidth, timelineY,
+                    visibility, detailAlpha);
         }
         float lyricsAlpha = detailAlpha * clamp01((height - EXPANDED_HEIGHT) / LYRICS_HEIGHT);
         if (lyricsAlpha > 0.05f) {
@@ -417,27 +475,47 @@ public final class DynamicIsland implements HudElement {
             extractIcons(graphics, layout, controlsAlpha);
             controls.addAll(layout);
         }
+        graphics.disableScissor();
         drawVolumePopup(graphics, font, x, y, config.islandFreePlace ? config.islandFreeY < 0.5f : position.top(), now);
         graphics.pose().popMatrix();
     }
 
-    /** Thin accent line on the compact pill; the expanded island already has its own elapsed-time timeline. */
-    private static void drawCompactProgress(GuiGraphicsExtractor graphics, MediaState state, int x, int y,
-                                            int width, int height, float scale, int accent, float alpha) {
-        if (!GlassifyConfig.get().islandProgress || state == null || !state.hasTimeline() || alpha <= 0.01f) {
+    /**
+     * The progress bar, morphing with the island like the cover and the equalizer: compact it is the thin bar under
+     * the cover and the equalizer (see {@link #compactProgressBar}), expanded it becomes the timeline's bar between the elapsed and
+     * remaining times; position, length and thickness follow the expansion, so it never doubles or pops.
+     */
+    private void drawMorphingBar(GuiGraphicsExtractor graphics, Font font, MediaState state, float x, float y,
+                                 float width, float e, int timelineLeft, int timelineWidth, float timelineY,
+                                 float visibility, float detailAlpha) {
+        float[] expanded = Timeline.barSpan(font, state, timelineLeft, timelineWidth);
+        float[] compact = compactProgressBar(width, GlassifyConfig.get().islandCover);
+        float left = lerp(x + compact[0], expanded[0], e);
+        float right = lerp(x + compact[1], expanded[1], e);
+        float centerY = lerp(y + compact[2], timelineY + Timeline.BAR_CENTER, e);
+        float thickness = lerp(compact[3], Timeline.BAR_THICKNESS, e);
+        if (right - left < thickness) {
             return;
         }
-        int inset = Math.round(6 * scale);
-        int left = x + inset;
-        int trackWidth = Math.max(0, width - 2 * inset);
-        int thickness = Math.max(1, Math.round(scale));
-        int bottomInset = Math.max(1, Math.round(2 * scale));
-        int top = y + height - bottomInset - thickness;
-        float progress = Math.clamp((float) state.currentProgress() / state.durationMs(), 0, 1);
-        IslandRendering.shape(graphics, IslandRendering.SOLID, left, top, trackWidth, thickness,
-                withAlpha(0xFFFFFFFF, alpha * 0.28f));
-        IslandRendering.shape(graphics, IslandRendering.SOLID, left, top, Math.round(trackWidth * progress), thickness,
-                withAlpha(accent, alpha));
+        // The knob only belongs to the open timeline (it grows in while hovered there).
+        float knob = detailAlpha > 0.05f ? timeline.hoverAmount() * clamp01((e - 0.65f) / 0.35f) : 0;
+        Timeline.drawBar(graphics, left, right, centerY, timeline.shownFraction(state), knob, visibility, thickness,
+                progressColor(equalizerColor()));
+    }
+
+    /** The equalizer's colour as set up in the settings: from the cover, white, or the user's own. */
+    public static int equalizerColor() {
+        GlassifyConfig config = GlassifyConfig.get();
+        return switch (config.equalizerColorMode) {
+            case "white" -> 0xFFFFFFFF;
+            case "custom" -> 0xFF000000 | (config.equalizerColor & 0xFFFFFF);
+            default -> CoverArt.INSTANCE.accent();
+        };
+    }
+
+    /** The progress bar's played part: white, or the equalizer's colour when set so. */
+    public static int progressColor(int equalizer) {
+        return GlassifyConfig.get().progressAccent ? 0xFF000000 | (equalizer & 0xFFFFFF) : 0xFFFFFFFF;
     }
 
     /** A small glass pill with the volume next to the island (below it at the top), fading out after scrolling. */

@@ -36,13 +36,11 @@ public final class GlassifyConfig {
     public float glassRim = 0.5f;
     /** Shadow under the island and panels, 0..1 (0.5 = default). */
     public float glassShadow = 0.5f;
-    /** The Spotify app built into the mod; a development-mode app only lets in users its owner added. */
-    public static final String DEFAULT_SPOTIFY_CLIENT_ID = "";
     /**
-     * Spotify app Client ID for the library. The app needs the redirect URI http://127.0.0.1:<port>/callback;
-     * its owner must have Premium while it is in development mode. Empty uses the built-in app.
+     * Client ID of the user's own Spotify app for the library (the mod ships none). The app needs the redirect URI
+     * http://127.0.0.1:<port>/callback; its owner must have Premium while it is in development mode. Empty: not set up.
      */
-    public String spotifyClientId = DEFAULT_SPOTIFY_CLIENT_ID;
+    public String spotifyClientId = "";
     /** Optional Client Secret of that app: empty logs in with PKCE, set uses the classic Authorization Code flow. */
     public String spotifyClientSecret = "";
     /** Local port the login redirect comes back to; must match the redirect URI in the Spotify app. */
@@ -81,6 +79,12 @@ public final class GlassifyConfig {
     public int islandLingerSeconds = 8;
     /** Equalizer sensitivity, 0.5..2. */
     public float equalizerGain = 1f;
+    /** Equalizer colour: "cover" (taken from the album cover), "white" or "custom" ({@link #equalizerColor}). */
+    public String equalizerColorMode = "cover";
+    /** The custom equalizer colour, 0xRRGGBB. */
+    public int equalizerColor = 0x1ED760;
+    /** The island's progress bar takes the equalizer's colour instead of white. */
+    public boolean progressAccent = false;
     /** The "Now playing" toast when a track is started from the library. */
     public boolean nowPlayingToast = true;
     /** How long the toast stays, in seconds. */
@@ -135,9 +139,7 @@ public final class GlassifyConfig {
         if (config.sourceApp == null) {
             config.sourceApp = "";
         }
-        if (config.spotifyClientId == null || config.spotifyClientId.isBlank()) {
-            config.spotifyClientId = DEFAULT_SPOTIFY_CLIENT_ID;
-        }
+        config.spotifyClientId = config.spotifyClientId == null ? "" : config.spotifyClientId.strip();
         if (config.spotifyClientSecret == null) {
             config.spotifyClientSecret = "";
         }
@@ -145,6 +147,10 @@ public final class GlassifyConfig {
             config.spotifyRedirectPort = 8888;
         }
         config.volumeStep = Math.clamp(config.volumeStep, 1, 25);
+        if (!"white".equals(config.equalizerColorMode) && !"custom".equals(config.equalizerColorMode)) {
+            config.equalizerColorMode = "cover";
+        }
+        config.equalizerColor &= 0xFFFFFF;
         config.save();
         return config;
     }
@@ -160,6 +166,28 @@ public final class GlassifyConfig {
             }
             configVersion = CURRENT_VERSION;
         }
+    }
+
+    /**
+     * Puts the look, island and player settings back to their defaults. Logins and the chosen player and library
+     * (the Spotify app, the source app, the library service) are kept.
+     */
+    public void resetToDefaults() {
+        GlassifyConfig defaults = new GlassifyConfig();
+        for (java.lang.reflect.Field field : GlassifyConfig.class.getDeclaredFields()) {
+            int modifiers = field.getModifiers();
+            String name = field.getName();
+            if (java.lang.reflect.Modifier.isStatic(modifiers) || name.startsWith("spotify") || name.equals("sourceApp")
+                    || name.equals("libraryProvider") || name.equals("configVersion") || name.equals("showcase")) {
+                continue;
+            }
+            try {
+                field.set(this, field.get(defaults));
+            } catch (IllegalAccessException e) {
+                Glassify.LOGGER.warn("Could not reset {}", name, e);
+            }
+        }
+        save();
     }
 
     public void save() {

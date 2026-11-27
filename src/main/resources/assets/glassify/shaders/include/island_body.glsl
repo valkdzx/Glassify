@@ -161,6 +161,20 @@ float iconDistance(vec2 p) {
     float screen = abs(roundedBox(p - vec2(0.5, 0.40), vec2(0.38, 0.24), 0.06)) - STROKE;
     float beam = triangle(p, vec2(0.5, 0.70), vec2(0.37, 0.92), vec2(0.63, 0.92)) - 0.02;
     return min(screen, beam);
+#elif ICON_ID == 17
+    // Palette: a round board with three paint dots and a thumb hole cut out.
+    float board = length(p - vec2(0.5)) - 0.36;
+    float thumb = length(p - vec2(0.64, 0.66)) - 0.085;
+    float dots = min(min(length(p - vec2(0.33, 0.42)) - 0.065, length(p - vec2(0.50, 0.28)) - 0.065),
+                     length(p - vec2(0.68, 0.40)) - 0.065);
+    return max(board, -min(thumb, dots));
+#elif ICON_ID == 18
+    // Services: a pair of music notes joined by a beam.
+    float head1 = length((p - vec2(0.31, 0.74)) * vec2(1.0, 1.3)) - 0.11;
+    float head2 = length((p - vec2(0.71, 0.66)) * vec2(1.0, 1.3)) - 0.11;
+    float stems = min(segment(p, vec2(0.41, 0.72), vec2(0.41, 0.24)), segment(p, vec2(0.81, 0.64), vec2(0.81, 0.16))) - STROKE;
+    float beam = segment(p, vec2(0.41, 0.25), vec2(0.81, 0.17)) - STROKE * 1.7;
+    return min(min(head1, head2), min(stems, beam));
 #else
     // Gear: a toothed ring around a hole.
     vec2 c = p - vec2(0.5);
@@ -220,7 +234,10 @@ void main() {
     // Like a lens, the glass bends light most near its rim and barely at the centre.
     float depthIn = clamp(-d / radius, 0.0, 1.0);
     float bend = pow(1.0 - depthIn, 3.0);
-    vec2 offset = -normal * bend * REFRACTION;
+    // The bend is in screen pixels, so on a small shape (the compact island) the full strength would pull in the
+    // backdrop from far outside it and smear colours: limit it to a share of the shape's own radius.
+    float refraction = min(REFRACTION, radius * 0.35);
+    vec2 offset = -normal * bend * refraction;
 
 #ifdef OPAQUE_FILL
     // Opaque themes: the theme color (Sampler0 is 1x1), a touch lighter at the top.
@@ -235,8 +252,10 @@ void main() {
 
     // Slight colour fringing where the bend is strong. Away from the rim the three lookups would be the same,
     // so the inside of big panels blurs once instead of three times (a full-screen panel is a lot of pixels).
+    // The colour fringe also fades out on small shapes, where it reads as a rainbow edge rather than glass.
+    dispersion *= smoothstep(14.0, 48.0, radius);
     vec3 color;
-    if (bend * REFRACTION * dispersion > 0.25) {
+    if (bend * refraction * dispersion > 0.25) {
         color = vec3(
             blurredBackdrop(frag + offset * axis * (1.0 + dispersion), screenSize).r,
             blurredBackdrop(frag + offset * axis, screenSize).g,

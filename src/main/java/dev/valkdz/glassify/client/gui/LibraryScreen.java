@@ -13,6 +13,7 @@ import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.library.LibraryProvider;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
+import dev.valkdz.glassify.spotify.SpotifyAuth;
 import dev.valkdz.glassify.spotify.SpotifyLibrary;
 import dev.valkdz.glassify.yandex.YandexAuth;
 import dev.valkdz.glassify.yandex.YandexMusic;
@@ -396,6 +397,14 @@ public class LibraryScreen extends ScaledScreen {
             code = yandex.auth().pending().userCode();
         } else if (provider instanceof SpotifyLibrary spotify && spotify.auth().pending() != null) {
             url = spotify.auth().pending().url();
+        }
+        if (url == null && provider instanceof SpotifyLibrary && !SpotifyAuth.configured()) {
+            // The mod ships no Spotify app: the guide sets up the user's own before the first login.
+            int setupWidth = 200;
+            addRenderableWidget(new GlassTextButton(left + (panelWidth - setupWidth) / 2, y, setupWidth, 20,
+                    Component.translatable("glassify.library.setup_spotify"),
+                    b -> minecraft.gui.setScreen(new SpotifyGuideScreen(this))));
+            return;
         }
         if (url == null) {
             addRenderableWidget(new GlassTextButton(x, y, buttonWidth, 20,
