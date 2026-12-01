@@ -59,7 +59,6 @@ public final class WinRt {
     private WinRt() {
     }
 
-    /** Joins the multithreaded apartment; call once on the thread that will make every WinRT call. */
     public static void initThread() {
         int hr = Combase.INSTANCE.RoInitialize(RO_INIT_MULTITHREADED);
         if (hr < 0 && hr != RPC_E_CHANGED_MODE) {
@@ -78,7 +77,6 @@ public final class WinRt {
         }
     }
 
-    /** Calls vtable slot {@code slot} of {@code self}; {@code self} is passed as the implicit first argument. */
     public static int invoke(Pointer self, int slot, Object... args) {
         if (self == null) {
             throw new WinRtException("Call on a null COM pointer (slot " + slot + ")");
@@ -95,7 +93,6 @@ public final class WinRt {
         check(invoke(self, slot, args), what);
     }
 
-    /** Calls a method whose only (out) parameter is an interface pointer; may return null. */
     public static Pointer getPointer(Pointer self, int slot, String what) {
         PointerByReference result = new PointerByReference();
         check(invoke(self, slot, result), what);
@@ -120,7 +117,6 @@ public final class WinRt {
         return result.getValue();
     }
 
-    /** Reads an HSTRING out parameter and frees it. Returns null for an empty string. */
     public static String getString(Pointer self, int slot, String what) {
         Pointer handle = getPointer(self, slot, what);
         if (handle == null) {
@@ -184,7 +180,6 @@ public final class WinRt {
         }
     }
 
-    /** Starts an async method (out param: the operation), waits for it and returns its pointer result. */
     public static Pointer awaitPointer(Pointer self, int slot, long timeoutMs, String what, Object... args) {
         Pointer operation = startAsync(self, slot, what, args);
         try {

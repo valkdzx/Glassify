@@ -33,19 +33,8 @@ import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Set;
 
-/**
- * The font for all of Glassify's text: the Minecraft font, or Inter when enabled in the settings.
- * <p>
- * Vanilla TTF fonts are rasterized once at a fixed oversample and drawn from a NEAREST-filtered atlas, so at any
- * other GUI scale the glyphs get resampled unevenly (some letters wider than others, like an image stretched in
- * Paint). Here Inter is rasterized at exactly the GUI scale instead (rebuilt when it changes), so every glyph pixel
- * lands on one screen pixel, and FreeType's hinted advances keep the letters on whole pixels.
- * Characters Inter lacks fall back to the Minecraft font.
- */
 public final class UiFont {
-    /** Marks bold text for Inter SemiBold; only ever reaches the Inter font (see {@link #bold}). */
     private static final FontDescription INTER_BOLD = new FontDescription.Resource(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "inter_bold"));
-    /** Text height in GUI pixels; the Minecraft font is about 8. */
     private static final float SIZE = 8.5f;
 
     private static Font base;
@@ -58,12 +47,10 @@ public final class UiFont {
     private UiFont() {
     }
 
-    /** Bold text: real Inter SemiBold with Inter (the fake bold smears it), the usual bold with the Minecraft font. */
     public static MutableComponent bold(MutableComponent text) {
         return useInter() ? text.withStyle(style -> style.withFont(INTER_BOLD)) : text.withStyle(ChatFormatting.BOLD);
     }
 
-    /** Centred text; the Minecraft font keeps its drop shadow, Inter is drawn flat like the rest of the UI. */
     public static void centered(GuiGraphicsExtractor graphics, Font font, Component text, int centerX, int y, int color) {
         graphics.text(font, text, centerX - font.width(text) / 2, y, color, !useInter());
     }
@@ -72,7 +59,6 @@ public final class UiFont {
         return GlassifyConfig.get().interFont && !failed;
     }
 
-    /** Whether {@code font} is the Inter font from {@link #get} (for the soft text shadow). */
     public static boolean isInter(Font font) {
         return font != null && font == inter;
     }
@@ -133,13 +119,8 @@ public final class UiFont {
         inter = null;
     }
 
-    /** One Inter weight rasterized for one GUI scale, with its own glyph atlas. */
     private static final class Face implements AutoCloseable {
         private final TrueTypeGlyphProvider glyphs;
-        /**
-         * The characters Inter has, built once: TrueTypeGlyphProvider.getSupportedGlyphs() copies all ~2500 of them
-         * into a new set on every call, which per drawn character capped the game at ~120 fps.
-         */
         private final it.unimi.dsi.fastutil.ints.IntSet supported;
         private final FontSet set;
 
@@ -167,7 +148,6 @@ public final class UiFont {
             set.reload(List.of(new GlyphProvider.Conditional(glyphs, FontOption.Filter.ALWAYS_PASS)), Set.of());
         }
 
-        /** Inter's glyphs, and the Minecraft font's for characters Inter doesn't have. */
         GlyphSource source(GlyphSource fallback) {
             GlyphSource own = set.source(false);
             return new GlyphSource() {

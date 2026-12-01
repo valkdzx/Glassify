@@ -10,7 +10,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Parsing of Web API track objects, so API shape changes show up as test failures. */
 class SpotifyParsingTest {
     private static final String TRACK = """
             {

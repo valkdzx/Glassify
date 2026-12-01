@@ -27,13 +27,6 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Remote control of the Yandex Music app through Ynison, the protocol its apps use to sync and control each other.
- * The app's Windows media session doesn't offer next, shuffle or repeat, so these go through Ynison: Glassify joins
- * as a passive remote (not a player), reads the queue and changes it like the phone app would.
- * <p>
- * Ynison isn't served everywhere: it may answer "temporarily unavailable" with a time to stay away, which is kept.
- */
 public final class YnisonRemote {
     private static final String REDIRECT_URL = "wss://ynison.music.yandex.ru/redirector.YnisonRedirectService/GetRedirectToYnison";
     private static final String STATE_PATH = "/ynison_state.YnisonStateService/PutYnisonState";
@@ -47,10 +40,8 @@ public final class YnisonRemote {
     private volatile WebSocket socket;
     private volatile boolean connecting;
     private ScheduledFuture<?> retry;
-    /** Ynison drops connections that stay silent (it asks for a keep-alive about every minute). */
     private ScheduledFuture<?> keepAlive;
     private int failures;
-    /** Not before this time (Ynison's "go away for N seconds"). */
     private volatile long blockedUntil;
 
     private volatile JsonObject playerState;
@@ -64,7 +55,6 @@ public final class YnisonRemote {
         return instance;
     }
 
-    /** Connects while wanted (in game and logged in to Yandex), disconnects otherwise. */
     public synchronized void setWanted(boolean wanted) {
         wanted = wanted && YandexMusic.get().isLoggedIn();
         if (this.wanted == wanted) {
@@ -86,14 +76,12 @@ public final class YnisonRemote {
         }
     }
 
-    /** Whether Ynison knows a playing device and its current track is the one shown. */
     public boolean controls(MediaState state) {
         JsonObject current = currentPlayable();
         return state != null && socket != null && activeDevice != null && current != null && state.title() != null
                 && state.title().equalsIgnoreCase(string(current, "title"));
     }
 
-    /** The state with next / shuffle / repeat enabled (and their current values) when Ynison can control them. */
     public MediaState apply(MediaState state) {
         if (!controls(state)) {
             return state;
@@ -122,7 +110,6 @@ public final class YnisonRemote {
     public void setShuffle(boolean on) {
         JsonObject queue = queue().deepCopy();
         if (on) {
-            // The current track first, the rest in random order.
             int size = playables(queue).size();
             int current = index(queue);
             List<Integer> rest = new ArrayList<>();
@@ -158,8 +145,6 @@ public final class YnisonRemote {
         sendQueue(queue, currentStatus(false));
     }
 
-    // ---------------------------------------------------------------- commands
-
     private void changeTrack(int delta) {
         JsonObject queue = queue().deepCopy();
         int target = neighbour(queue, delta);
@@ -170,7 +155,6 @@ public final class YnisonRemote {
         sendQueue(queue, currentStatus(true));
     }
 
-    /** Sends the edited queue and keeps it locally, so the buttons update before Ynison echoes it. */
     private void sendQueue(JsonObject queue, JsonObject status) {
         queue.add("version", version());
         JsonObject state = new JsonObject();
@@ -185,7 +169,6 @@ public final class YnisonRemote {
         }
     }
 
-    /** The playing status with a new version; a track change starts the new track from the beginning. */
     private JsonObject currentStatus(boolean restart) {
         JsonObject old = playerState != null && playerState.get("status") instanceof JsonObject status ? status : new JsonObject();
         boolean paused = old.has("paused") && old.get("paused").getAsBoolean();
@@ -199,7 +182,6 @@ public final class YnisonRemote {
         return status;
     }
 
-    /** Where playback is now: the reported progress plus the time since it was reported, while playing. */
     private static long progress(JsonObject status) {
         long progress = longValue(status, "progress_ms");
         boolean paused = status.has("paused") && status.get("paused").getAsBoolean();
@@ -219,7 +201,6 @@ public final class YnisonRemote {
         return message;
     }
 
-    /** Ynison wants versions and timestamps as strings; numbers make it drop the connection. */
     private JsonObject version() {
         JsonObject version = new JsonObject();
         version.addProperty("device_id", deviceId);
@@ -239,8 +220,6 @@ public final class YnisonRemote {
         });
         return true;
     }
-
-    // ---------------------------------------------------------------- queue
 
     private JsonObject queue() {
         JsonObject state = playerState;
@@ -266,7 +245,6 @@ public final class YnisonRemote {
         return index >= 0 && index < list.size() && list.get(index) instanceof JsonObject playable ? playable : null;
     }
 
-    /** The queue index {@code delta} steps away in playback order (the shuffled one when shuffled), or -1. */
     static int neighbour(JsonObject queue, int delta) {
         List<Integer> order = new ArrayList<>();
         if (queue.get("shuffle_optional") instanceof JsonObject shuffle && shuffle.get("playable_indices") instanceof JsonArray indices) {
@@ -280,8 +258,6 @@ public final class YnisonRemote {
         int target = position + delta;
         return position >= 0 && target >= 0 && target < order.size() ? order.get(target) : -1;
     }
-
-    // ---------------------------------------------------------------- connection
 
     private synchronized void connect() {
         if (!wanted || connecting || socket != null) {
@@ -321,7 +297,6 @@ public final class YnisonRemote {
         });
     }
 
-    /** Asks the redirector which Ynison host serves this account. */
     private CompletableFuture<JsonObject> redirect(String token) {
         CompletableFuture<JsonObject> result = new CompletableFuture<>();
         builder(token, null).buildAsync(URI.create(REDIRECT_URL), new Collector(text -> {
@@ -364,7 +339,6 @@ public final class YnisonRemote {
                 .subprotocols("Bearer", "v2", URLEncoder.encode(GSON.toJson(info), StandardCharsets.UTF_8));
     }
 
-    /** Joins as a remote control: no player, no queue of its own, never takes over playback. */
     private JsonObject fullState() {
         JsonObject queue = new JsonObject();
         queue.addProperty("current_playable_index", -1);
@@ -434,7 +408,6 @@ public final class YnisonRemote {
         }
     }
 
-    /** An error message from Ynison; true when it was one. Its "go away" time is respected. */
     private boolean handleError(JsonObject json) {
         if (!(json.get("error") instanceof JsonObject error)) {
             return false;
@@ -475,7 +448,6 @@ public final class YnisonRemote {
         retry = Workers.SCHEDULER.schedule(this::connect, delayMs, TimeUnit.MILLISECONDS);
     }
 
-    /** Stable per login, so reconnecting replaces this remote instead of adding another device. */
     private static String deviceId(String token) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(("glassify:" + token).getBytes(StandardCharsets.UTF_8));
@@ -499,7 +471,6 @@ public final class YnisonRemote {
         }
     }
 
-    /** Joins text frames into messages and hands each one on; the handler returns whether to keep listening. */
     private static final class Collector implements WebSocket.Listener {
         private final java.util.function.Predicate<String> handler;
         private final Runnable onClose;

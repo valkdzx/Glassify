@@ -33,16 +33,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Spotify login. With only a Client ID it uses the Authorization Code flow with PKCE (no secret); when the user set
- * their app's Client Secret it uses the classic Authorization Code flow with HTTP Basic client authentication.
- * The browser redirect is caught by a one-shot listener on 127.0.0.1 (port from the config, 8888 by default);
- * tokens live in config/glassify-spotify.json and refresh themselves.
- */
 public final class SpotifyAuth {
     private static final String AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
     private static final String TOKEN_URL = "https://accounts.spotify.com/api/token";
-    /** Needed to like tracks; logins from before it was requested lack it and have to log in again. */
     private static final String LIBRARY_MODIFY = "user-library-modify";
     private static final String SCOPES = "user-library-read " + LIBRARY_MODIFY + " playlist-read-private playlist-read-collaborative "
             + "user-read-playback-state user-modify-playback-state user-read-private";
@@ -50,7 +43,6 @@ public final class SpotifyAuth {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("glassify-spotify.json");
 
-    /** The URL to open in a browser and the future that completes once the callback arrived. */
     public record Login(String url, CompletableFuture<Void> result) {
     }
 
@@ -58,9 +50,7 @@ public final class SpotifyAuth {
         String accessToken;
         String refreshToken;
         long expiresAt;
-        /** Scopes Spotify granted, space separated. */
         String scope;
-        /** The app that issued these tokens; null in files written before custom apps (taken as the current one). */
         String clientId;
     }
 
@@ -137,7 +127,6 @@ public final class SpotifyAuth {
         socket.setSoTimeout(1000);
         server = socket;
 
-        // With a secret the classic flow is used, so no PKCE verifier is sent.
         String verifier = hasSecret() ? null : randomUrlSafe(48);
         String state = randomUrlSafe(16);
         Map<String, String> query = new LinkedHashMap<>();
@@ -239,7 +228,6 @@ public final class SpotifyAuth {
     private synchronized void requestToken(Map<String, String> form, String previousRefresh) throws IOException {
         Map<String, String> headers;
         if (hasSecret()) {
-            // Confidential client: the app authenticates with its id and secret instead of a PKCE verifier.
             String credentials = clientId() + ":" + clientSecret();
             headers = Map.of("Authorization", "Basic "
                     + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8)));
@@ -286,7 +274,6 @@ public final class SpotifyAuth {
         return !clientSecret().isEmpty();
     }
 
-    /** Whether the user entered the Client ID of their own Spotify app (the mod has none built in). */
     public static boolean configured() {
         return !clientId().isEmpty();
     }
@@ -295,7 +282,6 @@ public final class SpotifyAuth {
         return GlassifyConfig.get().spotifyRedirectPort;
     }
 
-    /** What to add as a Redirect URI in the Spotify app; it must match exactly. */
     public static String redirectUri() {
         return "http://127.0.0.1:" + redirectPort() + "/callback";
     }

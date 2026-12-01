@@ -1,6 +1,5 @@
 package dev.valkdz.glassify.client.util;
 
-/** Hue / saturation / brightness conversions for the colour pickers (all values 0..1, colours 0xRRGGBB). */
 public final class ColorMath {
     private ColorMath() {
     }
@@ -26,7 +25,6 @@ public final class ColorMath {
         return (int) Math.round(r * 255) << 16 | (int) Math.round(g * 255) << 8 | (int) Math.round(b * 255);
     }
 
-    /** {hue, saturation, brightness} of a colour. */
     public static float[] toHsb(int rgb) {
         float r = (rgb >> 16 & 0xFF) / 255f;
         float g = (rgb >> 8 & 0xFF) / 255f;

@@ -1,9 +1,5 @@
 package dev.valkdz.glassify.media;
 
-/**
- * Snapshot of a Windows media session. Windows only refreshes the position every few seconds,
- * so {@link #currentProgress()} extrapolates from {@code updatedAt}.
- */
 public record MediaState(
         String key,
         String title,
@@ -23,7 +19,6 @@ public record MediaState(
         boolean canSeek,
         int volume
 ) {
-    /** Values match Windows.Media.MediaPlaybackAutoRepeatMode. */
     public enum RepeatMode {
         UNKNOWN(-1), OFF(0), TRACK(1), LIST(2);
 
@@ -42,12 +37,10 @@ public record MediaState(
             return UNKNOWN;
         }
 
-        /** Same order as the Spotify repeat button: off, whole list, one track. */
         public RepeatMode next() {
             return next(true);
         }
 
-        /** As {@link #next()}, but skips TRACK when the player can only repeat the whole queue. */
         public RepeatMode next(boolean trackSupported) {
             if (!trackSupported) {
                 return this == OFF || this == UNKNOWN ? LIST : OFF;
@@ -60,7 +53,6 @@ public record MediaState(
         }
     }
 
-    /** Whether the app reports a usable timeline; voice messages and some players give no duration. */
     public boolean hasTimeline() {
         return durationMs > 0;
     }

@@ -10,7 +10,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** Album objects from the Spotify and Yandex search endpoints. */
 class AlbumParsingTest {
     @Test
     void spotifyAlbums() {

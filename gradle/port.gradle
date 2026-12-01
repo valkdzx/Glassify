@@ -79,7 +79,6 @@ processResources {
     }
 }
 
-// All versions' jars in the root build/libs, next to the 26.2 one.
 // Obfuscated versions produce their final jar with remapJar, unobfuscated ones with jar.
 def finalJar = tasks.findByName("remapJar") ?: tasks.getByName("jar")
 finalJar.doLast {

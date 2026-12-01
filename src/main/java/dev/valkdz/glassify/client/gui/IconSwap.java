@@ -4,10 +4,6 @@ import dev.valkdz.glassify.client.util.Anim;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/**
- * Draws an icon and animates changes: the old icon shrinks and fades out while the new one pops in
- * (used for play / pause).
- */
 public final class IconSwap {
     private static final float DURATION_MS = 200;
 
@@ -31,7 +27,6 @@ public final class IconSwap {
         }
     }
 
-    /** Draws into a {@code size} square at (x, y) with the given ARGB color. */
     public void draw(GuiGraphicsExtractor graphics, int x, int y, int size, int color) {
         float t = previous == null ? 1 : Math.min(1, (System.currentTimeMillis() - changedAt) / Anim.duration(DURATION_MS));
         if (t >= 1) {

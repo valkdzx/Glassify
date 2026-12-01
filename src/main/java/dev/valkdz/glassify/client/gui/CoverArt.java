@@ -21,16 +21,10 @@ import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Turns the thumbnail Windows reports (PNG or JPEG) into a texture. Decoding goes through stb directly
- * because NativeImage.read only accepts PNG. The previous cover stays visible until the next one is ready.
- */
 public final class CoverArt {
-    /** Shared by the screen and the HUD island, so both show the same texture. */
     public static final CoverArt INSTANCE = new CoverArt();
     private static final int DEFAULT_ACCENT = 0xFF1DB954;
     private static final float CROSSFADE_MS = 420;
-
 
     private MediaService.Thumbnail current;
     private MediaService.Thumbnail loading;
@@ -43,10 +37,6 @@ public final class CoverArt {
     private CoverArt() {
     }
 
-    /**
-     * Secondary text color (artist, album, times): nearly white with a touch of the cover's color, so it stays
-     * readable on bright glass and still matches the album.
-     */
     public int secondaryText() {
         int r = (accent >> 16 & 0xFF) * 35 / 100 + 255 * 65 / 100;
         int g = (accent >> 8 & 0xFF) * 35 / 100 + 255 * 65 / 100;
@@ -54,17 +44,14 @@ public final class CoverArt {
         return 0xF0000000 | r << 16 | g << 8 | b;
     }
 
-    /** The texture of the current cover (no crossfade), or null. Must be called on the render thread. */
     public Identifier current(MediaService.Thumbnail thumbnail) {
         return get(thumbnail);
     }
 
-    /** A bright version of the cover's average color, used to tint the visualizer. */
     public int accent() {
         return accent;
     }
 
-    /** Must be called on the render thread. */
     public Identifier get(MediaService.Thumbnail thumbnail) {
         if (thumbnail == null) {
             return null;
@@ -85,7 +72,6 @@ public final class CoverArt {
             }
         }, Workers.IO).whenComplete((image, error) -> Minecraft.getInstance().execute(() -> {
             if (thumbnail != loading) {
-                // A newer track arrived while this one was decoding.
                 if (image != null) {
                     image.close();
                 }
@@ -101,7 +87,6 @@ public final class CoverArt {
             accent = accentOf(image);
             Identifier id = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "cover/" + (counter++));
             Minecraft.getInstance().getTextureManager().register(id, new CoverTexture(image));
-            // Keep the old cover for the crossfade; it is released once the fade is over.
             releasePrevious();
             previousId = currentId;
             currentId = id;
@@ -109,10 +94,6 @@ public final class CoverArt {
         }));
     }
 
-    /**
-     * Draws the cover with rounded corners, crossfading from the previous one after a track change.
-     * @return false when there is no cover yet (the caller draws a placeholder)
-     */
     public boolean drawRounded(GuiGraphicsExtractor graphics, MediaService.Thumbnail thumbnail, int x, int y, int size, int color) {
         Identifier id = get(thumbnail);
         if (id == null) {
@@ -120,8 +101,6 @@ public final class CoverArt {
         }
         float t = Math.min(1, (System.currentTimeMillis() - changedAt) / Anim.duration(CROSSFADE_MS));
         if (previousId != null && t < 1) {
-            // The old cover stays solid underneath while the new one fades in over it and settles from a slight
-            // zoom, so the cover never turns see-through halfway.
             float eased = Anim.easeOutCubic(t);
             IslandRendering.roundedTexture(graphics, previousId, x, y, size, color);
             float scale = 1.06f - 0.06f * eased;
@@ -172,7 +151,6 @@ public final class CoverArt {
         if (samples == 0) {
             return DEFAULT_ACCENT;
         }
-        // Push the average towards full brightness so dark covers still give visible bars.
         float[] rgb = {r / (float) samples, g / (float) samples, b / (float) samples};
         float max = Math.max(rgb[0], Math.max(rgb[1], rgb[2]));
         if (max < 1) {
@@ -185,7 +163,6 @@ public final class CoverArt {
         return 0xFF000000 | red << 16 | green << 8 | blue;
     }
 
-    /** Decodes PNG or JPEG bytes (stb), since NativeImage.read only accepts PNG. */
     static NativeImage decode(byte[] bytes) throws IOException {
         ByteBuffer encoded = MemoryUtil.memAlloc(bytes.length);
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -220,7 +197,6 @@ public final class CoverArt {
         }
     }
 
-    /** Linear filtering, since a 300px cover is drawn scaled down. */
     static final class CoverTexture extends DynamicTexture {
         CoverTexture(NativeImage image) {
             super(() -> "glassify cover", image);

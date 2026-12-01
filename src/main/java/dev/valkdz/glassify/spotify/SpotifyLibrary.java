@@ -18,10 +18,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Spotify library through the official Web API. Browsing works for any account; starting a track uses
- * PUT /me/player/play, which Spotify only allows with Premium.
- */
 public final class SpotifyLibrary implements LibraryProvider {
     private static final String API = "https://api.spotify.com/v1";
     private static final int LIKED_LIMIT = 200;
@@ -195,7 +191,6 @@ public final class SpotifyLibrary implements LibraryProvider {
         });
     }
 
-    /** Album objects of /search; package-private for tests. */
     static List<Album> parseAlbums(JsonArray items) {
         List<Album> albums = new ArrayList<>();
         for (JsonElement element : items) {
@@ -215,10 +210,6 @@ public final class SpotifyLibrary implements LibraryProvider {
                 image(album.get("images")));
     }
 
-    /**
-     * Picture, popular tracks and albums. Each part is optional: Spotify keeps changing what development-mode apps
-     * may call, so a refused part (top tracks, say) falls back or is left empty instead of failing the page.
-     */
     @Override
     public CompletableFuture<ArtistPage> artistPage(Artist artist) {
         return async(() -> {
@@ -234,7 +225,6 @@ public final class SpotifyLibrary implements LibraryProvider {
                     addTrack(top, item);
                 }
             } catch (IOException e) {
-                // No top tracks endpoint: the artist's tracks from the search instead.
                 JsonObject result = get("/search?type=track&limit=10&q=" + URLEncoder.encode("artist:\"" + artist.name() + "\"",
                         StandardCharsets.UTF_8));
                 if (result.get("tracks") instanceof JsonObject found) {
@@ -283,7 +273,6 @@ public final class SpotifyLibrary implements LibraryProvider {
         });
     }
 
-    /** The track Spotify is playing right now (any device), or null. */
     public CompletableFuture<Track> currentTrack() {
         return async(() -> {
             List<Track> tracks = new ArrayList<>();
@@ -293,10 +282,6 @@ public final class SpotifyLibrary implements LibraryProvider {
         });
     }
 
-    /**
-     * Whether the track is in the user's liked songs. Uses the 2026 /me/library endpoints and falls back to the
-     * older per-type /me/tracks routes if those are refused.
-     */
     public CompletableFuture<Boolean> isLiked(Track track) {
         return async(() -> {
             String body;
@@ -326,7 +311,6 @@ public final class SpotifyLibrary implements LibraryProvider {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
-    /** Plays inside the playlist or the liked songs when possible, so "next" continues through that list. */
     @Override
     public CompletableFuture<Void> play(Track track, Playlist context, boolean fromLiked) {
         return async(() -> {
@@ -348,7 +332,6 @@ public final class SpotifyLibrary implements LibraryProvider {
                 if (e.status != 404) {
                     throw e;
                 }
-                // No active device: wake up the first available one with this track.
                 send("PUT", "/me/player/play?device_id=" + firstDevice(), body.toString());
             }
             return null;
@@ -452,7 +435,6 @@ public final class SpotifyLibrary implements LibraryProvider {
                 continue;
             }
             if (response.status() == 429 && attempt < 2) {
-                // Rate limited: wait as asked (capped, we're on a background thread) and try again.
                 sleep(Math.clamp(response.retryAfter(), 1, 5) * 1000L);
                 continue;
             }
@@ -488,7 +470,6 @@ public final class SpotifyLibrary implements LibraryProvider {
         }
     }
 
-    /** Package-private for tests. */
     static void addTrack(List<Track> tracks, JsonElement element) {
         if (!(element instanceof JsonObject track) || string(track, "uri") == null) {
             return;
@@ -519,7 +500,6 @@ public final class SpotifyLibrary implements LibraryProvider {
                 parseAlbum(track.get("album"))));
     }
 
-    /** The smallest image is plenty for a 20 px list cover. */
     private static String image(JsonElement images) {
         if (!(images instanceof JsonArray array) || array.isEmpty()) {
             return null;

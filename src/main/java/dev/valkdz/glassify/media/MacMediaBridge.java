@@ -15,18 +15,11 @@ import java.util.Objects;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-/**
- * macOS "now playing" for Spotify and Apple Music through AppleScript ({@code osascript}): the documented way to
- * read and control them, unlike the private MediaRemote framework that macOS 15.4 closed to other apps. The first
- * use triggers macOS's "wants to control Spotify / Music" prompt. There is no audio capture, so the island's
- * equalizer animates from a synthetic level.
- */
 public final class MacMediaBridge implements MediaBridge {
     private static final long COMMAND_SETTLE_MS = 200;
     private static final long METER_INTERVAL_MS = 33;
     private static final long SCRIPT_TIMEOUT_MS = 4000;
 
-    /** A player Glassify can script: its AppleScript name and how it reports a few things differently. */
     enum Player {
         SPOTIFY("Spotify", "spotify", """
                     set out to out & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) \
@@ -49,11 +42,6 @@ public final class MacMediaBridge implements MediaBridge {
             this.fields = fields;
         }
 
-        /**
-         * State, then (with a track) title, artist, album, duration (ms for Spotify, seconds for Music), position in
-         * seconds, art URL, shuffle, repeat, volume, id. Arithmetic is left to Java: Standard Additions commands like
-         * round inside a "tell application" block can fail with a privilege error.
-         */
         String pollScript() {
             return "if application \"" + app + "\" is running then\n"
                     + "  tell application \"" + app + "\"\n"
@@ -70,7 +58,6 @@ public final class MacMediaBridge implements MediaBridge {
 
         String repeatScript(MediaState.RepeatMode mode) {
             if (this == SPOTIFY) {
-                // Spotify's AppleScript only knows repeat on / off.
                 return "set repeating to " + (mode != MediaState.RepeatMode.OFF);
             }
             return "set song repeat to " + switch (mode) {
@@ -218,7 +205,6 @@ public final class MacMediaBridge implements MediaBridge {
             boolean playing = watching && lastState != null && lastState.playing();
             if (playing && now >= nextMeter) {
                 nextMeter = now + METER_INTERVAL_MS;
-                // No audio capture on macOS: a lively level so the equalizer still moves with playback.
                 listener.onPeak(0.55f + 0.25f * (float) Math.sin(now / 170.0) * (float) Math.sin(now / 410.0));
                 listener.onSpectrum(null);
             }
@@ -288,13 +274,8 @@ public final class MacMediaBridge implements MediaBridge {
         }
     }
 
-    /** Last art URL seen for Spotify; Music hands out the image itself. */
     private String artUrl;
 
-    /**
-     * Reads the followed player. With "any app" the one that is playing wins (Spotify first), otherwise whichever is
-     * open. Null when none is running or has a track.
-     */
     private MediaState poll() throws IOException {
         String source = sourceApp == null ? "" : sourceApp.toLowerCase(Locale.ROOT);
         List<Player> candidates = new ArrayList<>();
@@ -326,7 +307,6 @@ public final class MacMediaBridge implements MediaBridge {
         return chosen;
     }
 
-    /** Cover bytes: Spotify gives an https URL, Music the image data (written to a temporary file by the script). */
     private byte[] artwork() {
         try {
             if (player == Player.SPOTIFY && artUrl != null && artUrl.startsWith("http")) {
@@ -349,7 +329,6 @@ public final class MacMediaBridge implements MediaBridge {
         return null;
     }
 
-    /** Runs an AppleScript and returns what it printed, trimmed. */
     private static String osascript(String script) throws IOException {
         Process process = new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start();
         String output;
@@ -377,11 +356,9 @@ public final class MacMediaBridge implements MediaBridge {
         return index < lines.length ? lines[index] : null;
     }
 
-    /** One poll's output (see {@link Player#pollScript()}). Package-private for tests. */
     static MediaState parse(String output, Player player) {
         String[] lines = output.split("\n", -1);
         if (lines.length < 11) {
-            // Running but no track.
             return null;
         }
         String status = lines[0].trim().toLowerCase(Locale.ROOT);
@@ -407,7 +384,6 @@ public final class MacMediaBridge implements MediaBridge {
                 Math.max(-1, Math.min(100, volume)));
     }
 
-    /** AppleScript prints reals with the system's decimal separator ("12,5" in Russian). */
     private static double number(String text) {
         try {
             return Double.parseDouble(text.trim().replace(',', '.'));

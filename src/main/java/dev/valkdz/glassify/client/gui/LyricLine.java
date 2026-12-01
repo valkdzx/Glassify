@@ -11,7 +11,6 @@ import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
-/** The current synced lyric line, sliding up and crossfading when it changes. One per place it is shown. */
 public final class LyricLine {
     private static final long FADE_MS = 250;
 
@@ -19,7 +18,6 @@ public final class LyricLine {
     private String previous = "";
     private long changedAt;
 
-    /** Whether the track has synced lyrics (they may still be loading, then false). */
     public static boolean available(MediaState state) {
         if (state == null) {
             return false;

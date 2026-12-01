@@ -13,17 +13,9 @@ import net.minecraft.network.chat.Component;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 
-/**
- * macOS style slider: a thin rounded track with a round white knob. The widget's bounds are exactly the track
- * (vanilla maps the mouse over the whole widget), so the optional icon / label is drawn to the left of it and
- * the value to the right; leave room for them when placing the slider. Values are 0..1.
- */
 public class GlassSlider extends AbstractSliderButton {
-    /** Space the icon needs left of the track. */
     public static final int ICON_SPACE = 18;
-    /** Space the value text needs right of the track. */
     public static final int VALUE_SPACE = 32;
-    /** Vanilla keeps the value 4 px inside each end of the widget. */
     private static final int INSET = 4;
 
     private final Icon icon;
@@ -33,7 +25,6 @@ public class GlassSlider extends AbstractSliderButton {
     private final HoverAnimation hover = new HoverAnimation();
     private boolean dragging;
     private int labelSpace;
-    /** When set, the track is a gradient of these colours (a colour picker) instead of a white fill. */
     private java.util.function.DoubleToIntFunction trackColors;
 
     public GlassSlider(int x, int y, int width, int height, Icon icon, Component label, double value,
@@ -46,13 +37,11 @@ public class GlassSlider extends AbstractSliderButton {
         updateMessage();
     }
 
-    /** Where the label starts, as an offset to the left of the track. */
     public GlassSlider labelSpace(int space) {
         this.labelSpace = space;
         return this;
     }
 
-    /** Draws the track as a gradient of {@code colorAt(0..1)}; the knob shows the picked colour. */
     public GlassSlider trackColors(java.util.function.DoubleToIntFunction colorAt) {
         this.trackColors = colorAt;
         return this;
@@ -62,7 +51,6 @@ public class GlassSlider extends AbstractSliderButton {
         return dragging;
     }
 
-    /** Sets the value from outside (e.g. the player changed the volume) without firing the callback. */
     public void sync(double newValue) {
         value = Math.clamp(newValue, 0.0, 1.0);
         updateMessage();
@@ -115,7 +103,6 @@ public class GlassSlider extends AbstractSliderButton {
         graphics.pose().pushMatrix();
         graphics.pose().scale(1 / scale, 1 / scale);
         if (trackColors != null) {
-            // A thicker gradient track with round ends, dimmed while inactive.
             float dim = active ? a : a * 0.35f;
             int gradient = Math.round(6 * scale);
             int gradientTop = Math.round(centerY * scale - gradient / 2f);

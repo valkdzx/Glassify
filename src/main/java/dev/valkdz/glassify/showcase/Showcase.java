@@ -12,12 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-/**
- * Showcase mode (/glassify showcase on) for recording the mod without showing one's own music: every title,
- * artist, album and playlist is replaced by an invented one, covers are plain white and lyrics are made up.
- * Names are derived from the real ones, so the same track always gets the same fake name (matching between
- * screens keeps working) while the real data underneath still plays.
- */
 public final class Showcase {
     private static final String[] ADJECTIVES = {
             "Неоновый", "Тихий", "Последний", "Северный", "Хрустальный", "Ночной", "Летний", "Пустой", "Бархатный",
@@ -88,7 +82,6 @@ public final class Showcase {
         return random.nextInt(3) == 0 ? pick(random, BANDS) : pick(random, FIRST) + " " + pick(random, LAST);
     }
 
-    /** "A, B" -> two fake artists, each stable on its own. */
     public static String artists(String real) {
         if (real == null) {
             return null;
@@ -115,7 +108,6 @@ public final class Showcase {
                 real.canNext(), real.canPrevious(), real.canShuffle(), real.canRepeat(), real.canSeek(), real.volume());
     }
 
-    /** Made-up synced lyrics, a line every few seconds over the whole track. */
     public static List<Lyrics.Line> lyrics(String title, long durationMs) {
         String key = title + "|" + durationMs;
         return FAKE_LYRICS.computeIfAbsent(key, k -> {
@@ -129,13 +121,9 @@ public final class Showcase {
         });
     }
 
-    // ---- library data
-
-    /** Placeholder cover URL: any non-null URL draws as a white cover in showcase mode. */
     public static final String WHITE = "showcase:white";
     private static byte[] whitePng;
 
-    /** A small white PNG: the cover of everything in showcase mode. */
     public static synchronized byte[] whitePng() {
         if (whitePng == null) {
             java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB);

@@ -1,16 +1,10 @@
 package dev.valkdz.glassify.media;
 
-/**
- * Turns a stream of mono samples into 16 log-spaced frequency bands (0..1, low to high) for the island's
- * equalizer, with a slow automatic gain. Shared by the Windows and Linux audio captures; not thread-safe except
- * {@link #bands()} and {@link #level()}, which may be read from any thread.
- */
 public final class SpectrumAnalyzer {
     public static final int BAND_COUNT = 16;
     private static final int FFT_SIZE = 2048;
     private static final float MIN_FREQUENCY = 50;
     private static final float MAX_FREQUENCY = 14000;
-    /** Average bin magnitude treated as "full scale" at minimum; music is well above it, noise far below. */
     private static final float MIN_REFERENCE_LEVEL = 1.0f;
 
     private final float[] bands = new float[BAND_COUNT];
@@ -35,25 +29,21 @@ public final class SpectrumAnalyzer {
         }
     }
 
-    /** Adds one mono sample (-1..1). */
     public void push(float sample) {
         ring[ringPos] = sample;
         ringPos = (ringPos + 1) % FFT_SIZE;
     }
 
-    /** Band levels, 0..1, low to high frequency. Returns a copy. */
     public float[] bands() {
         synchronized (bands) {
             return bands.clone();
         }
     }
 
-    /** Overall output level of the last window, 0..1 (RMS, scaled like a meter). */
     public float level() {
         return level;
     }
 
-    /** Recomputes the bands from the last FFT_SIZE samples. */
     public void analyze() {
         float[] re = new float[FFT_SIZE];
         float[] im = new float[FFT_SIZE];
@@ -90,7 +80,6 @@ public final class SpectrumAnalyzer {
         }
     }
 
-    /** In-place iterative radix-2 FFT. */
     static void fft(float[] re, float[] im) {
         int n = re.length;
         for (int i = 1, j = 0; i < n; i++) {

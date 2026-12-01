@@ -89,7 +89,6 @@ public final class SmtcClient implements AutoCloseable {
 
     private static final int STATUS_PLAYING = 4;
 
-    /** A media session plus what was read from it during one poll. */
     public record Snapshot(String appId, String processName, MediaState state, Pointer thumbnailReference) {
     }
 
@@ -98,7 +97,6 @@ public final class SmtcClient implements AutoCloseable {
     private Pointer manager;
     private Pointer readerFactory;
 
-    /** @param source part of the app id to follow (case-insensitive), or empty/"*" for the current session. */
     public SmtcClient(String source) {
         this.source = source == null || source.equals("*") ? "" : source.toLowerCase(Locale.ROOT);
         Pointer statics = WinRt.activationFactory(MANAGER_CLASS, IID_MANAGER_STATICS);
@@ -143,7 +141,6 @@ public final class SmtcClient implements AutoCloseable {
         }
     }
 
-    /** App ids of every app that has a media session right now (browsers, players, ...). */
     public List<String> appIds() {
         List<String> ids = new ArrayList<>();
         Pointer sessions = WinRt.getPointer(manager, MANAGER_GET_SESSIONS, "GetSessions");
@@ -256,7 +253,6 @@ public final class SmtcClient implements AutoCloseable {
         return new Snapshot(appId, processName, state, thumbnail);
     }
 
-    /** Reads the cover image bytes (PNG or JPEG) behind an IRandomAccessStreamReference. */
     public byte[] readThumbnail(Pointer reference) {
         Pointer stream = WinRt.awaitPointer(reference, STREAM_REFERENCE_OPEN_READ, TIMEOUT_MS, "OpenReadAsync");
         if (stream == null) {
@@ -320,7 +316,6 @@ public final class SmtcClient implements AutoCloseable {
                     return true;
                 }
             } catch (RuntimeException ignored) {
-                // Fall through to the generic toggle supported by a wider range of media sessions.
             }
         }
 

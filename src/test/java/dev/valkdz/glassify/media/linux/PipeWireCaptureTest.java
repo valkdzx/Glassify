@@ -14,7 +14,6 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** The pw-record fallback: finding the player's node in pw-dump and reading raw or WAV output. */
 class PipeWireCaptureTest {
     private static final String DUMP = """
             [

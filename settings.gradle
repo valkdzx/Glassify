@@ -9,5 +9,4 @@ pluginManagement {
 }
 
 rootProject.name = "glassify"
-// Builds for older Minecraft versions from the same sources (see gradle/port.gradle).
 include "versions:1.21.11", "versions:26.1.2", "versions:26.3"

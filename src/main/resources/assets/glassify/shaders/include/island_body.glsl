@@ -60,7 +60,6 @@ vec2 dropHalf(vec2 halfSize) {
     return dropSide >= 2 ? halfSize.yx : halfSize;
 }
 
-/** The body's corner radius (the fillets take the same share of the quad on both sides). */
 float dropRadius(vec2 halfSize, float corner) {
     vec2 h = dropHalf(halfSize);
     return max(corner * min(h.y, h.x / (1.0 + DROP_FILLET * corner)), 1.0);
@@ -108,7 +107,6 @@ float segment(vec2 p, vec2 a, vec2 b) {
     return length(pa - ba * h);
 }
 
-/** Rounded arrow head (open chevron) pointing along dir, tip at the given point. */
 float chevron(vec2 p, vec2 tip, vec2 dir) {
     vec2 side = vec2(-dir.y, dir.x);
     vec2 back = tip - dir * 0.11;
@@ -117,8 +115,6 @@ float chevron(vec2 p, vec2 tip, vec2 dir) {
 
 float repeatLoop(vec2 p) {
     float loop = abs(roundedBox(p - vec2(0.5), vec2(0.32, 0.19), 0.13)) - STROKE;
-    // Open the loop where the arrows point, like the iOS repeat glyph: in those corners only the
-    // straight line leading into the arrow head remains.
     if (p.x > 0.62 && p.y < 0.5) {
         loop = segment(p, vec2(0.58, 0.31), vec2(0.72, 0.31)) - STROKE;
     } else if (p.x < 0.38 && p.y > 0.5) {
@@ -275,13 +271,11 @@ void main() {
     float d = SHAPE(p, halfSize, radius);
     float coverage = clamp(0.5 - d, 0.0, 1.0);
 
-    // Outward surface normal from the distance field.
     vec2 e = vec2(1.0, 0.0);
     vec2 normal = normalize(vec2(
         SHAPE(p + e.xy, halfSize, radius) - SHAPE(p - e.xy, halfSize, radius),
         SHAPE(p + e.yx, halfSize, radius) - SHAPE(p - e.yx, halfSize, radius)) + 1e-5);
 
-    // Like a lens, the glass bends light most near its rim and barely at the centre.
     float depthIn = clamp(-d / radius, 0.0, 1.0);
     float bend = pow(1.0 - depthIn, 3.0);
     // The bend is in screen pixels, so on a small shape (the compact island) the full strength would pull in the
@@ -290,7 +284,6 @@ void main() {
     vec2 offset = -normal * bend * refraction;
 
 #ifdef OPAQUE_FILL
-    // Opaque themes: the theme color (Sampler0 is 1x1), a touch lighter at the top.
     vec3 color = texture(Sampler0, vec2(0.5)).rgb * mix(1.15, 0.92, uv.y);
     const float LIGHT = 0.5;
 #else
@@ -323,16 +316,13 @@ void main() {
     color = mix(color, TINT, clamp(tintStrength + readability, 0.0, 0.95));
 #endif
 
-    // Light: a bright rim facing the light, a softer one opposite, and a gentle sheen on top.
     float rim = 1.0 - smoothstep(0.0, 2.2, -d);
     float facing = max(dot(normal, LIGHT_DIR), 0.0);
     float away = max(dot(normal, -LIGHT_DIR), 0.0);
     float highlight = rim * (0.18 + 0.62 * pow(facing, 2.0) + 0.22 * pow(away, 3.0));
     float sheen = pow(clamp(1.0 - uv.y * 1.6, 0.0, 1.0), 2.5) * 0.10;
-    // A wider soft glow inside the lit edge sells the thickness of the glass.
     float innerGlow = (1.0 - smoothstep(0.0, min(radius, 40.0) * 0.6, -d)) * pow(facing, 3.0) * 0.12;
     color += vec3(highlight + sheen + innerGlow) * LIGHT * rimLight;
-    // The bent rim band is a touch darker, like the edge of thick glass.
     color *= 1.0 - bend * 0.12;
 
     vec4 result = vec4(clamp(color, 0.0, 1.0), coverage * vertexColor.a);
@@ -381,11 +371,8 @@ void main() {
     result.rgb = vec3(1.0);
 #endif
 #if defined(MODE_GLASS)
-    // Sheen on the upper part, fading out towards the middle.
     float sheen = pow(clamp(1.0 - texCoord0.y * 1.8, 0.0, 1.0), 2.0) * 0.16;
-    // Slightly darker towards the bottom, like light passing through thick glass.
     float depth = texCoord0.y * 0.10;
-    // Thin bright rim just inside the edge, stronger at the top.
     float rim = (1.0 - smoothstep(0.0, 1.6, -d)) * mix(0.42, 0.14, texCoord0.y);
     result.rgb = mix(result.rgb, vec3(1.0), clamp(sheen + rim, 0.0, 1.0));
     result.rgb *= 1.0 - depth;

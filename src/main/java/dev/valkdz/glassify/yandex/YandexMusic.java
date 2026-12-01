@@ -16,19 +16,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Read-only access to a Yandex Music library through the unofficial api.music.yandex.net (the API the
- * official apps use). Everything is async on one background thread.
- */
 public final class YandexMusic implements LibraryProvider {
     private static final String API = "https://api.music.yandex.net";
     private static final int LIKES_LIMIT = 200;
-    /** Some endpoints (lyrics) only answer the official apps; this is the Android app's client id. */
     private static final String CLIENT = "YandexMusicAndroid/24023621";
-    /** HMAC key of the Android app for signed requests (lyrics). */
     private static final byte[] SIGN_KEY = "p93jhgh689SBReK6ghtw62".getBytes(StandardCharsets.UTF_8);
     private static YandexMusic instance;
-
 
     private final YandexAuth auth = new YandexAuth();
     private volatile String uid;
@@ -50,7 +43,6 @@ public final class YandexMusic implements LibraryProvider {
         return displayName;
     }
 
-    /** The Yandex login of the account, known after the first library call. */
     public String login() {
         return login;
     }
@@ -65,7 +57,6 @@ public final class YandexMusic implements LibraryProvider {
         return auth.isLoggedIn();
     }
 
-    /** Yandex Music can't be started from outside its app, so the library is read only. */
     @Override
     public boolean canPlay() {
         return false;
@@ -76,7 +67,6 @@ public final class YandexMusic implements LibraryProvider {
         return CompletableFuture.failedFuture(new UnsupportedOperationException("Yandex Music playback"));
     }
 
-    /** The app's queue is readable over its debug port (see YandexCdp). */
     @Override
     public boolean hasQueue() {
         return YandexCdp.get().connected();
@@ -114,7 +104,6 @@ public final class YandexMusic implements LibraryProvider {
             if (ids.isEmpty()) {
                 return List.of();
             }
-            // The likes list only has ids; fetch the track details in one request.
             JsonArray tracks = call("POST", "/tracks", "track-ids=" + encode(String.join(",", ids))).getAsJsonArray();
             return parseTracks(tracks);
         });
@@ -184,7 +173,6 @@ public final class YandexMusic implements LibraryProvider {
         return async(() -> {
             JsonObject result = call("GET", "/albums/" + album.ref() + "/with-tracks", null).getAsJsonObject();
             List<Track> tracks = new ArrayList<>();
-            // Tracks come in volumes (discs).
             if (result.get("volumes") instanceof JsonArray volumes) {
                 for (JsonElement volume : volumes) {
                     tracks.addAll(parseTracks(volume.getAsJsonArray()));
@@ -194,7 +182,6 @@ public final class YandexMusic implements LibraryProvider {
         });
     }
 
-    /** The artist's picture, popular tracks and albums, all from one brief-info call. */
     @Override
     public CompletableFuture<ArtistPage> artistPage(Artist artist) {
         return async(() -> {
@@ -209,7 +196,6 @@ public final class YandexMusic implements LibraryProvider {
         });
     }
 
-    /** Album objects of /search; package-private for tests. */
     static List<Album> parseAlbums(JsonArray array) {
         List<Album> albums = new ArrayList<>();
         for (JsonElement element : array) {
@@ -255,7 +241,6 @@ public final class YandexMusic implements LibraryProvider {
         }, Workers.IO);
     }
 
-    /** The account uid is needed for library URLs; fetched once per login. */
     private String uid() throws IOException {
         if (uid == null) {
             JsonObject account = call("GET", "/account/status", null).getAsJsonObject().getAsJsonObject("account");
@@ -284,10 +269,6 @@ public final class YandexMusic implements LibraryProvider {
         return JsonParser.parseString(response.body()).getAsJsonObject().get("result");
     }
 
-    /**
-     * Time-synced lyrics (LRC) of the track found for this title and artist, or null when Yandex has none for it
-     * (synced lyrics need a Plus subscription and aren't available in every region). Blocking.
-     */
     public String syncedLyrics(String title, String artist, long durationMs) throws IOException {
         JsonObject track = findTrackJson(title, artist, durationMs);
         if (track == null || !(track.get("lyricsInfo") instanceof JsonObject info) || !info.has("hasAvailableSyncLyrics")
@@ -303,7 +284,6 @@ public final class YandexMusic implements LibraryProvider {
         return url == null ? null : new String(Http.download(url), StandardCharsets.UTF_8);
     }
 
-    /** The Yandex track playing in the app (found by title, artist and length), with all artists and the album. */
     public Track findTrack(String title, String artist, long durationMs) throws IOException {
         JsonObject track = findTrackJson(title, artist, durationMs);
         if (track == null) {
@@ -314,7 +294,6 @@ public final class YandexMusic implements LibraryProvider {
         return parseTracks(one).getFirst();
     }
 
-    /** The first search result with the same title (and length, when known). Blocking. */
     private JsonObject findTrackJson(String title, String artist, long durationMs) throws IOException {
         JsonObject result = call("GET", "/search?type=track&page=0&text=" + encode(artist != null ? artist + " " + title : title),
                 null).getAsJsonObject();
@@ -343,7 +322,6 @@ public final class YandexMusic implements LibraryProvider {
         }
     }
 
-    /** Package-private for tests. */
     static List<Track> parseTracks(JsonArray array) {
         List<Track> tracks = new ArrayList<>();
         for (JsonElement element : array) {
@@ -394,12 +372,10 @@ public final class YandexMusic implements LibraryProvider {
         return coverUrl(string(playlist, "ogImage"));
     }
 
-    /** Yandex cover URIs look like "avatars.yandex.net/get-music-content/.../%%" with a size placeholder. */
     private static String coverUrl(String uri) {
         if (uri == null || uri.isBlank()) {
             return null;
         }
-        // Library rows and grids are small; the player asks for a bigger size (see YandexMetadata).
         return "https://" + uri.replace("%%", "200x200");
     }
 

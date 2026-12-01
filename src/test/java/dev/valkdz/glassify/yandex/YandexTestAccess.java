@@ -5,7 +5,6 @@ import dev.valkdz.glassify.library.LibraryProvider;
 
 import java.util.List;
 
-/** Opens package-private parsing to tests in other packages. */
 public final class YandexTestAccess {
     private YandexTestAccess() {
     }

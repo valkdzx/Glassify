@@ -21,14 +21,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
-/**
- * The player opened with /glassify, as one glass card like Apple Music on the Mac: on the left the big cover with the
- * track, timeline, transport and volume under it, all centred; on the right the lyrics or "Up next", switched with a
- * segmented control, with like, library and settings beside it. Small windows get a compact layout with the same
- * controls (see {@link #initCompact}).
- */
 public class PlayerScreen extends ScaledScreen {
-    /** Hides Screen.font: the mod font (Minecraft or Inter), refreshed in init. */
     private Font font = UiFont.get();
     private static final int PADDING = 10;
     private static final int BUTTON_SIZE = 20;
@@ -36,11 +29,9 @@ public class PlayerScreen extends ScaledScreen {
     private static final int PANEL_RADIUS = 14;
     private static final int GEAR_SIZE = 16;
 
-    // The card: the player column on the left, the lyrics / Up next column on the right.
     private static final int CARD_PAD = 14;
     private static final int COLUMN_WIDTH = 184;
     private static final int CARD_COVER = 112;
-    /** Space between the columns, with a thin divider in the middle. */
     private static final int COLUMN_GAP = 22;
     private static final int RIGHT_WIDTH = 214;
     private static final int CARD_HEIGHT = 242;
@@ -52,7 +43,6 @@ public class PlayerScreen extends ScaledScreen {
     private static final int VOLUME_TOP = TRANSPORT_TOP + TRANSPORT_SIZE + 9;
     private static final int TAB_WIDTH = 72;
     private static final int TAB_HEIGHT = 18;
-    /** Top of the right column's content, below the tabs. */
     private static final int RIGHT_CONTENT_TOP = CARD_PAD + TAB_HEIGHT + 10;
     private static final int ROW_HEIGHT = 27;
     private static final int ROW_COVER = 22;
@@ -82,14 +72,12 @@ public class PlayerScreen extends ScaledScreen {
     private IconButton lyricsButton;
     private int lyricsIconX;
     private int likeIconX;
-    /** Offered while Yandex Music runs without its debug port: restarts it so next, shuffle and repeat work. */
     private GlassTextButton yandexControlButton;
 
     private final ScreenAnimation animation = new ScreenAnimation();
     private final TrackLine titleLine = new TrackLine(true);
     private final TrackLine artistLine = new TrackLine(false);
     private final TrackLine albumLine = new TrackLine(false);
-    /** The card's lines, centred under the cover. */
     private final TrackLine cardTitle = new TrackLine(true).centered();
     private final TrackLine cardArtist = new TrackLine(false).centered();
     private final UpNext upNext = new UpNext();
@@ -99,25 +87,16 @@ public class PlayerScreen extends ScaledScreen {
     private int upNextRows;
     private static final int UP_NEXT_ROW = 20;
     private static final int UP_NEXT_COVER = 16;
-    /** Space kept free around the panels on small windows. */
     private static final int SCREEN_MARGIN = 8;
-    /** Width of everything shown side by side, for centring and the open animation. */
     private int totalWidth;
 
-    // The card's right column.
     private int rightX;
     private boolean rightLyrics;
     private boolean rightUpNext;
-    /** The content of the right column slides in when switching between lyrics and Up next. */
     private final Transition tabChange = new Transition(260);
     private float pillX = Float.NaN;
     private long pillFrame;
 
-    /**
-     * Compact player for small windows (where the card doesn't fit): the same controls in a smaller panel (cover,
-     * track lines and transport side by side, the timeline and volume rows below), and a side panel that switches
-     * between the lyrics and Up next.
-     */
     private static final int COMPACT_WIDTH = 262;
     private static final int COMPACT_HEIGHT = 120;
     private static final int COMPACT_COVER = 64;
@@ -131,16 +110,13 @@ public class PlayerScreen extends ScaledScreen {
     private int sideX;
     private boolean sideLyrics;
     private boolean sideUpNext;
-    /** Which tab is open, lyrics or Up next (remembered while the game runs; shared by both layouts). */
     private static boolean sideLyricsTab = true;
-    /** The animation's alpha for this frame. */
     private float alpha = 1;
 
     public PlayerScreen() {
         super(Component.translatable("glassify.screen.title"));
     }
 
-    /** Whether the card has its right column (lyrics or Up next turned on). */
     private static boolean cardHasRight() {
         GlassifyConfig config = GlassifyConfig.get();
         return config.showLyrics && config.lyricsPanel || config.upNext;
@@ -164,7 +140,6 @@ public class PlayerScreen extends ScaledScreen {
         return wantsCompact() ? COMPACT_HEIGHT : CARD_HEIGHT;
     }
 
-    /** Whether the card doesn't fit the window at the size setting. */
     private boolean wantsCompact() {
         float guiWidth = minecraft.getWindow().getGuiScaledWidth() / size();
         float guiHeight = minecraft.getWindow().getGuiScaledHeight() / size();
@@ -181,8 +156,6 @@ public class PlayerScreen extends ScaledScreen {
             initCard();
         }
     }
-
-    // ---- The card ----
 
     private void initCard() {
         GlassifyConfig config = GlassifyConfig.get();
@@ -208,7 +181,6 @@ public class PlayerScreen extends ScaledScreen {
                 v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
 
         if (rightLyrics && rightUpNext) {
-            // A segmented control: its bubble glides to the picked tab (drawn in the background).
             GlassTextButton lyricsTab = addRenderableWidget(new GlassTextButton(rightX, top + CARD_PAD, TAB_WIDTH, TAB_HEIGHT,
                     Component.translatable("glassify.library.lyrics"), button -> selectTab(true)).icon(Icon.LYRICS).fixedSize());
             GlassTextButton upNextTab = addRenderableWidget(new GlassTextButton(rightX + TAB_WIDTH + 4, top + CARD_PAD,
@@ -218,7 +190,6 @@ public class PlayerScreen extends ScaledScreen {
             upNextTab.setSelected(!sideLyricsTab);
         }
 
-        // Like, library and settings: top right of the right column, or down the right of the cover without one.
         lyricsButton = null;
         int[][] icons = new int[3][];
         for (int i = 0; i < 3; i++) {
@@ -246,7 +217,6 @@ public class PlayerScreen extends ScaledScreen {
         }
     }
 
-    /** Whether the card's right column shows the lyrics (else Up next). */
     private boolean rightShowsLyrics() {
         return rightLyrics && (!rightUpNext || sideLyricsTab);
     }
@@ -256,9 +226,6 @@ public class PlayerScreen extends ScaledScreen {
         return state != null && state.hasVolume() ? state.volume() / 100.0 : 1.0;
     }
 
-    // ---- The compact layout ----
-
-    /** The compact layout: player panel and the lyrics / Up next side panel, centred together. */
     private void initCompact() {
         GlassifyConfig config = GlassifyConfig.get();
         panelWidth = COMPACT_WIDTH;
@@ -284,7 +251,6 @@ public class PlayerScreen extends ScaledScreen {
                 currentVolume(), v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
         addCompactHeaderIcons();
         if (sideLyrics && sideUpNext) {
-            // Two tabs on top of the side panel, like the settings tabs.
             int tabWidth = (SIDE_WIDTH - 2 * 6 - 4) / 2;
             GlassTextButton lyricsTab = addRenderableWidget(new GlassTextButton(sideX + 6, top + 6, tabWidth, SIDE_TAB_HEIGHT,
                     Component.translatable("glassify.library.lyrics"), button -> {
@@ -302,12 +268,10 @@ public class PlayerScreen extends ScaledScreen {
         updateWidgets();
     }
 
-    /** Whether the side panel shows the lyrics (else Up next). */
     private boolean sideShowsLyrics() {
         return sideLyrics && (!sideUpNext || sideLyricsTab);
     }
 
-    /** Shuffle, previous, play, next and repeat in a row starting at x. */
     private void addTransport(int x, int y, int size, int gap) {
         int step = size + gap;
         shuffleButton = addRenderableWidget(new IconButton(x, y, size, Icon.SHUFFLE,
@@ -322,7 +286,6 @@ public class PlayerScreen extends ScaledScreen {
                 Component.translatable("glassify.button.repeat"), service::cycleRepeat));
     }
 
-    /** Lyrics, like, library and settings in the compact panel's top-right corner. */
     private void addCompactHeaderIcons() {
         int settingsX = left + panelWidth - PADDING - GEAR_SIZE;
         int libraryX = settingsX - GEAR_SIZE - BUTTON_GAP;
@@ -330,7 +293,6 @@ public class PlayerScreen extends ScaledScreen {
         lyricsIconX = likeIconX - GEAR_SIZE - 4;
         lyricsButton = null;
         if (GlassifyConfig.get().showLyrics) {
-            // The side panel's lyrics tab (or back to Up next).
             lyricsButton = addRenderableWidget(new IconButton(lyricsIconX, top + PADDING - 2, GEAR_SIZE, Icon.LYRICS,
                     Component.translatable("glassify.library.lyrics"), () -> {
                         sideLyricsTab = !sideShowsLyrics();
@@ -349,7 +311,6 @@ public class PlayerScreen extends ScaledScreen {
         addYandexButton();
     }
 
-    /** The Yandex Music offer under the player. */
     private void addYandexButton() {
         yandexControlButton = addRenderableWidget(new GlassTextButton(left + (panelWidth - 230) / 2, top + panelHeight + 8,
                 230, 20, Component.translatable("glassify.yandex.full_control"), button -> confirmYandexRestart()));
@@ -371,7 +332,6 @@ public class PlayerScreen extends ScaledScreen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        // The open-player key (X) toggles: pressed in the player it closes it again.
         if (MainClient.openPlayer != null && MainClient.openPlayer.matches(event)) {
             onClose();
             return true;
@@ -379,7 +339,6 @@ public class PlayerScreen extends ScaledScreen {
         return super.keyPressed(event);
     }
 
-    /** Esc and the close key play a short fade-out first; the screen is removed when it ends. */
     @Override
     public void onClose() {
         animation.close(super::onClose);
@@ -395,14 +354,12 @@ public class PlayerScreen extends ScaledScreen {
         updateWidgets();
     }
 
-    /** Whether the followed app is Yandex Music (picked, or the only player when following any app). */
     private boolean followsYandex() {
         String source = GlassifyConfig.get().sourceApp == null ? "" : GlassifyConfig.get().sourceApp;
         return source.contains("yandex")
                 || source.isEmpty() && service.availableApps().stream().anyMatch(app -> app.toLowerCase(java.util.Locale.ROOT).contains("yandex"));
     }
 
-    /** Restarting stops the music for a moment, so ask first. */
     private void confirmYandexRestart() {
         minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(confirmed -> {
             if (confirmed) {
@@ -434,7 +391,6 @@ public class PlayerScreen extends ScaledScreen {
 
         LikeController.INSTANCE.update(likeButton, state);
         if (lyricsButton != null) {
-            // With no heart button, slide the microphone into its vacant slot to keep the header compact.
             lyricsButton.setX(likeButton.visible ? lyricsIconX : likeIconX);
         }
         yandexControlButton.visible = followsYandex() && YandexCdp.get().canOfferRestart();
@@ -443,8 +399,6 @@ public class PlayerScreen extends ScaledScreen {
             volumeSlider.sync(state.volume() / 100.0);
         }
     }
-
-    // ---- Drawing ----
 
     @Override
     protected void scaledBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -462,13 +416,11 @@ public class PlayerScreen extends ScaledScreen {
                         PANEL_RADIUS, alpha);
             }
             if (sideLyrics && sideUpNext) {
-                // The selected tab's bubble.
                 int tabWidth = (SIDE_WIDTH - 2 * 6 - 4) / 2;
                 IslandRendering.glassButton(graphics, sideX + 6 + (sideLyricsTab ? 0 : tabWidth + 4), top + 6, tabWidth,
                         SIDE_TAB_HEIGHT, 1, true, alpha);
             }
         } else if (rightLyrics && rightUpNext) {
-            // The segmented control's bubble glides to the picked tab.
             long now = System.nanoTime();
             float dt = pillFrame == 0 ? 0 : Math.min(0.1f, (now - pillFrame) / 1e9f);
             pillFrame = now;
@@ -480,7 +432,6 @@ public class PlayerScreen extends ScaledScreen {
         animation.end(graphics);
     }
 
-    /** Follows the queue: how many rows to show and the fade in / out. */
     private void updateUpNext() {
         List<LibraryProvider.Track> next = upNext.tracks(service.state());
         long now = System.nanoTime();
@@ -507,7 +458,6 @@ public class PlayerScreen extends ScaledScreen {
         animation.end(graphics);
     }
 
-    /** The card's left column: cover, the track centred under it, then the timeline (transport and volume are widgets). */
     private void extractCard(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         MediaState state = service.state();
         int coverX = infoX + (COLUMN_WIDTH - CARD_COVER) / 2;
@@ -523,7 +473,6 @@ public class PlayerScreen extends ScaledScreen {
         }
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
         cardTitle.draw(graphics, font, title, infoX, textY, COLUMN_WIDTH, fade(COLOR_WHITE));
-        // Artists and the album share the second line.
         String artist = state.artist();
         String second = artist != null && state.album() != null && !state.album().isBlank()
                 ? artist + " · " + state.album() : artist != null ? artist : state.album();
@@ -531,7 +480,6 @@ public class PlayerScreen extends ScaledScreen {
         timeline.draw(graphics, font, state, infoX, top + TIMELINE_TOP, COLUMN_WIDTH, mouseX, mouseY, alpha);
     }
 
-    /** The card's right column: the divider, the heading (with one section) and the lyrics or Up next. */
     private void extractRight(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (!rightLyrics && !rightUpNext) {
             return;
@@ -542,7 +490,6 @@ public class PlayerScreen extends ScaledScreen {
             net.minecraft.network.chat.MutableComponent heading = Component.translatable(rightLyrics ? "glassify.library.lyrics" : "glassify.player.up_next");
             graphics.text(font, UiFont.bold(heading), rightX, top + CARD_PAD + 5, fade(COLOR_WHITE), false);
         }
-        // The content slides up a little and fades in after switching tabs.
         float t = tabChange.value();
         float a = alpha * t;
         int contentTop = top + RIGHT_CONTENT_TOP;
@@ -559,7 +506,6 @@ public class PlayerScreen extends ScaledScreen {
         graphics.pose().popMatrix();
     }
 
-    /** Up next in the card: a cover with the title above the artists, like Apple Music's queue. */
     private void drawUpNextList(GuiGraphicsExtractor graphics, int x, int y, int width, int height, float a) {
         List<LibraryProvider.Track> next = upNext.tracks(service.state());
         if (next.isEmpty()) {
@@ -598,12 +544,10 @@ public class PlayerScreen extends ScaledScreen {
         }
     }
 
-    /** Top of the side panel's content: below the tabs when there are two. */
     private int sideContentTop() {
         return top + (sideLyrics && sideUpNext ? 6 + SIDE_TAB_HEIGHT + 4 : 8);
     }
 
-    /** The compact side panel: the lyrics, or Up next (with its own heading when it has no tab). */
     private void extractSide(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int contentTop = sideContentTop();
         int contentHeight = top + panelHeight - 6 - contentTop;
@@ -631,7 +575,6 @@ public class PlayerScreen extends ScaledScreen {
         drawUpNextRows(graphics, next, sideX + PADDING, rowsTop, SIDE_WIDTH - 2 * PADDING, rows, alpha * upNextAlpha);
     }
 
-    /** The compact rows of Up next: cover, title in bold, artists after it. */
     private void drawUpNextRows(GuiGraphicsExtractor graphics, List<LibraryProvider.Track> next, int x, int rowsTop,
                                 int width, int rows, float a) {
         int textX = x + UP_NEXT_COVER + 8;
@@ -656,7 +599,6 @@ public class PlayerScreen extends ScaledScreen {
         }
     }
 
-    /** The compact panel: cover on the left, the track lines beside it, then the timeline row. */
     private void extractCompactPlayer(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         MediaState state = service.state();
         drawCover(graphics, state, left + PADDING, top + PADDING, coverSize);
@@ -670,9 +612,7 @@ public class PlayerScreen extends ScaledScreen {
         }
 
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
-        // The first two lines stop short of the icons in the corner (lyrics, like, library, settings).
         int besideGear = infoWidth - 4 * GEAR_SIZE - 16;
-        // Each line slides over to the new track and scrolls when it's too long to fit.
         titleLine.draw(graphics, font, title, infoX, textY, besideGear, fade(COLOR_WHITE));
         artistLine.draw(graphics, font, state.artist(), infoX, textY + 12, besideGear, fade(CoverArt.INSTANCE.secondaryText()));
         albumLine.draw(graphics, font, state.album(), infoX, textY + 24, infoWidth,
@@ -680,7 +620,6 @@ public class PlayerScreen extends ScaledScreen {
         timeline.draw(graphics, font, state, left + PADDING, timelineY(), panelWidth - 2 * PADDING, mouseX, mouseY, alpha);
     }
 
-    /** Title and hint shown instead of a track: still connecting, failed, or the app isn't playing. */
     private Component[] emptyMessage() {
         return switch (service.connection()) {
             case UNSUPPORTED -> new Component[]{
@@ -698,7 +637,6 @@ public class PlayerScreen extends ScaledScreen {
         };
     }
 
-    /** Only errors are shown, along the bottom of the player. */
     private void extractStatusLine(GuiGraphicsExtractor graphics) {
         MediaService.Status status = service.status();
         if (status == null) {
@@ -742,7 +680,6 @@ public class PlayerScreen extends ScaledScreen {
         return false;
     }
 
-    /** Whether the lyrics are on screen (the card's right column, or the compact side panel's tab). */
     private boolean lyricsVisible() {
         return compact ? sideShowsLyrics() : rightShowsLyrics();
     }

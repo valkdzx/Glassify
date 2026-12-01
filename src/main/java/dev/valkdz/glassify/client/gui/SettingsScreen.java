@@ -27,13 +27,7 @@ import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 
-/**
- * Glassify settings on a glass panel: the sections in a sidebar on the left (the selected one's bubble glides to it),
- * the section's options on the right, appearing row by row. Changes apply live (the island and this panel update
- * while dragging) and are saved when the screen closes.
- */
 public class SettingsScreen extends ScaledScreen {
-    /** Hides Screen.font: the mod font (Minecraft or Inter), refreshed in init. */
     private Font font = UiFont.get();
     private static final int PANEL_WIDTH = 440;
     private static final int PANEL_HEIGHT = 284;
@@ -41,21 +35,17 @@ public class SettingsScreen extends ScaledScreen {
     private static final int SIDEBAR_WIDTH = 104;
     private static final int TAB_HEIGHT = 20;
     private static final int TAB_STEP = 24;
-    /** Left edge of the options, from the panel's left. */
     private static final int CONTENT_LEFT = PADDING + SIDEBAR_WIDTH + 12;
     private static final int CONTENT_TOP = 30;
     private static final int ROW = 22;
     private static final int LABEL_SPACE = 96;
-    /** Room right of the sliders for the longest value ("Тонированное"). */
     private static final int VALUE_SPACE = 74;
     private static final int PREVIEW_WIDTH = 150;
     private static final int PREVIEW_HEIGHT = 28;
 
-    /** Presets for the equalizer colour. */
     private static final int[] PRESETS = {0x1ED760, 0x30D5C8, 0x64D2FF, 0x3D7BFF, 0x8E6BFF, 0xFF5FA2, 0xFF453A, 0xFF9F0A,
             0xFFD60A};
 
-    /** The settings sections; the last one stays open next time. */
     private enum Tab {
         GLASS("glassify.settings.tab.glass", Icon.GLASS),
         ISLAND("glassify.settings.tab.island", Icon.ISLAND),
@@ -78,15 +68,12 @@ public class SettingsScreen extends ScaledScreen {
     private final Screen parent;
     private final GlassifyConfig config = GlassifyConfig.get();
     private final ScreenAnimation animation = new ScreenAnimation();
-    /** The options of the open section rise in row by row (on opening and on switching sections). */
     private final WidgetAppear appear = new WidgetAppear();
-    /** The section name in the header fades over when switching. */
     private final Transition tabChange = new Transition(260);
     private int left;
     private int top;
     private float pillY = Float.NaN;
     private long pillFrame;
-    /** Yandex Music's full control over its debug port: the state, and a restart with the port when it's off. */
     private GlassTextButton yandexButton;
 
     // The colour picker: kept as hue / saturation / brightness so the hue survives grey and black.
@@ -172,8 +159,6 @@ public class SettingsScreen extends ScaledScreen {
         }
     }
 
-    // ---- Sections ----
-
     private void initGlass(int x, int y, int w) {
         int half = w / 2 - 4;
         addRenderableWidget(new GlassTextButton(x, y, half, 20, themeLabel(), button -> {
@@ -192,7 +177,6 @@ public class SettingsScreen extends ScaledScreen {
                     config.glassShadow = defaults.glassShadow;
                     rebuildWidgets();
                 }));
-        // Refraction, blur, tint, prism and saturation only exist on real glass; light and shadow apply to all themes.
         boolean glass = !Theme.current().opaque();
         int row = y + 26;
         slider(x, row, w, "glassify.settings.refraction", config.glassRefraction, SettingsScreen::percent,
@@ -226,7 +210,6 @@ public class SettingsScreen extends ScaledScreen {
                 button -> minecraft.gui.setScreen(new IslandPlacementScreen(this))));
         slider(x, y + 52, w, "glassify.settings.offset", config.islandOffset / 40.0,
                 v -> Math.round(v * 40) + "px", v -> config.islandOffset = (int) Math.round(v * 40), true);
-        // Island size 50..200%, in 5% steps.
         slider(x, y + 52 + ROW, w, "glassify.settings.island_size", (config.islandScale - 0.5) / 1.5,
                 v -> Math.round((0.5 + v * 1.5) * 20) * 5 + "%",
                 v -> config.islandScale = Math.round((0.5f + (float) v * 1.5f) * 20) / 20f, true);
@@ -236,16 +219,13 @@ public class SettingsScreen extends ScaledScreen {
         toggle(x, row + 24, half, "glassify.settings.island_lyrics", () -> config.islandLyrics, v -> config.islandLyrics = v);
         toggle(right, row + 24, half, "glassify.settings.island_progress", () -> config.islandProgress,
                 v -> config.islandProgress = v);
-        // How long it stays after pausing: 0..30 s, the far right keeps it always visible.
         slider(x, row + 52, w, "glassify.settings.linger", config.islandLingerSeconds / (double) GlassifyConfig.ISLAND_ALWAYS,
                 v -> Math.round(v * GlassifyConfig.ISLAND_ALWAYS) >= GlassifyConfig.ISLAND_ALWAYS
                         ? Component.translatable("glassify.settings.linger_always").getString() : Math.round(v * GlassifyConfig.ISLAND_ALWAYS) + "s",
                 v -> config.islandLingerSeconds = (int) Math.round(v * GlassifyConfig.ISLAND_ALWAYS), true);
-        // Hanging from the nearest screen edge like a drop / MacBook notch.
         toggle(x, row + 76, w, "glassify.settings.island_drop", () -> config.islandDrop, v -> config.islandDrop = v);
     }
 
-    /** The island's colours: where the equalizer takes its colour from, a picker for an own one, the progress bar. */
     private void initColors(int x, int y, int w) {
         int half = w / 2 - 4;
         int right = x + w / 2 + 4;
@@ -276,12 +256,10 @@ public class SettingsScreen extends ScaledScreen {
                     brightness = (float) v;
                     applyPicker();
                 }, true).trackColors(v -> ColorMath.hsb(hue, saturation, v));
-        // Equalizer sensitivity 50..200%.
         slider(x, row + ROW + 4, w, "glassify.settings.equalizer", (config.equalizerGain - 0.5) / 1.5,
                 v -> Math.round((0.5 + v * 1.5) * 100) + "%", v -> config.equalizerGain = (float) (0.5 + v * 1.5), true);
     }
 
-    /** A preset was clicked: it becomes the own colour, and the sliders move to it. */
     private void pickColor(int rgb) {
         config.equalizerColor = rgb;
         config.equalizerColorMode = "custom";
@@ -299,7 +277,6 @@ public class SettingsScreen extends ScaledScreen {
         }
     }
 
-    /** A picker slider moved: the own colour follows it and is used right away. */
     private void applyPicker() {
         config.equalizerColor = ColorMath.hsb(hue, saturation, brightness);
         config.equalizerColorMode = "custom";
@@ -319,10 +296,8 @@ public class SettingsScreen extends ScaledScreen {
         toggle(x, y + 48, half, "glassify.settings.toast", () -> config.nowPlayingToast, v -> config.nowPlayingToast = v);
         toggle(right, y + 48, half, "glassify.settings.toast_track_change_short", () -> config.toastOnTrackChange,
                 v -> config.toastOnTrackChange = v);
-        // Toast duration 1..10 s.
         slider(x, y + 76, w, "glassify.settings.toast_time", (config.toastSeconds - 1) / 9.0,
                 v -> Math.round(1 + v * 9) + "s", v -> config.toastSeconds = (int) Math.round(1 + v * 9), true);
-        // Step of the volume keys, 1..25%.
         slider(x, y + 76 + ROW, w, "glassify.settings.volume_step", (config.volumeStep - 1) / 24.0,
                 v -> Math.round(1 + v * 24) + "%", v -> config.volumeStep = (int) Math.round(1 + v * 24), true);
     }
@@ -341,7 +316,6 @@ public class SettingsScreen extends ScaledScreen {
             config.libraryProvider = "yandex".equals(config.libraryProvider) ? "spotify" : "yandex";
             button.setMessage(libraryLabel());
         }));
-        // The Spotify app (own Client ID / Secret) and its logout; logging out of Yandex Music lives here too.
         addRenderableWidget(new GlassTextButton(x, y + 48, half, 20, Component.translatable("glassify.settings.spotify_app"),
                 button -> minecraft.gui.setScreen(new SpotifyAppScreen(this))));
         GlassTextButton yandex = addRenderableWidget(new GlassTextButton(right, y + 48, half, 20,
@@ -384,16 +358,12 @@ public class SettingsScreen extends ScaledScreen {
                     minecraft.gui.setScreen(this);
                 }, Component.translatable("glassify.settings.reset_all.title"),
                         Component.translatable("glassify.settings.reset_all.message")))));
-        // Animation speed 50..200%.
         slider(x, y + 28, w, "glassify.settings.animation_speed", (config.animationSpeed - 0.5) / 1.5,
                 v -> Math.round((0.5 + v * 1.5) * 100) + "%", v -> config.animationSpeed = (float) (0.5 + v * 1.5), true);
-        // Size of the Glassify screens 50..150%, in 5% steps; applied when the slider is let go.
         slider(x, y + 28 + ROW, w, "glassify.settings.gui_size", (config.guiSize - 0.5) / 1.0,
                 v -> Math.round((0.5 + v) * 20) * 5 + "%", v -> config.guiSize = Math.round((0.5f + (float) v) * 20) / 20f,
                 true);
     }
-
-    // ---- Widgets ----
 
     private Component yandexLabel() {
         YandexCdp cdp = YandexCdp.get();
@@ -414,7 +384,6 @@ public class SettingsScreen extends ScaledScreen {
         updateYandexButton();
     }
 
-    /** An on / off button labelled "<name>: on" / "<name>: off". */
     private void toggle(int x, int y, int w, String key, BooleanSupplier get, Consumer<Boolean> set) {
         addRenderableWidget(new GlassTextButton(x, y, w, 20, toggleLabel(key, get.getAsBoolean()), button -> {
             set.accept(!get.getAsBoolean());
@@ -455,7 +424,6 @@ public class SettingsScreen extends ScaledScreen {
     @Override
     public void added() {
         super.added();
-        // Keeps the players polled (the Yandex Music status row follows its debug port).
         MediaService.get().startWatching();
         animation.start();
         appear.start(contentY(), 0);
@@ -478,10 +446,6 @@ public class SettingsScreen extends ScaledScreen {
                 "yandex".equals(config.libraryProvider) ? "glassify.settings.source.yandex" : "glassify.settings.source.spotify"));
     }
 
-    /**
-     * Spotify, Yandex Music, whatever Windows considers current, then every other app that has a media session
-     * right now (browsers, Telegram, the Windows player...). A picked app stays in the list after it closes.
-     */
     private List<String> sources() {
         List<String> sources = new ArrayList<>(List.of("spotify", "yandex", ""));
         for (String appId : MediaService.get().availableApps()) {
@@ -511,7 +475,6 @@ public class SettingsScreen extends ScaledScreen {
         return Math.round(value * 100) + "%";
     }
 
-    /** Glass saturation relative to the real colours: the middle is "0%", the ends -50% and +50%. */
     private static String saturationLabel(double value) {
         int change = Math.round((Math.round(value * 14) / 14f - 0.5f) * 100);
         return (change > 0 ? "+" : "") + change + "%";
@@ -521,8 +484,6 @@ public class SettingsScreen extends ScaledScreen {
         return Component.translatable(value < 0.2 ? "glassify.settings.tint_clear"
                 : value > 0.8 ? "glassify.settings.tint_tinted" : "glassify.settings.tint_mixed").getString();
     }
-
-    // ---- Drawing ----
 
     @Override
     protected void scaledBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -534,7 +495,6 @@ public class SettingsScreen extends ScaledScreen {
         appear.apply(alpha);
         animation.begin(graphics, left + PANEL_WIDTH / 2f, top + PANEL_HEIGHT / 2f);
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, PANEL_WIDTH, PANEL_HEIGHT, 14, alpha);
-        // The selected section's bubble glides to it, like a macOS sidebar selection.
         long now = System.nanoTime();
         float dt = pillFrame == 0 ? 0 : Math.min(0.1f, (now - pillFrame) / 1e9f);
         pillFrame = now;
@@ -555,14 +515,12 @@ public class SettingsScreen extends ScaledScreen {
         super.scaledRender(graphics, mouseX, mouseY, partialTick);
         float alpha = animation.alpha();
         graphics.text(font, UiFont.bold(title.copy()), left + PADDING, top + 9, Anim.withAlpha(0xFFFFFFFF, alpha), false);
-        // The open section's name on the right of the header, fading in when it changes.
         Component section = Component.translatable(tab.key);
         float fade = tabChange.value();
         int sectionX = left + PANEL_WIDTH - PADDING - font.width(section);
         graphics.text(font, section, sectionX + Math.round((1 - fade) * 6), top + 9,
                 Anim.withAlpha(0xFFA0A0A8, alpha * fade), false);
         graphics.horizontalLine(left + 8, left + PANEL_WIDTH - 9, top + 20, Anim.withAlpha(0x30FFFFFF, alpha));
-        // The sidebar's edge.
         int divider = left + PADDING + SIDEBAR_WIDTH + 6;
         graphics.verticalLine(divider, top + CONTENT_TOP - 2, top + PANEL_HEIGHT - 10, Anim.withAlpha(0x22FFFFFF, alpha));
         if (tab == Tab.COLORS) {
@@ -570,7 +528,6 @@ public class SettingsScreen extends ScaledScreen {
         }
     }
 
-    /** A little compact island under the colour options, with dancing bars and a progress bar in the chosen colours. */
     private void drawColorPreview(GuiGraphicsExtractor graphics, float alpha) {
         int previewY = contentY() + 52 + 3 * ROW + 4 + ROW + 8;
         float a = alpha * appear.alpha(previewY);
@@ -582,7 +539,6 @@ public class SettingsScreen extends ScaledScreen {
         IslandRendering.glassGui(graphics, IslandRendering.Glass.ISLAND, x, y, PREVIEW_WIDTH, PREVIEW_HEIGHT,
                 PREVIEW_HEIGHT / 2f, a);
         int equalizer = DynamicIsland.equalizerColor();
-        // The cover, the title and the bars like the compact island.
         IslandRendering.shape(graphics, IslandRendering.SOLID, x + 7, y + 5, 14, 14, Anim.withAlpha(0xFF3A3A40, a));
         graphics.text(font, Component.translatable("glassify.settings.preview"), x + 26, y + 8, Anim.withAlpha(0xFFFFFFFF, a),
                 false);
@@ -606,7 +562,6 @@ public class SettingsScreen extends ScaledScreen {
     @Override
     protected boolean scaledMouseReleased(MouseButtonEvent event) {
         boolean handled = super.scaledMouseReleased(event);
-        // The interface size slider was let go: lay the screen out at the new size.
         if (sizeChanged()) {
             rebuildWidgets();
         }

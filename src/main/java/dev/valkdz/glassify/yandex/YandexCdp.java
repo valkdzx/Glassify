@@ -30,23 +30,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * Full control of the Yandex Music desktop app (Electron) through its Chrome DevTools port, when the app runs with
- * {@code --remote-debugging-port}. Its Windows media session has no next, shuffle or repeat; here the player bar's
- * own buttons are clicked and their state is read from the page. Without the port the app can be restarted with it
- * ({@link #restartWithDebugPort()}).
- * <p>
- * The port only listens on 127.0.0.1; no Origin header is sent, so the app needs no {@code --remote-allow-origins}.
- */
 public final class YandexCdp {
     public static final int PORT = 9222;
     private static final String CLIENT_EXE = "Яндекс Музыка.exe";
-    /** YM Connect's permanent debug launcher renames the real app to this and takes its name. */
     private static final String ORIGINAL_EXE = "YandexMusic.Original.exe";
     private static final long POLL_MS = 500;
     private static final Gson GSON = new Gson();
 
-    /** The player bar: the nearest ancestor of the next button that holds the time slider and the like button. */
     private static final String BAR_JS = """
             (() => {
               for (const n of document.querySelectorAll('[data-test-id=NEXT_TRACK_BUTTON]')) {
@@ -85,10 +75,6 @@ public final class YandexCdp {
               return true;
             })(%s, %%s)""".formatted(BAR_JS);
 
-    /**
-     * The next tracks of the app's queue, in play order (shuffled order when shuffled). The playback controller is
-     * found through the React context of the player bar; its queue entries carry the same track JSON as the API.
-     */
     private static final String QUEUE_JS = """
             ((count) => {
               const el = document.querySelector('[data-test-id=NEXT_TRACK_BUTTON]');
@@ -117,10 +103,8 @@ public final class YandexCdp {
               return JSON.stringify(out);
             })(%d)""";
 
-    /** So a fallback hotkey isn't typed into the search box. */
     private static final String BLUR_JS = "(() => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur(); })()";
 
-    /** What the player bar shows: null fields are unknown or unavailable (My Wave has no shuffle or repeat). */
     public record Bar(String title, Boolean shuffle, MediaState.RepeatMode repeat, Boolean liked, boolean canNext,
                       boolean canPrevious) {
     }
@@ -134,7 +118,6 @@ public final class YandexCdp {
     private volatile Bar bar;
     private volatile boolean wanted;
     private volatile boolean restarting;
-    /** Cached because enumerating OS processes can stall the render thread on some Windows installations. */
     private volatile boolean clientRunning;
     private final AtomicLong lastClientCheckAt = new AtomicLong();
     private final AtomicBoolean clientCheckRunning = new AtomicBoolean();
@@ -148,12 +131,10 @@ public final class YandexCdp {
         return instance;
     }
 
-    /** The desktop app with a debug port only exists on Windows. */
     public static boolean supported() {
         return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
     }
 
-    /** Polls the app while wanted (the game is watching the player); Windows only. */
     public synchronized void setWanted(boolean wanted) {
         wanted = wanted && supported();
         if (this.wanted == wanted) {
@@ -170,18 +151,15 @@ public final class YandexCdp {
         }
     }
 
-    /** Connected to the app's page. */
     public boolean connected() {
         return socket != null && bar != null;
     }
 
-    /** Whether the Yandex Music app runs without the debug port, so the mod can offer to restart it with it. */
     public boolean canOfferRestart() {
         refreshClientProcessStatus();
         return !connected() && !restarting && clientRunning;
     }
 
-    /** Refreshes the process cache at most every two seconds, never on the caller (usually render) thread. */
     private void refreshClientProcessStatus() {
         long now = System.nanoTime();
         long last = lastClientCheckAt.get();
@@ -210,13 +188,11 @@ public final class YandexCdp {
         return restarting;
     }
 
-    /** Whether the player bar shows the track the system media session reports. */
     public boolean controls(MediaState state) {
         Bar current = bar;
         return current != null && state != null && state.title() != null && state.title().equalsIgnoreCase(current.title());
     }
 
-    /** The state with the player bar's shuffle, repeat and next / previous (when they exist for this queue). */
     public MediaState apply(MediaState state) {
         Bar current = bar;
         if (!controls(state)) {
@@ -231,13 +207,11 @@ public final class YandexCdp {
                 state.canShuffle() || shuffle, state.canRepeat() || repeat, state.canSeek(), state.volume());
     }
 
-    /** The like on the playing track, or null when unknown. */
     public Boolean liked() {
         Bar current = bar;
         return current != null ? current.liked() : null;
     }
 
-    /** The next {@code count} tracks of the app's queue (empty when it can't be read, e.g. before anything plays). */
     public CompletableFuture<List<LibraryProvider.Track>> queue(int count) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -265,7 +239,6 @@ public final class YandexCdp {
         click("[data-test-id^=SHUFFLE_BUTTON]", "KeyS");
     }
 
-    /** Off, whole queue, one track: the app's own repeat button cycles in this order. */
     public void cycleRepeat() {
         click("[data-test-id^=REPEAT_BUTTON]", "KeyR");
     }
@@ -274,10 +247,6 @@ public final class YandexCdp {
         click("[data-test-id=LIKE_BUTTON]", "KeyF");
     }
 
-    /**
-     * Closes the app and starts it again with the debug port (it keeps one instance, so a second start with the
-     * flag would only bring the running one forward). Playback stops; the app restores its last track itself.
-     */
     public void restartWithDebugPort() {
         if (restarting) {
             return;
@@ -323,8 +292,6 @@ public final class YandexCdp {
         });
     }
 
-    // ---------------------------------------------------------------- page
-
     private void click(String selector, String hotkey) {
         Workers.IO.execute(() -> {
             try {
@@ -342,7 +309,6 @@ public final class YandexCdp {
                         call("Input.dispatchKeyEvent", params).get(2, TimeUnit.SECONDS);
                     }
                 }
-                // Show the new state right away instead of on the next poll.
                 Thread.sleep(150);
                 readBar();
             } catch (Exception e) {
@@ -361,7 +327,6 @@ public final class YandexCdp {
                 if (now < nextConnectAt) {
                     return;
                 }
-                // Checking the port is cheap but not free: retry every few seconds while it's closed.
                 nextConnectAt = now + 3000;
                 if (clientProcess().isEmpty() || !connect()) {
                     return;
@@ -424,7 +389,6 @@ public final class YandexCdp {
         return result.whenComplete((value, error) -> calls.remove(id));
     }
 
-    /** Finds the app's page in the DevTools target list and opens its socket. */
     private boolean connect() throws Exception {
         Http.Response list;
         try {
@@ -469,7 +433,6 @@ public final class YandexCdp {
                 .toList();
     }
 
-    /** The app's main process (the one without a parent of the same app). */
     private static Optional<ProcessHandle> clientProcess() {
         List<ProcessHandle> processes = clientProcesses();
         return processes.stream()

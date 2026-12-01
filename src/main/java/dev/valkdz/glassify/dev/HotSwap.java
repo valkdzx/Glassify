@@ -23,25 +23,10 @@ import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 import java.util.stream.Stream;
 
-/**
- * TEMPORARY development helper: applies code and resource changes to the running game without a restart.
- * <p>
- * Only active in {@code runClient} (the {@code glassify.dev} property, set in build.gradle). A watcher looks at the
- * compiled classes and resources of the project; after {@code gradlew classes} it
- * <ul>
- *   <li>redefines every changed class that is already loaded (new method bodies and constants take effect at once;
- *       new or removed methods and fields still need a restart, and the log says so), and</li>
- *   <li>reloads the resource packs when resources changed (lang files, shaders, textures).</li>
- * </ul>
- * The Instrumentation comes from attaching a tiny agent ({@link HotSwapAgent}) to this very JVM.
- * Every result goes to {@code glassify-hotswap.log} in the game directory and to the game log.
- * Remove this package (and its lines in MainClient and build.gradle) when it's no longer needed.
- */
 public final class HotSwap {
     private static final String CLASSES_PROPERTY = "glassify.dev.classes";
     private static final String RESOURCES_PROPERTY = "glassify.dev.resources";
     private static final long POLL_MS = 300;
-    /** Mixins are merged into Minecraft's classes and the agent lives in another class loader: never redefined. */
     private static final String SKIPPED_PACKAGE = "dev.valkdz.glassify.mixin.";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
@@ -96,7 +81,6 @@ public final class HotSwap {
         return instrumentation;
     }
 
-    /** A jar with just the agent class and the manifest that makes it an agent allowed to redefine classes. */
     private static Path agentJar() throws IOException {
         String entry = HotSwapAgent.class.getName().replace('.', '/') + ".class";
         byte[] bytes;
@@ -166,11 +150,9 @@ public final class HotSwap {
                 try {
                     times.put(file, Files.getLastModifiedTime(file).toMillis());
                 } catch (IOException ignored) {
-                    // Being rewritten right now: the next poll sees it.
                 }
             });
         } catch (IOException | RuntimeException ignored) {
-            // The build is replacing the directory: the next poll sees it.
         }
         return times;
     }
@@ -217,7 +199,6 @@ public final class HotSwap {
             instrumentation.redefineClasses(definitions.toArray(ClassDefinition[]::new));
             log("Swapped " + names.size() + " class(es): " + String.join(", ", names));
         } catch (Throwable all) {
-            // One at a time, to say which ones need a restart.
             List<String> swapped = new ArrayList<>();
             List<String> failed = new ArrayList<>();
             for (int i = 0; i < definitions.size(); i++) {

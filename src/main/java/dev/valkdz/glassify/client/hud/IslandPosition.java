@@ -4,10 +4,6 @@ import dev.valkdz.glassify.config.GlassifyConfig;
 
 import java.util.Locale;
 
-/**
- * Where the island sits. It grows away from its corner or edge when expanded (down from the top, up from the
- * bottom, right from the left), and the now-playing toast slides out of it towards the middle of the screen.
- */
 public enum IslandPosition {
     TOP(Horizontal.CENTER, true),
     TOP_LEFT(Horizontal.LEFT, true),
@@ -51,7 +47,6 @@ public enum IslandPosition {
         return this.top;
     }
 
-    /** Left edge of a box of this width, {@code margin} away from the screen edge it is anchored to. */
     public float x(int screenWidth, float width, float margin) {
         return switch (horizontal) {
             case LEFT -> margin;
@@ -60,7 +55,6 @@ public enum IslandPosition {
         };
     }
 
-    /** Top edge of a box of this height, {@code margin} away from the top or bottom of the screen. */
     public float y(int screenHeight, float height, float margin) {
         return top ? margin : screenHeight - margin - height;
     }

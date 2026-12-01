@@ -5,10 +5,6 @@ import dev.valkdz.glassify.library.LibraryProvider;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * A library provider whose lists come back with invented names and white covers (showcase mode). Ids, URIs and
- * refs stay real, so opening, playing and liking still act on the real items.
- */
 public final class ShowcaseLibrary implements LibraryProvider {
     private final LibraryProvider real;
 

@@ -13,22 +13,15 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Apple Music style synced lyrics next to the player: the playing line is bright and kept a little above the
- * middle, sung lines fade back, upcoming ones wait in between. The list glides to each new line; clicking a line
- * seeks there. Scrolling by hand pauses the following for a few seconds.
- */
 public final class LyricsPanel {
     public static final int WIDTH = 200;
     private static final int PADDING = 12;
     private static final int LINE_HEIGHT = 10;
     private static final int LINE_GAP = 6;
-    /** Where the playing line sits, as a fraction of the panel height. */
     private static final float FOCUS = 0.38f;
     private static final int EDGE_FADE = 18;
     private static final long MANUAL_SCROLL_MS = 3000;
 
-    /** One lyric line, wrapped to the panel width, at {@code top} in list coordinates. */
     private record Row(Lyrics.Line line, List<FormattedCharSequence> wrapped, int top, int height) {
     }
 
@@ -82,7 +75,6 @@ public final class LyricsPanel {
                 continue;
             }
             boolean hovered = contains(mouseX, mouseY) && mouseY >= top - LINE_GAP / 2f && mouseY < top + row.height() + LINE_GAP / 2f;
-            // Playing line bright, sung lines dimmer than the ones still to come.
             float wanted = i == current ? 1 : hovered ? 0.85f : i < current ? 0.35f : 0.55f;
             brightness[i] = Anim.approach(brightness[i], wanted, dt, 9);
             float edge = Math.min(Anim.clamp01((top - y) / EDGE_FADE), Anim.clamp01((y + height - top - row.height()) / EDGE_FADE));
@@ -126,7 +118,6 @@ public final class LyricsPanel {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
     }
 
-    /** Seeks to the clicked line; returns true when a line was hit. */
     public boolean click(double mouseX, double mouseY, MediaState state) {
         if (state == null || !state.canSeek() || !contains(mouseX, mouseY)) {
             return false;
@@ -136,7 +127,6 @@ public final class LyricsPanel {
             float top = y + row.top() - offset;
             if (mouseY >= top - LINE_GAP / 2f && mouseY < top + row.height() + LINE_GAP / 2f) {
                 MediaService.get().seek(row.line().timeMs());
-                // Follow the music again right away.
                 manualOffset = 0;
                 manualAt = 0;
                 return true;

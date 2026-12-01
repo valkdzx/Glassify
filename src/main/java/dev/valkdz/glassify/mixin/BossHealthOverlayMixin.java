@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Boss bars move down below the island while it is shown at the top of the screen, instead of hiding under it. */
 @Mixin(BossHealthOverlay.class)
 public class BossHealthOverlayMixin {
     @Inject(method = "extractRenderState", at = @At("HEAD"))

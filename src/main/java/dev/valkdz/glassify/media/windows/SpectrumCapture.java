@@ -18,11 +18,6 @@ import dev.valkdz.glassify.Glassify;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Captures the audio of one process (and its children) with WASAPI process loopback
- * (Windows 10 build 20348+ / Windows 11) and turns it into log-spaced frequency bands with an FFT.
- * Runs on its own thread; {@link #bands()} can be read from any thread.
- */
 public final class SpectrumCapture {
     public static final int BAND_COUNT = SpectrumAnalyzer.BAND_COUNT;
 
@@ -96,12 +91,10 @@ public final class SpectrumCapture {
         return pid;
     }
 
-    /** False once capturing failed (old Windows, process gone...); the caller falls back to the peak meter. */
     public boolean isWorking() {
         return !failed && thread.isAlive();
     }
 
-    /** Band levels, 0..1, low to high frequency. Returns a copy. */
     public float[] bands() {
         return analyzer.bands();
     }

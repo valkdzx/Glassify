@@ -5,10 +5,6 @@ import dev.valkdz.glassify.config.GlassifyConfig;
 
 import java.util.Locale;
 
-/**
- * Look of the island and panels: liquid glass over the world (the default) or an opaque color.
- * All opaque colors are dark enough for the white text used everywhere.
- */
 public enum Theme {
     LIQUID_GLASS(0),
     GRAPHITE(0x1C1C1E),
@@ -17,7 +13,6 @@ public enum Theme {
     FOREST(0x142C1E),
     WINE(0x3B1426),
     AMETHYST(0x291A47),
-    /** A dark version of the current cover's color. */
     ALBUM(-1);
 
     private final int color;
@@ -54,7 +49,6 @@ public enum Theme {
         return values()[(ordinal() + 1) % values().length];
     }
 
-    /** The fill color (RGB) of an opaque theme. */
     public int fill() {
         if (this != ALBUM) {
             return color;

@@ -12,11 +12,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** Screen for freely positioning the island with magnetic edge, center, and corner snap points. */
 public final class IslandPlacementScreen extends ScaledScreen {
     private static final float COMPACT_WIDTH = 44;
     private static final float COMPACT_WIDTH_NO_COVER = 30;
-    /** The part of the compact island with the cover and bars; the progress strip (when on) sits below it. */
     private static final float CONTENT_HEIGHT = 18;
     private static final float SNAP_DISTANCE = 14;
 
@@ -33,14 +31,11 @@ public final class IslandPlacementScreen extends ScaledScreen {
     private int snapColumn = -1;
     private int snapRow = -1;
     private final ScreenAnimation animation = new ScreenAnimation();
-    /** Where the preview is drawn: it glides after the dragged position, so snapping eases in instead of jumping. */
     private float shownX = Float.NaN;
     private float shownY;
-    /** Size of each snap point (3 x 3), growing for the one the island snaps to. */
     private final float[] snapSizes = new float[9];
     private long frame;
     private float lastDt;
-    /** The drop preview glides to its edge when the nearest edge changes. */
     private float dropX = Float.NaN;
     private float dropY;
 
@@ -104,7 +99,6 @@ public final class IslandPlacementScreen extends ScaledScreen {
         shownY = Anim.approach(shownY, y, dt, 24);
         graphics.fill(0, 0, width, height, Anim.withAlpha(0x77000000, alpha));
         Font font = UiFont.get();
-        // The hint drops in from above.
         int drop = Math.round((1 - alpha) * -6);
         graphics.centeredText(font, Component.translatable("glassify.placement.title"), width / 2, 26 + drop,
                 Anim.withAlpha(0xFFFFFFFF, alpha));
@@ -129,7 +123,6 @@ public final class IslandPlacementScreen extends ScaledScreen {
                     snapSizes[index] = 5;
                 }
                 snapSizes[index] = Anim.approach(snapSizes[index], snapped ? 9 : 5, dt, 18);
-                // The guide lines fade with how far the point has grown.
                 float grown = Math.max(0, Math.min(1, (snapSizes[index] - 5) / 4));
                 if (dragging && grown > 0.02f) {
                     int line = Anim.withAlpha(0x55FFFFFF, alpha * grown);
@@ -150,7 +143,6 @@ public final class IslandPlacementScreen extends ScaledScreen {
     private void drawPreview(GuiGraphicsExtractor graphics, float alpha) {
         float x = shownX;
         float y = shownY;
-        // As a drop it sticks to the nearest edge while dragged, like it will in game.
         int drop = IslandRendering.DROP_NONE;
         if (config.islandDrop) {
             drop = DynamicIsland.dropSideAt(maxX() == 0 ? 0.5f : (x - marginX()) / maxX(),
@@ -179,7 +171,6 @@ public final class IslandPlacementScreen extends ScaledScreen {
 
         float centerY = y + CONTENT_HEIGHT / 2f * previewScale;
         if (islandHeight > CONTENT_HEIGHT * previewScale + 0.5f) {
-            // The progress bar, a third played: laid out exactly like the island's own.
             float[] bar = DynamicIsland.compactProgressBar(islandWidth / previewScale, config.islandCover);
             int left = Math.round(x + bar[0] * previewScale);
             int right = Math.round(x + bar[1] * previewScale);

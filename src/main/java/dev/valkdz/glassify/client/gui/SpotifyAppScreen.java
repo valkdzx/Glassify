@@ -12,11 +12,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
-/**
- * Which Spotify app the library logs in with: the user's own Client ID (and optionally its Client Secret) from
- * developer.spotify.com, plus the local redirect port. The mod ships no app of its own. Changing any of them logs
- * out, since Spotify tokens belong to the app that issued them.
- */
 public final class SpotifyAppScreen extends ScaledScreen {
     private static final String DASHBOARD_URL = "https://developer.spotify.com/dashboard";
     private static final int PANEL_WIDTH = 360;
@@ -36,7 +31,6 @@ public final class SpotifyAppScreen extends ScaledScreen {
     private EditBox clientId;
     private EditBox clientSecret;
     private EditBox port;
-    /** Kept across rebuilds (resizing, the interface size), so typed values aren't lost. */
     private String idValue;
     private String secretValue;
     private String portValue;
@@ -101,7 +95,6 @@ public final class SpotifyAppScreen extends ScaledScreen {
                     button.setMessage(Component.translatable("glassify.spotify_app.copied"));
                 }));
 
-        // The next row shows the Redirect URI itself (drawn in render).
         y += 2 * (FIELD_HEIGHT + 6);
         int third = (w - 12) / 3;
         addRenderableWidget(new GlassTextButton(x, y, third, 20, Component.translatable("glassify.spotify_app.dashboard"),
@@ -121,7 +114,6 @@ public final class SpotifyAppScreen extends ScaledScreen {
 
         int buttonWidth = 96;
         int buttonY = top + PANEL_HEIGHT - 28;
-        // The step-by-step guide; it saves the Client ID itself, so this screen reopens with the new values.
         addRenderableWidget(new GlassTextButton(x, buttonY, 120, 20, Component.translatable("glassify.guide.button"),
                 button -> minecraft.gui.setScreen(new SpotifyGuideScreen(new SpotifyAppScreen(parent)))));
         addRenderableWidget(new GlassTextButton(x + w - 2 * buttonWidth - 6, buttonY, buttonWidth, 20,
@@ -141,7 +133,6 @@ public final class SpotifyAppScreen extends ScaledScreen {
         return box;
     }
 
-    /** The port typed so far, or the saved one while the field holds no valid port. */
     private int typedPort() {
         try {
             int value = Integer.parseInt(portValue);
@@ -159,7 +150,6 @@ public final class SpotifyAppScreen extends ScaledScreen {
 
     private void save() {
         String id = idValue == null ? "" : idValue.trim();
-        // A secret only goes with a Client ID.
         String secret = id.isEmpty() || secretValue == null ? "" : secretValue.trim();
         int redirectPort = typedPort();
         boolean changed = !id.equals(config.spotifyClientId) || !secret.equals(config.spotifyClientSecret)
@@ -231,7 +221,6 @@ public final class SpotifyAppScreen extends ScaledScreen {
         y += FIELD_HEIGHT + 6;
         label(graphics, "glassify.spotify_app.port", x, y, alpha);
         y += FIELD_HEIGHT + 6;
-        // The Redirect URI to add in the Spotify app, made from the port typed above.
         label(graphics, "glassify.spotify_app.redirect", x, y, alpha);
         text(graphics, Component.literal(redirectUri()), x + LABEL_SPACE, y + 5, 0xFFB8F5C8, alpha);
 
@@ -244,7 +233,6 @@ public final class SpotifyAppScreen extends ScaledScreen {
         animation.end(graphics);
     }
 
-    /** Text that appears with its row. */
     private void text(GuiGraphicsExtractor graphics, Component text, int x, int y, int color, float alpha) {
         float a = alpha * appear.alpha(y);
         if (a > 0.02f) {

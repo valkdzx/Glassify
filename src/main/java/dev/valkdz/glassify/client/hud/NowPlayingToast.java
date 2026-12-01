@@ -10,9 +10,7 @@ import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -20,10 +18,6 @@ import net.minecraft.resources.Identifier;
 
 import java.util.Objects;
 
-/**
- * Glass "Now playing" notification that slides out from under the island when a track is started
- * from the library (or, with the option on, whenever the playing track changes), then slides back.
- */
 public final class NowPlayingToast implements HudElement {
     private static final long SLIDE_MS = 260;
     private static final int HEIGHT = 28;
@@ -33,10 +27,8 @@ public final class NowPlayingToast implements HudElement {
     private static String title;
     private static String coverUrl;
     private static long shownAt = -1;
-    /** The track {@link #follow} saw last. */
     private static String followedKey;
 
-    /** Call on the render thread (or via Minecraft.execute). */
     public static void show(String trackTitle, String trackCover) {
         if (!GlassifyConfig.get().nowPlayingToast) {
             return;
@@ -46,7 +38,6 @@ public final class NowPlayingToast implements HudElement {
         shownAt = System.currentTimeMillis();
     }
 
-    /** Call every client tick: with "toast on track change" on, announces each new playing track. */
     public static void follow(MediaState state) {
         String key = state != null ? state.key() : null;
         if (Objects.equals(key, followedKey)) {
@@ -56,11 +47,9 @@ public final class NowPlayingToast implements HudElement {
         if (key == null || !state.playing() || state.title() == null || !GlassifyConfig.get().toastOnTrackChange) {
             return;
         }
-        // A track started from the library already got its toast (with the library's cover).
         if (shownAt >= 0 && state.title().equalsIgnoreCase(title) && System.currentTimeMillis() - shownAt < 5000) {
             return;
         }
-        // No cover URL: the toast draws the media session's own cover.
         show(state.title(), null);
     }
 
@@ -75,7 +64,6 @@ public final class NowPlayingToast implements HudElement {
             shownAt = -1;
             return;
         }
-        // In with a little overshoot, out with a quick ease-in.
         float t = age < SLIDE_MS ? Anim.easeOutBack(age / (float) SLIDE_MS, 1.3f)
                 : age > showMs ? 1 - easeIn((age - showMs) / (float) SLIDE_MS) : 1;
         float alpha = Math.max(0, Math.min(1, age < SLIDE_MS ? age / (float) SLIDE_MS * 1.5f : t));
@@ -85,10 +73,8 @@ public final class NowPlayingToast implements HudElement {
         Component name = GuiText.bold(font, title, MAX_TEXT);
         int textWidth = Math.max(font.width(label), font.width(name));
         int width = 6 + COVER + 7 + textWidth + 10;
-        // Slides out of the island towards the middle of the screen.
         IslandPosition position = IslandPosition.current();
         GlassifyConfig config = GlassifyConfig.get();
-        // As a drop the island sits flush with its edge: no gap on that axis.
         int drop = DynamicIsland.dropSide();
         float offset = drop == IslandRendering.DROP_TOP || drop == IslandRendering.DROP_BOTTOM ? 0 : config.islandOffset;
         float offsetX = drop == IslandRendering.DROP_LEFT || drop == IslandRendering.DROP_RIGHT ? 0 : config.islandOffset;
@@ -103,10 +89,8 @@ public final class NowPlayingToast implements HudElement {
             x = position.x(graphics.guiWidth(), width, offset);
         }
         float slide = (HEIGHT + 6) * t;
-        // Slides out from under the compact island (18 high at size 100%, more with the progress strip).
         float island = DynamicIsland.compactHeight(MediaService.get().state()) * DynamicIsland.scale();
         boolean islandAtTop = config.islandFreePlace ? config.islandFreeY < 0.5f : position.top();
-        // A freely placed island can sit anywhere: slide from its real top edge, not the screen edge.
         float islandTop = drop == IslandRendering.DROP_TOP ? 0
                 : drop == IslandRendering.DROP_BOTTOM ? graphics.guiHeight() - island
                 : config.islandFreePlace

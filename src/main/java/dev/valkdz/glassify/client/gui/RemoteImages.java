@@ -18,16 +18,8 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * LRU cache of cover images loaded from URLs (library lists). Textures are released when evicted.
- * Call {@link #get} on the render thread; it returns null until the image is ready.
- * <p>
- * Scrolling a long list asks for dozens of covers at once, so the work is spread over frames: only a few new
- * downloads start and only a few decoded images are uploaded to the GPU per frame.
- */
 public final class RemoteImages {
     public static final RemoteImages INSTANCE = new RemoteImages();
-    /** Covers are 64-100 px, so even a few hundred are only a few MB. */
     private static final int MAX_IMAGES = 256;
     private static final long RETRY_MS = 60_000;
     private static final int STARTS_PER_FRAME = 4;
@@ -48,9 +40,7 @@ public final class RemoteImages {
         }
     };
     private final Set<String> loading = new HashSet<>();
-    /** url -> when it failed; retried after RETRY_MS so a network hiccup doesn't hide a cover forever. */
     private final Map<String, Long> failed = new HashMap<>();
-    /** Decoded on a worker, waiting for the render thread to upload them. */
     private final Queue<Decoded> ready = new ArrayDeque<>();
     private int counter;
     private long frame = -1;
@@ -80,7 +70,6 @@ public final class RemoteImages {
         return id;
     }
 
-    /** Every 8 ms (about once per frame): reset the download budget and upload a few finished images. */
     private void nextFrame() {
         long window = System.nanoTime() / BUDGET_WINDOW_NS;
         if (window == frame) {
