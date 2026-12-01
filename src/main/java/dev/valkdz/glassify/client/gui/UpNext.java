@@ -15,7 +15,8 @@ import java.util.concurrent.CompletableFuture;
  * debug port. Fetched when the track changes and every few seconds while the player is open.
  */
 public final class UpNext {
-    public static final int SHOWN = 3;
+    /** Enough for the player card's Up next column; the compact panel shows as many as fit. */
+    public static final int SHOWN = 7;
     private static final long REFRESH_MS = 10_000;
     /**
      * Right after a track change the players are briefly out of step (the session reports the new track before the

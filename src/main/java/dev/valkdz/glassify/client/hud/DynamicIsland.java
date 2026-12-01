@@ -345,8 +345,10 @@ public final class DynamicIsland implements HudElement {
         boolean centeredTop = config.islandFreePlace
                 ? config.islandFreeY < 0.08f && Math.abs(config.islandFreeX - 0.5f) < 0.1f
                 : position == IslandPosition.TOP;
+        int dropSide = dropSide();
         reservedTop = config.bossBarShift && centeredTop && shown != null
-                ? Math.max(0, config.islandOffset + height * k + 2 - BOSS_BARS_TOP) * visibility : 0;
+                ? Math.max(0, (dropSide == IslandRendering.DROP_TOP ? 0 : config.islandOffset) + height * k + 2 - BOSS_BARS_TOP)
+                * visibility : 0;
         if (visibility < 0.02f || shown == null) {
             topArea = null;
             centeredAtTop = false;
@@ -376,6 +378,15 @@ public final class DynamicIsland implements HudElement {
         float y = config.islandFreePlace
                 ? margin + clamp01(config.islandFreeY) * Math.max(0, screenHeight - height - 2 * margin)
                 : position.y(screenHeight, height, margin);
+        // As a drop it sits flush with its edge and flows into it.
+        switch (dropSide) {
+            case IslandRendering.DROP_TOP -> y = 0;
+            case IslandRendering.DROP_BOTTOM -> y = screenHeight - height;
+            case IslandRendering.DROP_LEFT -> x = 0;
+            case IslandRendering.DROP_RIGHT -> x = screenWidth - width;
+            default -> {
+            }
+        }
         lastX = x;
         lastY = y;
         lastWidth = width;
@@ -424,8 +435,15 @@ public final class DynamicIsland implements HudElement {
         int py = Math.round(y * scale);
         int pw = Math.round(width * scale);
         int ph = Math.round(height * scale);
+        // Flush to the physical edge, whatever the rounding of the island units.
+        var window = Minecraft.getInstance().getWindow();
+        if (dropSide == IslandRendering.DROP_BOTTOM) {
+            py = window.getHeight() - ph;
+        } else if (dropSide == IslandRendering.DROP_RIGHT) {
+            px = window.getWidth() - pw;
+        }
         IslandRendering.glass(graphics, IslandRendering.Glass.ISLAND, px, py, pw, ph, EXPANDED_CORNER * scale,
-                visibility, Math.round(scale));
+                visibility, Math.round(scale), dropSide);
         // While the island grows or shrinks, everything inside is cut to it, so nothing hangs out of the glass.
         graphics.enableScissor(px, py, px + pw, py + ph);
         drawBars(graphics, barCount, barsX * scale, barsCenterY * scale, barWidth * scale, barGap * scale,
@@ -501,6 +519,42 @@ public final class DynamicIsland implements HudElement {
         float knob = detailAlpha > 0.05f ? timeline.hoverAmount() * clamp01((e - 0.65f) / 0.35f) : 0;
         Timeline.drawBar(graphics, left, right, centerY, timeline.shownFraction(state), knob, visibility, thickness,
                 progressColor(equalizerColor()));
+    }
+
+    /**
+     * The screen edge the island hangs from as a drop, or {@link IslandRendering#DROP_NONE}. Corner and edge
+     * positions use their top or bottom edge; a freely placed island takes the nearest edge, measured with the
+     * compact size so it doesn't switch edges while growing.
+     */
+    public static int dropSide() {
+        GlassifyConfig config = GlassifyConfig.get();
+        if (!config.islandDrop) {
+            return IslandRendering.DROP_NONE;
+        }
+        if (!config.islandFreePlace) {
+            return IslandPosition.current().top() ? IslandRendering.DROP_TOP : IslandRendering.DROP_BOTTOM;
+        }
+        return dropSideAt(config.islandFreeX, config.islandFreeY);
+    }
+
+    /** The edge a freely placed island at these fractions of its travel hangs from as a drop. */
+    public static int dropSideAt(float freeX, float freeY) {
+        GlassifyConfig config = GlassifyConfig.get();
+        var window = Minecraft.getInstance().getWindow();
+        float k = scale();
+        float travelX = Math.max(0, window.getGuiScaledWidth() - (config.islandCover ? COMPACT_WIDTH : COMPACT_WIDTH_BARS_ONLY) * k);
+        float travelY = Math.max(0, window.getGuiScaledHeight() - COMPACT_HEIGHT * k);
+        return nearestEdge(clamp01(freeX) * travelX, (1 - clamp01(freeX)) * travelX,
+                clamp01(freeY) * travelY, (1 - clamp01(freeY)) * travelY);
+    }
+
+    /** The drop side for the given distances to the left, right, top and bottom edges (ties go to top / bottom). */
+    public static int nearestEdge(float left, float right, float top, float bottom) {
+        float vertical = Math.min(top, bottom);
+        if (vertical <= Math.min(left, right)) {
+            return top <= bottom ? IslandRendering.DROP_TOP : IslandRendering.DROP_BOTTOM;
+        }
+        return left <= right ? IslandRendering.DROP_LEFT : IslandRendering.DROP_RIGHT;
     }
 
     /** The equalizer's colour as set up in the settings: from the cover, white, or the user's own. */

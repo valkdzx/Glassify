@@ -88,12 +88,16 @@ public final class NowPlayingToast implements HudElement {
         // Slides out of the island towards the middle of the screen.
         IslandPosition position = IslandPosition.current();
         GlassifyConfig config = GlassifyConfig.get();
-        float offset = config.islandOffset;
+        // As a drop the island sits flush with its edge: no gap on that axis.
+        int drop = DynamicIsland.dropSide();
+        float offset = drop == IslandRendering.DROP_TOP || drop == IslandRendering.DROP_BOTTOM ? 0 : config.islandOffset;
+        float offsetX = drop == IslandRendering.DROP_LEFT || drop == IslandRendering.DROP_RIGHT ? 0 : config.islandOffset;
         float x;
         if (config.islandFreePlace) {
             float islandWidth = (config.islandCover ? 44 : 30) * DynamicIsland.scale();
-            float left = offset + Math.clamp(config.islandFreeX, 0, 1)
-                    * Math.max(0, graphics.guiWidth() - islandWidth - 2 * offset);
+            float left = drop == IslandRendering.DROP_LEFT ? 0 : drop == IslandRendering.DROP_RIGHT
+                    ? graphics.guiWidth() - islandWidth : offsetX + Math.clamp(config.islandFreeX, 0, 1)
+                    * Math.max(0, graphics.guiWidth() - islandWidth - 2 * offsetX);
             x = Math.clamp(left + islandWidth / 2f - width / 2f, 4, Math.max(4, graphics.guiWidth() - width - 4));
         } else {
             x = position.x(graphics.guiWidth(), width, offset);
@@ -103,7 +107,9 @@ public final class NowPlayingToast implements HudElement {
         float island = DynamicIsland.compactHeight(MediaService.get().state()) * DynamicIsland.scale();
         boolean islandAtTop = config.islandFreePlace ? config.islandFreeY < 0.5f : position.top();
         // A freely placed island can sit anywhere: slide from its real top edge, not the screen edge.
-        float islandTop = config.islandFreePlace
+        float islandTop = drop == IslandRendering.DROP_TOP ? 0
+                : drop == IslandRendering.DROP_BOTTOM ? graphics.guiHeight() - island
+                : config.islandFreePlace
                 ? offset + Math.clamp(config.islandFreeY, 0, 1) * Math.max(0, graphics.guiHeight() - island - 2 * offset)
                 : islandAtTop ? offset : graphics.guiHeight() - offset - island;
         float y = islandAtTop ? islandTop + island - HEIGHT + slide : islandTop - slide;

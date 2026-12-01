@@ -220,5 +220,6 @@
   "glassify.settings.toast_track_change_short": "On track change",
   "glassify.spotify_app.clear": "Clear",
   "glassify.spotify_app.status_none": "Not set up",
-  "glassify.library.setup_spotify": "Set up Spotify"
+  "glassify.library.setup_spotify": "Set up Spotify",
+  "glassify.settings.island_drop": "Drop at the screen edge"
 }

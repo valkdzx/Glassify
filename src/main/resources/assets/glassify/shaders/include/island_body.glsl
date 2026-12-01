@@ -40,6 +40,50 @@ float roundedBox(vec2 p, vec2 halfSize, float radius) {
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
 }
 
+#ifdef DROP
+// The island attached to a screen edge like a drop, or a MacBook notch: its body flows into the edge through round
+// fillets. The quad is the body widened by one fillet on each side, flush with the edge. The edge comes with the
+// UVs (see IslandRendering.glass): 0 top, 1 bottom, 2 left, 3 right. DROP_FILLET is the fillet radius as a share of
+// the body's corner radius and must match IslandRendering.DROP_FILLET.
+const float DROP_FILLET = 0.6;
+int dropSide = 0;
+
+/** The point in a frame where the edge is on top (at y = -halfSize.y) and the drop hangs down. */
+vec2 dropFrame(vec2 p) {
+    if (dropSide == 1) return vec2(p.x, -p.y);
+    if (dropSide == 2) return vec2(p.y, p.x);
+    if (dropSide == 3) return vec2(p.y, -p.x);
+    return p;
+}
+
+vec2 dropHalf(vec2 halfSize) {
+    return dropSide >= 2 ? halfSize.yx : halfSize;
+}
+
+/** The body's corner radius (the fillets take the same share of the quad on both sides). */
+float dropRadius(vec2 halfSize, float corner) {
+    vec2 h = dropHalf(halfSize);
+    return max(corner * min(h.y, h.x / (1.0 + DROP_FILLET * corner)), 1.0);
+}
+
+float dropDistance(vec2 p, vec2 halfSize, float radius) {
+    vec2 q = dropFrame(p);
+    vec2 h = dropHalf(halfSize);
+    float fillet = DROP_FILLET * radius;
+    // The body reaches past the edge, so its sides run straight into it; a round union then bends them into it.
+    float body = roundedBox(q - vec2(0.0, -radius * 0.5), vec2(max(h.x - fillet, 0.5), h.y + radius * 0.5), radius);
+    float edge = q.y + h.y;
+    vec2 u = max(vec2(fillet - body, fillet - edge), vec2(0.0));
+    return max(fillet, min(body, edge)) - length(u);
+}
+
+#define SHAPE_RADIUS(halfSize) dropRadius(halfSize, CORNER)
+#define SHAPE(p, halfSize, radius) dropDistance(p, halfSize, radius)
+#else
+#define SHAPE_RADIUS(halfSize) max(min((halfSize).x, (halfSize).y) * CORNER, 1.0)
+#define SHAPE(p, halfSize, radius) roundedBox(p, halfSize, radius)
+#endif
+
 #if defined(MODE_ICON)
 // Vector player icons in a unit square (y down). ICON_ID: 0 play, 1 pause, 2 next, 3 previous,
 // 4 shuffle, 5 repeat, 6 repeat one. Distances are in UV units and converted to pixels for anti-aliasing.
@@ -214,22 +258,28 @@ void main() {
     vec2 cell = floor(texCoord0);
     uv = texCoord0 - cell;
     float dispersion = floor(cell.x / 16.0) / 15.0 * 0.5;
-    float saturation = 0.5 + mod(cell.x, 16.0) / 15.0 * 1.5;
-    float rimLight = cell.y / 15.0 * 2.0;
+    // Saturation level 7 is neutral (the colours as they are), 0 halves it, 14 gives 1.5x.
+    float saturation = 0.5 + mod(cell.x, 16.0) / 14.0;
+    float rimLight = mod(cell.y, 16.0) / 15.0 * 2.0;
+#endif
+#if defined(DROP)
+    // The drop's edge rides in the UVs' integer part (16 per side), next to the rim light.
+    dropSide = int(floor(floor(texCoord0.y) / 16.0));
+    uv = texCoord0 - floor(texCoord0);
 #endif
     vec2 p = (uv - 0.5) * size;
 
 #if defined(MODE_LIQUID)
     vec2 halfSize = size * 0.5;
-    float radius = max(min(halfSize.x, halfSize.y) * CORNER, 1.0);
-    float d = roundedBox(p, halfSize, radius);
+    float radius = SHAPE_RADIUS(halfSize);
+    float d = SHAPE(p, halfSize, radius);
     float coverage = clamp(0.5 - d, 0.0, 1.0);
 
     // Outward surface normal from the distance field.
     vec2 e = vec2(1.0, 0.0);
     vec2 normal = normalize(vec2(
-        roundedBox(p + e.xy, halfSize, radius) - roundedBox(p - e.xy, halfSize, radius),
-        roundedBox(p + e.yx, halfSize, radius) - roundedBox(p - e.yx, halfSize, radius)) + 1e-5);
+        SHAPE(p + e.xy, halfSize, radius) - SHAPE(p - e.xy, halfSize, radius),
+        SHAPE(p + e.yx, halfSize, radius) - SHAPE(p - e.yx, halfSize, radius)) + 1e-5);
 
     // Like a lens, the glass bends light most near its rim and barely at the centre.
     float depthIn = clamp(-d / radius, 0.0, 1.0);
@@ -306,9 +356,20 @@ void main() {
     result.a *= clamp(0.5 - d, 0.0, 1.0);
 #elif defined(MODE_SHADOW)
     vec2 halfSize = size * 0.5 - SHADOW_MARGIN;
-    float d = roundedBox(p, halfSize, max(min(halfSize.x, halfSize.y) * CORNER, 1.0));
+#if defined(DROP)
+    // Only the hanging body casts a shadow: none along the screen edge or under the fillets, and it fades in
+    // away from the edge, so the drop doesn't get dark smudges where it meets the edge.
+    vec2 q = dropFrame(p);
+    vec2 h = dropHalf(halfSize);
+    float r = dropRadius(halfSize, CORNER);
+    float d = roundedBox(q - vec2(0.0, -r * 0.5), vec2(max(h.x - DROP_FILLET * r, 0.5), h.y + r * 0.5), r);
+    float edgeFade = smoothstep(h.y * 0.3, h.y * 2.0, q.y + h.y);
+#else
+    float d = SHAPE(p, halfSize, SHAPE_RADIUS(halfSize));
+    const float edgeFade = 1.0;
+#endif
     // Shadows are always black; the color only carries opacity (and the corner ratio with DYNAMIC_CORNER).
-    vec4 result = vec4(0.0, 0.0, 0.0, vertexColor.a);
+    vec4 result = vec4(0.0, 0.0, 0.0, vertexColor.a * edgeFade);
     result.a *= 1.0 - smoothstep(-SHADOW_MARGIN * 0.6, SHADOW_MARGIN, d);
 #else
     vec2 halfSize = size * 0.5;

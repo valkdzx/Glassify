@@ -22,12 +22,19 @@ public final class TrackLine {
     private static final int MARQUEE_GAP = 32;
 
     private final boolean bold;
+    /** Text that fits is centred in its box (scrolling text still starts at the left). */
+    private boolean centered;
     private String text;
     private String previous;
     private long changedAt;
 
     public TrackLine(boolean bold) {
         this.bold = bold;
+    }
+
+    public TrackLine centered() {
+        centered = true;
+        return this;
     }
 
     /** Draws {@code value} in a {@code width} wide box at x, y (one text line high); null draws nothing new. */
@@ -59,7 +66,7 @@ public final class TrackLine {
                           long shownMs) {
         Component line = bold ? UiFont.bold(Component.literal(value)) : Component.literal(value);
         int textWidth = font.width(line);
-        float offset = 0;
+        float offset = centered && textWidth <= width ? -(width - textWidth) / 2f : 0;
         if (textWidth > width) {
             // Scroll one full loop, pause, repeat; the text is drawn twice so it wraps around seamlessly.
             float loop = textWidth + MARQUEE_GAP;
@@ -70,7 +77,7 @@ public final class TrackLine {
         graphics.pose().pushMatrix();
         graphics.pose().translate(x - offset, y);
         graphics.text(font, line, 0, 0, color, false);
-        if (offset > 0) {
+        if (textWidth > width && offset > 0) {
             graphics.text(font, line, textWidth + MARQUEE_GAP, 0, color, false);
         }
         graphics.pose().popMatrix();

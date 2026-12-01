@@ -203,7 +203,7 @@ public class SettingsScreen extends ScaledScreen {
                 v -> config.glassTint = (float) v, glass);
         slider(x, row += ROW, w, "glassify.settings.dispersion", config.glassDispersion, SettingsScreen::percent,
                 v -> config.glassDispersion = (float) v, glass);
-        slider(x, row += ROW, w, "glassify.settings.saturation", config.glassSaturation, SettingsScreen::percent,
+        slider(x, row += ROW, w, "glassify.settings.saturation", config.glassSaturation, SettingsScreen::saturationLabel,
                 v -> config.glassSaturation = (float) v, glass);
         slider(x, row += ROW, w, "glassify.settings.rim", config.glassRim, SettingsScreen::percent,
                 v -> config.glassRim = (float) v, true);
@@ -241,6 +241,8 @@ public class SettingsScreen extends ScaledScreen {
                 v -> Math.round(v * GlassifyConfig.ISLAND_ALWAYS) >= GlassifyConfig.ISLAND_ALWAYS
                         ? Component.translatable("glassify.settings.linger_always").getString() : Math.round(v * GlassifyConfig.ISLAND_ALWAYS) + "s",
                 v -> config.islandLingerSeconds = (int) Math.round(v * GlassifyConfig.ISLAND_ALWAYS), true);
+        // Hanging from the nearest screen edge like a drop / MacBook notch.
+        toggle(x, row + 76, w, "glassify.settings.island_drop", () -> config.islandDrop, v -> config.islandDrop = v);
     }
 
     /** The island's colours: where the equalizer takes its colour from, a picker for an own one, the progress bar. */
@@ -507,6 +509,12 @@ public class SettingsScreen extends ScaledScreen {
 
     private static String percent(double value) {
         return Math.round(value * 100) + "%";
+    }
+
+    /** Glass saturation relative to the real colours: the middle is "0%", the ends -50% and +50%. */
+    private static String saturationLabel(double value) {
+        int change = Math.round((Math.round(value * 14) / 14f - 0.5f) * 100);
+        return (change > 0 ? "+" : "") + change + "%";
     }
 
     private static String tintLabel(double value) {

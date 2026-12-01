@@ -30,8 +30,8 @@ public final class GlassifyConfig {
     public float glassTint = 0.25f;
     /** Colour fringing at the glass rim, 0..1 (1 = strong prism effect). */
     public float glassDispersion = 0.36f;
-    /** Colour saturation of what is seen through the glass, 0..1 (0.5 = slightly boosted). */
-    public float glassSaturation = 0.65f;
+    /** Colour saturation of what is seen through the glass, 0..1 (0.5 = the colours as they are, 1 = 1.5x). */
+    public float glassSaturation = 0.5f;
     /** Brightness of the rim light and sheen, 0..1 (0.5 = default, 0 = none). */
     public float glassRim = 0.5f;
     /** Shadow under the island and panels, 0..1 (0.5 = default). */
@@ -61,6 +61,8 @@ public final class GlassifyConfig {
     public float islandFreeX = 0.5f;
     /** Free placement as a fraction of the available vertical travel (0 = top, 1 = bottom). */
     public float islandFreeY = 0f;
+    /** The island hangs from the nearest screen edge like a drop (a MacBook notch), flowing into it. */
+    public boolean islandDrop = false;
     /** Show the album cover in the compact island; off leaves only the equalizer. */
     public boolean islandCover = true;
     /** The lyrics panel next to the /glassify player (its own button toggles it). */
@@ -111,7 +113,7 @@ public final class GlassifyConfig {
     public int configVersion;
 
     public static final int ISLAND_ALWAYS = 31;
-    private static final int CURRENT_VERSION = 2;
+    private static final int CURRENT_VERSION = 3;
 
     private static GlassifyConfig instance;
 
@@ -164,8 +166,13 @@ public final class GlassifyConfig {
                 glassBlur = defaults.glassBlur;
                 glassSaturation = defaults.glassSaturation;
             }
-            configVersion = CURRENT_VERSION;
         }
+        // Version 3 made glass saturation neutral at 0.5; the old default (0.65) boosted it by half, so the world
+        // looked more saturated through the glass than around it.
+        if (configVersion < 3 && Math.abs(glassSaturation - 0.65f) < 0.001f) {
+            glassSaturation = 0.5f;
+        }
+        configVersion = CURRENT_VERSION;
     }
 
     /**

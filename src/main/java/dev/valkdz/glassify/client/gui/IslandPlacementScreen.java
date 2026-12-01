@@ -39,6 +39,10 @@ public final class IslandPlacementScreen extends ScaledScreen {
     /** Size of each snap point (3 x 3), growing for the one the island snaps to. */
     private final float[] snapSizes = new float[9];
     private long frame;
+    private float lastDt;
+    /** The drop preview glides to its edge when the nearest edge changes. */
+    private float dropX = Float.NaN;
+    private float dropY;
 
     public IslandPlacementScreen(Screen parent) {
         super(Component.translatable("glassify.placement.title"));
@@ -91,6 +95,7 @@ public final class IslandPlacementScreen extends ScaledScreen {
         long now = System.nanoTime();
         float dt = frame == 0 ? 0 : Math.min(0.1f, (now - frame) / 1e9f);
         frame = now;
+        lastDt = dt;
         if (Float.isNaN(shownX)) {
             shownX = x;
             shownY = y;
@@ -145,8 +150,31 @@ public final class IslandPlacementScreen extends ScaledScreen {
     private void drawPreview(GuiGraphicsExtractor graphics, float alpha) {
         float x = shownX;
         float y = shownY;
+        // As a drop it sticks to the nearest edge while dragged, like it will in game.
+        int drop = IslandRendering.DROP_NONE;
+        if (config.islandDrop) {
+            drop = DynamicIsland.dropSideAt(maxX() == 0 ? 0.5f : (x - marginX()) / maxX(),
+                    maxY() == 0 ? 0.5f : (y - marginY()) / maxY());
+            switch (drop) {
+                case IslandRendering.DROP_TOP -> y = 0;
+                case IslandRendering.DROP_BOTTOM -> y = height - islandHeight;
+                case IslandRendering.DROP_LEFT -> x = 0;
+                case IslandRendering.DROP_RIGHT -> x = width - islandWidth;
+                default -> {
+                }
+            }
+        }
+        if (drop == IslandRendering.DROP_NONE || Float.isNaN(dropX)) {
+            dropX = x;
+            dropY = y;
+        } else {
+            dropX = Anim.approach(dropX, x, lastDt, 20);
+            dropY = Anim.approach(dropY, y, lastDt, 20);
+        }
+        x = dropX;
+        y = dropY;
         IslandRendering.glassGui(graphics, IslandRendering.Glass.ISLAND, x, y, islandWidth, islandHeight,
-                islandHeight / 2f, alpha);
+                islandHeight / 2f, alpha, drop);
         int accent = DynamicIsland.equalizerColor();
 
         float centerY = y + CONTENT_HEIGHT / 2f * previewScale;

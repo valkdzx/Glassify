@@ -61,7 +61,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(project.javaVersion as int)
+    // -PbuildJdk=25 builds with a newer installed JDK; --release above still targets javaVersion's bytecode and API.
+    toolchain.languageVersion = JavaLanguageVersion.of((project.findProperty("buildJdk") ?: project.javaVersion) as int)
 }
 
 processResources {
