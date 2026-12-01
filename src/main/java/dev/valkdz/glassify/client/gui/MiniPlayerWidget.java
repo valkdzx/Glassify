@@ -6,7 +6,6 @@ import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,25 +13,13 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
-/**
- * Compact player for the pause menu, as wide as the menu buttons: cover, title and artist with
- * previous / play / next on the right, and a draggable timeline below.
- * Clicking the cover or the text opens the full player. Invisible while nothing is playing.
- */
 public class MiniPlayerWidget extends AbstractWidget {
-    /** Same width as the vanilla pause menu buttons. */
     public static final int WIDTH = 204;
     public static final int HEIGHT = 52;
-    /**
-     * Compact version for small windows, with everything still there in one row: cover, "title · artist" over a
-     * seekable timeline with its times, and previous / play / next.
-     */
     public static final int COMPACT_HEIGHT = 38;
     private static final int PADDING = 7;
     private static final int COVER = 24;
-    /** The timeline row sits under the cover row. */
     private static final int TIMELINE_TOP = PADDING + COVER + 6;
     private static final int BUTTON_SIZE = 18;
     private static final int BUTTON_SPACING = 19;
@@ -41,7 +28,6 @@ public class MiniPlayerWidget extends AbstractWidget {
     private static final long ENTRANCE_DELAY_MS = 60;
 
     private final MediaService service = MediaService.get();
-    /** The pause menu re-creates the widget whenever it opens, so this is when the menu appeared. */
     private final long createdAt = System.currentTimeMillis();
     private final Timeline timeline = new Timeline();
     private final IconSwap playIcon = new IconSwap(Icon.PLAY);
@@ -67,7 +53,6 @@ public class MiniPlayerWidget extends AbstractWidget {
         Font font = UiFont.get();
         int x = getX();
         int y = getY();
-        // Floats up and fades in with the pause menu.
         float shown = Anim.easeOutCubic((System.currentTimeMillis() - createdAt - ENTRANCE_DELAY_MS) / (float) ENTRANCE_MS);
         int white = Anim.withAlpha(0xFFFFFFFF, shown);
         graphics.pose().pushMatrix();
@@ -84,7 +69,6 @@ public class MiniPlayerWidget extends AbstractWidget {
         int textWidth = buttonX(0) - 6 - textX;
         String title = state.title() != null ? state.title() : Component.translatable("glassify.unknown_title").getString();
         if (compact) {
-            // One line of text, the timeline (with its times, seekable) right under it.
             Component titleText = GuiText.fit(font, title, textWidth, true);
             int titleWidth = font.width(titleText);
             graphics.text(font, titleText, textX, coverY + 1, white, false);
@@ -135,7 +119,6 @@ public class MiniPlayerWidget extends AbstractWidget {
                 return;
             }
         }
-        // The cover and the text open the full player (compact: the cover and the title line, not the timeline).
         boolean overInfo = compact
                 ? event.x() < getX() + PADDING + COVER + 7 || event.y() < getY() + PADDING + 11
                 : event.y() < getY() + PADDING + COVER + 2;
@@ -154,7 +137,6 @@ public class MiniPlayerWidget extends AbstractWidget {
         timeline.mouseReleased();
     }
 
-    /** The three buttons sit at the right end of the top row. */
     private int buttonX(int index) {
         return getX() + width - PADDING - BUTTON_SIZE - (2 - index) * BUTTON_SPACING;
     }

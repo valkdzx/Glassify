@@ -61,7 +61,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(project.javaVersion as int)
+    // -PbuildJdk=25 builds with a newer installed JDK; --release above still targets javaVersion's bytecode and API.
+    toolchain.languageVersion = JavaLanguageVersion.of((project.findProperty("buildJdk") ?: project.javaVersion) as int)
 }
 
 processResources {
@@ -78,7 +79,6 @@ processResources {
     }
 }
 
-// All versions' jars in the root build/libs, next to the 26.2 one.
 // Obfuscated versions produce their final jar with remapJar, unobfuscated ones with jar.
 def finalJar = tasks.findByName("remapJar") ?: tasks.getByName("jar")
 finalJar.doLast {

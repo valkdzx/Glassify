@@ -4,11 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.valkdz.glassify.media.MediaService;
 import net.minecraft.client.Minecraft;
 
-/**
- * While the expand key (Alt) is held in game, the island expands and the mouse is freed to use its buttons. No screen
- * is opened for this: other mods (minimaps, Jade) hide their HUD while any screen is open, and the player keeps
- * moving normally. Mouse input reaches the island through MouseHandlerMixin instead.
- */
 public final class IslandControl {
     private static boolean active;
     private static boolean dragging;
@@ -17,12 +12,10 @@ public final class IslandControl {
     private IslandControl() {
     }
 
-    /** Whether the island is held open (Alt) and takes the mouse. */
     public static boolean active() {
         return active;
     }
 
-    /** Call every tick with whether the expand key is held. */
     public static void update(Minecraft client, boolean held, DynamicIsland target) {
         island = target;
         boolean allowed = held && client.gui.screen() == null && client.level != null && MediaService.get().state() != null;
@@ -52,7 +45,6 @@ public final class IslandControl {
         return client.mouseHandler.getScaledYPos(client.getWindow());
     }
 
-    /** A mouse button while held open: the island's buttons and timeline; nothing reaches the game. */
     public static boolean button(int button, boolean pressed) {
         if (!active || island == null) {
             return false;
@@ -67,14 +59,12 @@ public final class IslandControl {
         return true;
     }
 
-    /** Dragging the timeline. */
     public static void moved() {
         if (active && dragging && island != null) {
             island.drag(guiX());
         }
     }
 
-    /** The wheel over the island changes the volume (and never scrolls the hotbar while held open). */
     public static boolean scroll(double amount) {
         if (!active || island == null) {
             return false;

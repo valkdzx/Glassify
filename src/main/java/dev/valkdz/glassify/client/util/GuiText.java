@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Fitting text into a width with "...", measuring the styled text (bold glyphs are a pixel wider). */
 public final class GuiText {
     private static final String ELLIPSIS = "...";
 
@@ -25,7 +24,6 @@ public final class GuiText {
     }
 
     public static Component fit(Font font, String text, int maxWidth, boolean bold) {
-        // Lists fit the same few dozen strings every frame: remember the results.
         FitKey key = new FitKey(font, text, maxWidth, bold);
         Component cached = FITTED.get(key);
         if (cached == null) {
@@ -40,7 +38,6 @@ public final class GuiText {
         if (font.width(full) <= maxWidth) {
             return full;
         }
-        // Longest prefix that still fits with the ellipsis (binary search instead of one character at a time).
         int low = 0;
         int high = text.length();
         while (low < high) {

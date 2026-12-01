@@ -2,18 +2,10 @@ package dev.valkdz.glassify.media;
 
 import java.util.Locale;
 
-/**
- * Readable names for the apps the media bridges report. Kept apart from the Windows classes so the settings
- * can use it on Linux without loading anything Windows-only.
- */
 public final class AppNames {
     private AppNames() {
     }
 
-    /**
-     * "chrome.exe" -> "Chrome", "Microsoft.ZuneMusic_...!Microsoft.ZuneMusic" -> "ZuneMusic" (Windows app ids),
-     * "firefox" -> "Firefox" (Linux MPRIS names).
-     */
     public static String displayName(String appId) {
         if (appId == null || appId.isEmpty()) {
             return "?";

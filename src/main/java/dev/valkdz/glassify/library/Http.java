@@ -8,9 +8,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/** Minimal blocking HTTP on top of HttpURLConnection (java.base only). Bodies default to form encoding. */
 public final class Http {
-    /** @param retryAfter the Retry-After header in seconds, or 0 */
     public record Response(int status, String body, int retryAfter) {
     }
 

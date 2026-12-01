@@ -22,11 +22,6 @@ import java.util.Objects;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Linux "now playing" through MPRIS over the D-Bus session bus: Spotify, browsers, VLC and most players publish
- * one org.mpris.MediaPlayer2.* service each. Like the Windows bridge it owns one thread that polls the followed
- * player and runs the queued commands. The equalizer's spectrum comes from {@link LinuxSpectrumCapture}.
- */
 public final class LinuxMediaBridge implements MediaBridge {
     private static final String PREFIX = "org.mpris.MediaPlayer2.";
     private static final String PATH = "/org/mpris/MediaPlayer2";
@@ -47,7 +42,6 @@ public final class LinuxMediaBridge implements MediaBridge {
     private volatile Thread thread;
     private volatile boolean watching = true;
 
-    /** The followed player and what it reported last (bridge thread only). */
     private String player;
     private Map<String, Variant<?>> properties = Map.of();
     private LinuxSpectrumCapture spectrum;
@@ -154,7 +148,6 @@ public final class LinuxMediaBridge implements MediaBridge {
             if (trackId instanceof DBusPath path) {
                 player(connection, name).SetPosition(path, positionMs * 1000);
             } else {
-                // No track id: a relative seek from the last known position.
                 player(connection, name).Seek((positionMs - number(props, "Position") / 1000) * 1000);
             }
         });
@@ -191,7 +184,6 @@ public final class LinuxMediaBridge implements MediaBridge {
                         listener.onPeak(spectrum.level());
                         listener.onSpectrum(spectrum.bands());
                     } else {
-                        // No capture (parec missing): a lively level so the equalizer still moves with playback.
                         listener.onPeak(0.55f + 0.25f * (float) Math.sin(now / 170.0) * (float) Math.sin(now / 410.0));
                         listener.onSpectrum(null);
                     }
@@ -272,7 +264,6 @@ public final class LinuxMediaBridge implements MediaBridge {
         }
     }
 
-    /** Captures the followed player's audio for the equalizer; retries later when that isn't possible. */
     private void updateSpectrum(long now) {
         String app = player != null ? appName(player) : null;
         if (spectrum != null && (!spectrum.isWorking() || !spectrum.app().equals(app))) {
@@ -292,7 +283,6 @@ public final class LinuxMediaBridge implements MediaBridge {
         }
     }
 
-    /** The player to follow: the configured one, or else the one playing (or any) when following "any app". */
     private String findPlayer(DBusConnection connection) throws Exception {
         DBus bus = connection.getRemoteObject("org.freedesktop.DBus", "/org/freedesktop/DBus", DBus.class, false);
         List<String> players = new ArrayList<>();
@@ -325,7 +315,6 @@ public final class LinuxMediaBridge implements MediaBridge {
         return players.isEmpty() ? null : players.getFirst();
     }
 
-    /** "org.mpris.MediaPlayer2.firefox.instance_1_23" -> "firefox". */
     static String appName(String busName) {
         String app = busName.substring(PREFIX.length());
         int instance = app.indexOf(".instance");
@@ -366,7 +355,6 @@ public final class LinuxMediaBridge implements MediaBridge {
                 control && Boolean.TRUE.equals(bool(props, "CanSeek")) && durationMs > 0, volume);
     }
 
-    /** Cover bytes from the art URL: https (Spotify) or a file the player wrote (browsers, VLC). */
     private static byte[] artwork(String url) {
         try {
             if (url.startsWith("file://")) {

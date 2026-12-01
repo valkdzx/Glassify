@@ -2,7 +2,6 @@ package dev.valkdz.glassify.media;
 
 import java.util.List;
 
-/** The bridge on systems without a media bridge (not Windows, Linux or macOS): does nothing, never starts. */
 final class UnsupportedBridge implements MediaBridge {
     @Override
     public void setSourceApp(String sourceApp) {

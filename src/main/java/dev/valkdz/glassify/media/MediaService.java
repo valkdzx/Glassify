@@ -17,17 +17,9 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Glue between the GUI and the system media bridge (Windows, Linux or macOS). Commands update the shown state right away
- * (optimistically) and the bridge confirms them a moment later.
- */
 public final class MediaService {
     private static final long STATUS_DURATION_MS = 6000;
     private static final long OPTIMISTIC_MS = 1500;
-    /**
-     * How long the last track stays after the media session disappears. Some players (Yandex Music) drop their
-     * session for a second or so while switching tracks; without this the player and island would blink out.
-     */
     private static final long SESSION_GRACE_MS = 3000;
     private static final int MAX_RESTARTS = 3;
 
@@ -57,14 +49,12 @@ public final class MediaService {
     private volatile float[] spectrum;
     private volatile boolean guiOpen;
     private volatile boolean hudActive;
-    /** When the session disappeared while a track was shown, or 0. */
     private volatile long sessionLostAt;
     private int restarts;
     private ScheduledFuture<?> volumeTask;
 
     private MediaService(GlassifyConfig config) {
         int interval = Math.max(100, config.pollIntervalMs);
-        // Windows media (SMTC) on Windows, MPRIS over D-Bus on Linux, AppleScript on macOS.
         bridge = switch (Util.getPlatform()) {
             case WINDOWS -> new WindowsMediaBridge(config.sourceApp, interval, new BridgeListener());
             case LINUX -> new LinuxMediaBridge(config.sourceApp, interval, new BridgeListener());
@@ -85,8 +75,6 @@ public final class MediaService {
         return instance;
     }
 
-    // ---- State for the GUI ----
-
     public Connection connection() {
         return connection;
     }
@@ -95,12 +83,10 @@ public final class MediaService {
         return failure;
     }
 
-    /** @return the shown state, or null when the app has no media session (invented names in showcase mode). */
     public MediaState state() {
         return Showcase.state(YandexCdp.get().apply(YnisonRemote.get().apply(SpotifyMetadata.enrich(YandexMetadata.enrich(rawState())))));
     }
 
-    /** The real state, for the commands that build on it. */
     private MediaState rawState() {
         MediaState pending = optimistic;
         long now = System.currentTimeMillis();
@@ -134,12 +120,10 @@ public final class MediaService {
         return sharp != null ? sharp : thumbnail;
     }
 
-    /** Output level of the player, 0..1, for the visualizer. */
     public float peak() {
         return peak;
     }
 
-    /** Frequency bands of what the player outputs, or null when only {@link #peak()} is available. */
     public float[] spectrum() {
         return spectrum;
     }
@@ -149,15 +133,11 @@ public final class MediaService {
         return current != null && System.currentTimeMillis() - current.createdAt() < STATUS_DURATION_MS ? current : null;
     }
 
-    // ---- Lifecycle ----
-
-    /** Called when the GUI opens. The bridge thread is started once and then kept alive. */
     public void startWatching() {
         guiOpen = true;
         updateWatching();
     }
 
-    /** Stops the Windows media thread (and its spectrum capture) when the game closes. */
     public void shutdown() {
         bridge.stop();
     }
@@ -167,7 +147,6 @@ public final class MediaService {
         updateWatching();
     }
 
-    /** The HUD island needs live data while it is enabled and a world is shown. */
     public void setHudActive(boolean active) {
         if (hudActive != active) {
             hudActive = active;
@@ -192,12 +171,10 @@ public final class MediaService {
         }
     }
 
-    /** App ids of the apps that currently have a media session. */
     public List<String> availableApps() {
         return bridge.apps();
     }
 
-    /** Follow another app (Spotify, Yandex Music, any player): restarts the bridge on the new source. */
     public synchronized void changeSource(String sourceApp) {
         if (playbackTask != null) {
             playbackTask.cancel(false);
@@ -216,8 +193,6 @@ public final class MediaService {
         }
     }
 
-    // ---- Commands ----
-
     public synchronized void togglePlay() {
         MediaState current = rawState();
         if (current == null) {
@@ -230,7 +205,6 @@ public final class MediaService {
         if (playbackTask != null) {
             playbackTask.cancel(false);
         }
-        // Collapse rapid clicks into the final desired state instead of queueing a long series of commands.
         playbackTask = Workers.SCHEDULER.schedule(() -> bridge.setPlaying(target), 120, TimeUnit.MILLISECONDS);
     }
 
@@ -254,7 +228,6 @@ public final class MediaService {
         }
     }
 
-    /** Whether the playing track is controlled through Ynison (Yandex Music) instead of the system media session. */
     private boolean ynison() {
         return YnisonRemote.get().controls(rawState());
     }
@@ -303,7 +276,6 @@ public final class MediaService {
         bridge.seek(positionMs);
     }
 
-    /** Debounced, so dragging the slider doesn't flood the bridge. */
     public synchronized void setVolume(int percent) {
         int clamped = Math.clamp(percent, 0, 100);
         MediaState current = rawState();
@@ -321,7 +293,6 @@ public final class MediaService {
         optimisticUntil = System.currentTimeMillis() + OPTIMISTIC_MS;
     }
 
-    /** The bridge caught up once it reports what we predicted. */
     private static boolean confirms(MediaState actual, MediaState predicted) {
         return actual.playing() == predicted.playing()
                 && Objects.equals(actual.shuffle(), predicted.shuffle())
@@ -361,7 +332,6 @@ public final class MediaService {
             if (last == null || sessionLostAt != 0) {
                 return;
             }
-            // Keep showing the last track (frozen where it was) in case the player comes straight back.
             long lostAt = System.currentTimeMillis();
             sessionLostAt = lostAt;
             state = last.withPlaying(false);

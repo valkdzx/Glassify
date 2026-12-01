@@ -41,10 +41,8 @@ final class AppVolume {
     private static final int VOLUME_SET_MASTER = 3;
     private static final int VOLUME_GET_MASTER = 4;
     private static final int METER_GET_PEAK = 3;
-    /** Sessions come and go (new track, device switch); re-find the meters this often. */
     private static final long METER_REFRESH_MS = 2000;
 
-    /** Parts of an app id that say nothing about which program it is. */
     private static final Set<String> GENERIC_ID_PARTS = Set.of("com", "net", "org", "ru", "desktop", "app", "windows", "client");
 
     private final Map<Integer, String> processPaths = new HashMap<>();
@@ -53,7 +51,6 @@ final class AppVolume {
     private long metersFoundAt;
     private int lastPid;
 
-    /** Current output peak of the app, 0..1. Cheap enough to call every frame-ish thanks to the cache. */
     float peak(String processName) {
         long now = System.currentTimeMillis();
         if (!processName.equalsIgnoreCase(meterProcess) || now - metersFoundAt > METER_REFRESH_MS) {
@@ -78,7 +75,6 @@ final class AppVolume {
         meterProcess = null;
     }
 
-    /** Process id that owns the app's audio session, or 0; the spectrum captures that process tree. */
     int audioPid(String processName) {
         lastPid = 0;
         // find() records the pid of the last matching session.
@@ -86,7 +82,6 @@ final class AppVolume {
         return lastPid;
     }
 
-    /** @return 0..1, or -1 when the app has no audio session on the default output device. */
     float get(String processName) {
         List<Pointer> volumes = find(processName, IID_ISIMPLE_AUDIO_VOLUME);
         try {
@@ -114,7 +109,6 @@ final class AppVolume {
         }
     }
 
-    /** {@code iid} of every audio session that belongs to a process with this name. */
     private List<Pointer> find(String processName, GUID iid) {
         List<Pointer> result = new ArrayList<>();
         PointerByReference enumeratorRef = new PointerByReference();

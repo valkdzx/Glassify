@@ -31,13 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Music library laid out like the Spotify app: the search field on top, the library (liked songs, queue,
- * playlists) on the left, the open list in the middle (search shows albums first, then tracks) and a one-row
- * player along the bottom. Spotify plays a clicked track (official Web API, Premium); Yandex Music is read only.
- */
 public class LibraryScreen extends ScaledScreen {
-    /** Hides Screen.font: the mod font (Minecraft or Inter), refreshed in init. */
     private Font font = UiFont.get();
 
     private static final int PADDING = 10;
@@ -60,10 +54,8 @@ public class LibraryScreen extends ScaledScreen {
     private static final long SEARCH_DELAY_MS = 300;
     private static final long LIBRARY_REFRESH_MS = 30_000;
     private static final long QUEUE_REFRESH_MS = 10_000;
-    /** Width of the now-playing bars that replace the duration of the current track. */
     private static final int NOW_PLAYING_WIDTH = 10;
 
-    /** What the middle shows. */
     private enum Kind { LIKED, QUEUE, PLAYLIST, ALBUM, ARTIST, SEARCH, LYRICS }
 
     private record View(Kind kind, LibraryProvider.Playlist playlist, LibraryProvider.Album album, LibraryProvider.Artist artist) {
@@ -84,21 +76,18 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** A clickable area of the list, collected while drawing (later ones win, so links beat their row). */
     private record Link(int x0, int y0, int x1, int y1, Runnable action) {
         boolean contains(double x, double y) {
             return x >= x0 && x < x1 && y >= y0 && y < y1;
         }
     }
 
-    /** One piece of the scrolling list: a section label, album cards or tracks. */
     private sealed interface Block permits LabelBlock, CardsBlock, TracksBlock {
     }
 
     private record LabelBlock(Component text) implements Block {
     }
 
-    /** @param wrap a grid (discography) instead of a single row (search) */
     private record CardsBlock(List<LibraryProvider.Album> albums, boolean wrap) implements Block {
     }
 
@@ -110,7 +99,6 @@ public class LibraryScreen extends ScaledScreen {
     private final MediaService service = MediaService.get();
     private LibraryProvider provider;
     private View view = View.of(Kind.LIKED);
-    /** Views to go back to (an album or artist opened from a list); the sidebar starts over. */
     private final java.util.ArrayDeque<View> history = new java.util.ArrayDeque<>();
     private final List<Link> links = new java.util.ArrayList<>();
     private volatile LibraryProvider.ArtistPage artistPage;
@@ -120,7 +108,6 @@ public class LibraryScreen extends ScaledScreen {
     private volatile List<LibraryProvider.Album> albums = List.of();
     private volatile List<LibraryProvider.Playlist> playlists = List.of();
     private volatile List<LibraryProvider.Album> savedAlbums = List.of();
-    /** When the library column and the open list were last refreshed in the background. */
     private long libraryRefreshedAt;
     private long viewRefreshedAt;
     private String lastTrackKey;
@@ -143,7 +130,6 @@ public class LibraryScreen extends ScaledScreen {
     private int listBottom;
     private int barTop;
 
-    /** Shown scroll offsets, easing towards their targets every frame. */
     private double scroll;
     private double scrollTarget;
     private double sideScroll;
@@ -169,7 +155,6 @@ public class LibraryScreen extends ScaledScreen {
     private IconButton devicesButton;
     private final LyricsPanel lyricsPanel = new LyricsPanel();
 
-    /** A small flyout list of the playback devices. */
     private record PopupEntry(Component label, boolean active, Runnable action) {
     }
 
@@ -177,11 +162,9 @@ public class LibraryScreen extends ScaledScreen {
     private int popupX, popupY, popupWidth;
     private List<LibraryProvider.Device> devices = List.of();
 
-    // Animations: hover fades per item, the sliding library selection, lists appearing row by row, header fade.
     private final HoverMap<Object> hovers = new HoverMap<>();
     private final Transition listAppear = new Transition(280);
     private final Transition headerFade = new Transition(240);
-    /** Set by the loaders (worker threads) when fresh content arrived; the next frame starts listAppear. */
     private volatile boolean appearPending;
     private float selectionY = Float.NaN;
     private float selectionAlpha;
@@ -193,17 +176,13 @@ public class LibraryScreen extends ScaledScreen {
         this.provider = configuredProvider();
     }
 
-    /** Where lists come from: the service itself, or with invented names in showcase mode. */
     private LibraryProvider data() {
         return Showcase.enabled() ? new ShowcaseLibrary(provider) : provider;
     }
 
-    /** The service is picked in the settings. */
     private LibraryProvider configuredProvider() {
         return "yandex".equals(config.libraryProvider) ? YandexMusic.get() : SpotifyLibrary.get();
     }
-
-    // ---------------------------------------------------------------- layout
 
     @Override
     protected void scaledInit() {
@@ -234,7 +213,6 @@ public class LibraryScreen extends ScaledScreen {
         }
 
         initPlayerBar();
-        // Closes the library (logging out of the service is in the settings).
         addRenderableWidget(new IconButton(left + panelWidth - PADDING - 18, top + 7, 18, Icon.CLOSE,
                 Component.translatable("gui.done"), this::onClose));
         if (!provider.isLoggedIn()) {
@@ -242,13 +220,11 @@ public class LibraryScreen extends ScaledScreen {
             return;
         }
 
-        // Search on top, always there like in Spotify; typing switches the middle to the results.
         int searchWidth = Math.min(300, panelWidth - SIDEBAR_WIDTH - 120);
         int searchX = contentLeft + (contentRight - contentLeft - searchWidth) / 2;
         searchBox = addRenderableWidget(new EditBox(font, searchX + 8, top + 11, searchWidth - 16, 12,
                 Component.translatable("glassify.library.search")));
         searchBox.setBordered(false);
-        // The hint is drawn by the screen (vanilla's has a heavy shadow).
         searchBox.setMaxLength(100);
         searchBox.setValue(query);
         searchBox.setResponder(this::onSearchChanged);
@@ -269,7 +245,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** One-row player along the bottom: track on the left, controls and timeline centred, volume on the right. */
     private void initPlayerBar() {
         int center = left + panelWidth / 2;
         int rowWidth = 5 * CONTROL + 4 * CONTROL_GAP;
@@ -293,7 +268,6 @@ public class LibraryScreen extends ScaledScreen {
         volumeSlider = addRenderableWidget(new GlassSlider(sliderX, barTop + (PLAYER_BAR - 16) / 2, sliderWidth, 16,
                 Icon.VOLUME, null, state != null && state.hasVolume() ? state.volume() / 100.0 : 1.0,
                 v -> Math.round(v * 100) + "%", v -> service.setVolume((int) Math.round(v * 100))));
-        // Lyrics and devices (left of the volume) and the heart (after the track info), like Spotify's player bar.
         int lyricsX = sliderX - GlassSlider.ICON_SPACE - 4 - CONTROL;
         lyricsButton = addRenderableWidget(new IconButton(lyricsX, barTop + (PLAYER_BAR - 6 - CONTROL) / 2, CONTROL, Icon.LYRICS,
                 Component.translatable("glassify.library.lyrics"), this::toggleLyrics));
@@ -305,7 +279,6 @@ public class LibraryScreen extends ScaledScreen {
         updatePlayerBar();
     }
 
-    /** Lists reachable playback devices (Spotify Connect) so the user can pick where to play. */
     private void openDevicesPopup() {
         popupEntries = List.of();
         popupWidth = 140;
@@ -334,7 +307,6 @@ public class LibraryScreen extends ScaledScreen {
         }));
     }
 
-    /** The lyrics of the playing track fill the middle; pressing again goes back. */
     private void toggleLyrics() {
         if (view.kind() == Kind.LYRICS) {
             show(history.isEmpty() ? View.of(Kind.LIKED) : history.pop());
@@ -343,7 +315,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    // Player bar layout: track info on the left, the timeline centred, lyrics and volume on the right.
     private int barCoverSize() {
         return PLAYER_BAR - 16;
     }
@@ -358,7 +329,6 @@ public class LibraryScreen extends ScaledScreen {
         return Math.clamp(2 * Math.min(center - (barTextX() + 110), rightLimit - center), 120, 320);
     }
 
-    /** Where the title may end: before the timeline, leaving room for the heart. */
     private int barTextRight() {
         return left + panelWidth / 2 - timelineWidth() / 2 - 10 - 20;
     }
@@ -385,7 +355,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** Yandex logs in with a device code, Spotify with a browser link caught on 127.0.0.1. */
     private void initLogin() {
         int buttonWidth = 170;
         int x = left + (panelWidth - buttonWidth) / 2;
@@ -399,7 +368,6 @@ public class LibraryScreen extends ScaledScreen {
             url = spotify.auth().pending().url();
         }
         if (url == null && provider instanceof SpotifyLibrary && !SpotifyAuth.configured()) {
-            // The mod ships no Spotify app: the guide sets up the user's own before the first login.
             int setupWidth = 200;
             addRenderableWidget(new GlassTextButton(left + (panelWidth - setupWidth) / 2, y, setupWidth, 20,
                     Component.translatable("glassify.library.setup_spotify"),
@@ -411,7 +379,6 @@ public class LibraryScreen extends ScaledScreen {
                     Component.translatable(provider instanceof SpotifyLibrary ? "glassify.library.login_spotify" : "glassify.library.login"),
                     b -> startLogin()));
             if (provider instanceof SpotifyLibrary) {
-                // Logging in needs a Spotify app the account is allowed into: the guide sets up the user's own.
                 int guideWidth = 200;
                 addRenderableWidget(new GlassTextButton(left + (panelWidth - guideWidth) / 2, y + 26, guideWidth, 20,
                         Component.translatable("glassify.guide.library_button"),
@@ -453,9 +420,6 @@ public class LibraryScreen extends ScaledScreen {
         rebuildWidgets();
     }
 
-    // ---------------------------------------------------------------- loading
-
-    /** Opens a view from a link, remembering the current one for the back button. */
     private void open(View next) {
         if (!next.equals(view)) {
             history.push(view);
@@ -472,7 +436,6 @@ public class LibraryScreen extends ScaledScreen {
         rebuildWidgets();
     }
 
-    /** Searching waits until typing pauses, instead of one request per key. */
     private void onSearchChanged(String text) {
         if (text.equals(query)) {
             return;
@@ -497,7 +460,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** Playlists and saved albums for the library column. */
     private void loadPlaylists() {
         libraryRefreshedAt = System.currentTimeMillis();
         CompletableFuture<List<LibraryProvider.Album>> albumsFuture = data().savedAlbums();
@@ -523,10 +485,6 @@ public class LibraryScreen extends ScaledScreen {
         });
     }
 
-    /**
-     * Keeps the data current while the screen is open: the library column every 30 s, the open list every 30 s
-     * (the queue every 10 s and whenever the track changes). Quietly: no loading state, the scroll stays.
-     */
     private void refreshInBackground() {
         if (!provider.isLoggedIn() || !config.libraryAutoRefresh) {
             return;
@@ -557,14 +515,12 @@ public class LibraryScreen extends ScaledScreen {
             return;
         }
         future.whenComplete((result, failure) -> {
-            // Dropped if the user opened something else meanwhile, or a visible reload started.
             if (failure == null && view == refreshed && !loading) {
                 tracks = result;
             }
         });
     }
 
-    /** Loads whatever the middle shows; a newer request makes the old result irrelevant. */
     private void reload() {
         error = null;
         scroll = 0;
@@ -703,7 +659,6 @@ public class LibraryScreen extends ScaledScreen {
         super.removed();
     }
 
-
     @Override
     public void onClose() {
         animation.close(() -> minecraft.gui.setScreen(parent));
@@ -712,8 +667,6 @@ public class LibraryScreen extends ScaledScreen {
     private float alpha() {
         return animation.alpha();
     }
-
-    // ---------------------------------------------------------------- drawing
 
     @Override
     protected void scaledBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -726,7 +679,6 @@ public class LibraryScreen extends ScaledScreen {
         IslandRendering.glassGui(graphics, IslandRendering.Glass.PANEL, left, top, panelWidth, panelHeight, 14, alpha);
         if (searchBox != null) {
             IslandRendering.glassRect(graphics, searchBox.getX() - 8, top + 6, searchBox.getWidth() + 16, 20, 10, alpha * 1.4f);
-            // The library column and the player bar sit on slightly lighter glass, like Spotify's panels.
             IslandRendering.glassRect(graphics, left + 6, top + TOP_BAR, SIDEBAR_WIDTH - 2, barTop - top - TOP_BAR - 4, 10, alpha);
         }
         IslandRendering.glassRect(graphics, left + 6, barTop, panelWidth - 12, PLAYER_BAR - 6, 10, alpha);
@@ -767,7 +719,6 @@ public class LibraryScreen extends ScaledScreen {
         extractHeader(graphics, a);
 
         if (loading) {
-            // A soft pulse while waiting.
             float pulse = 0.55f + 0.45f * (float) Math.sin(System.currentTimeMillis() / 260.0);
             centered(graphics, Component.translatable("glassify.library.loading"), Anim.withAlpha(0xFFDCDCE0, (a >>> 24) / 255f * pulse));
             return;
@@ -790,7 +741,6 @@ public class LibraryScreen extends ScaledScreen {
         if (tracks.isEmpty() && albums.isEmpty()) {
             Component empty = Component.translatable(view.kind() == Kind.SEARCH ? "glassify.library.search_empty"
                     : "glassify.library.empty");
-            // An empty Yandex library is usually the wrong account (the one logged in on ya.ru/device): name it.
             if (view.kind() == Kind.LIKED && data() == YandexMusic.get() && YandexMusic.get().login() != null) {
                 empty = Component.translatable("glassify.library.empty_yandex", YandexMusic.get().login());
             }
@@ -821,7 +771,6 @@ public class LibraryScreen extends ScaledScreen {
         extractScrollbar(graphics, mouseX, mouseY, a);
     }
 
-    /** The flyout list opened by the devices button. */
     private void extractPopup(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (popupEntries == null || popupEntries.isEmpty()) {
             return;
@@ -845,7 +794,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** What the list shows: search has albums then tracks, an artist popular tracks then the discography. */
     private List<Block> blocks() {
         List<Block> blocks = new java.util.ArrayList<>();
         List<LibraryProvider.Track> shownTracks = tracks;
@@ -888,17 +836,14 @@ public class LibraryScreen extends ScaledScreen {
         return cards.wrap() ? (cards.albums().size() + cardsPerRow() - 1) / cardsPerRow() : 1;
     }
 
-    /** {@code a} (alpha in the top byte) times {@code factor}. */
     private static int scaleAlpha(int a, float factor) {
         return Math.round((a >>> 24) * Anim.clamp01(factor)) << 24;
     }
 
-    /** Rows and cards fade and rise in one after another when a list arrives. */
     private float appear(int index) {
         return listAppear.value(Math.min(index, 14) * 22L);
     }
 
-    /** Album cards: a row (search) or a grid (discography). Clicking one opens the album. */
     private void extractCards(GuiGraphicsExtractor graphics, CardsBlock cards, int y, int mouseX, int mouseY, int a) {
         int perRow = cardsPerRow();
         int count = cards.wrap() ? cards.albums().size() : Math.min(cards.albums().size(), perRow);
@@ -918,7 +863,6 @@ public class LibraryScreen extends ScaledScreen {
             graphics.pose().translate(0, (1 - shown) * 8);
             IslandRendering.beginScale(graphics, x + CARD_COVER / 2f, cardTop + CARD_HEIGHT / 2f, 1 + 0.04f * h);
             if (h > 0.01f) {
-                // Cover, title and artist line all inside the bubble.
                 IslandRendering.glassButton(graphics, x - 4, cardTop - 4, CARD_COVER + 8, CARD_HEIGHT + 4, 0, true, 0.6f * h * shown);
             }
             extractTile(graphics, album.coverUrl(), null, x, cardTop, CARD_COVER, cardAlpha);
@@ -932,7 +876,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** Registers a clickable area, clipped to the visible list. */
     private void link(int x0, int y0, int x1, int y1, Runnable action) {
         int top = Math.max(y0, listTop);
         int bottom = Math.min(y1, listBottom);
@@ -941,7 +884,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** Smooth scrolling: both lists glide to the wheel / scrollbar target instead of jumping. */
     private void animateScroll() {
         long now = System.nanoTime();
         double dt = lastFrame == 0 ? 0 : Math.min(0.1, (now - lastFrame) / 1e9);
@@ -966,7 +908,6 @@ public class LibraryScreen extends ScaledScreen {
         graphics.enableScissor(x - 2, sideTop, x + w + 2, sideBottom);
         int y = sideTop - (int) Math.round(sideScroll);
         List<SideEntry> entries = sideEntries();
-        // The selection bubble glides to the open entry and fades out for views that aren't in the column.
         int selected = -1;
         for (int i = 0; i < entries.size(); i++) {
             if (entries.get(i).view().equals(view)) {
@@ -996,7 +937,6 @@ public class LibraryScreen extends ScaledScreen {
                 extractTile(graphics, entry.coverUrl(), entry.icon(), x + 4, coverY, 20, a);
                 int textX = x + 30;
                 int textWidth = x + w - 4 - textX;
-                // Single-line entries (liked songs, queue) are centred on the cover.
                 int titleY = entry.subtitle() != null ? y + 4 : y + (SIDEBAR_ROW - 2 - 8) / 2;
                 graphics.text(font, GuiText.fit(font, entry.title(), textWidth, false), textX, titleY, a | 0xFFFFFF, false);
                 if (entry.subtitle() != null) {
@@ -1009,7 +949,6 @@ public class LibraryScreen extends ScaledScreen {
         graphics.disableScissor();
     }
 
-    /** A rounded cover, or an icon on a tinted square when there's no cover (liked songs, queue). */
     private void extractTile(GuiGraphicsExtractor graphics, String coverUrl, Icon icon, int x, int y, int size, int a) {
         Identifier cover = coverUrl != null ? RemoteImages.INSTANCE.get(coverUrl) : null;
         if (cover != null) {
@@ -1056,7 +995,6 @@ public class LibraryScreen extends ScaledScreen {
         return Math.max(0, sideEntries().size() * SIDEBAR_ROW - (barTop - 8 - sideTop()));
     }
 
-    /** Cover, title and a line about the open list. */
     private void extractHeader(GuiGraphicsExtractor graphics, int a) {
         int x = contentLeft + (history.isEmpty() ? 0 : 24);
         int y = top + TOP_BAR + 2;
@@ -1134,7 +1072,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** Whether the track is the one Windows reports as playing (matched by title and artist). */
     private static boolean isPlaying(LibraryProvider.Track track) {
         MediaState state = MediaService.get().state();
         if (state == null || state.title() == null || track.title() == null || !state.title().equalsIgnoreCase(track.title())) {
@@ -1149,7 +1086,6 @@ public class LibraryScreen extends ScaledScreen {
         return comma > 0 ? artist.substring(0, comma).trim() : artist;
     }
 
-    /** How far a clicked row is pushed in: dips to 0.95 and springs back. */
     private float pressScale(LibraryProvider.Track track) {
         if (track != pressedTrack) {
             return 1;
@@ -1162,7 +1098,6 @@ public class LibraryScreen extends ScaledScreen {
     }
 
     private int rowWidth() {
-        // Leave room for the scrollbar on the right.
         return contentRight - contentLeft - SCROLLBAR_WIDTH - 6;
     }
 
@@ -1172,7 +1107,6 @@ public class LibraryScreen extends ScaledScreen {
         int rowWidth = rowWidth();
         boolean hovered = mouseX >= x && mouseX < x + rowWidth && mouseY >= y && mouseY < y + ROW_HEIGHT
                 && mouseY >= listTop && mouseY < listBottom;
-        // The whole row (artwork and empty space) plays the track; the title and artists below are links on top.
         link(x - 2, y, x + rowWidth + 2, y + ROW_HEIGHT, () -> press(track));
         IslandRendering.beginScale(graphics, x + rowWidth / 2f, y + ROW_HEIGHT / 2f, pressScale(track));
         float h = hovers.update(track, hovered);
@@ -1182,7 +1116,6 @@ public class LibraryScreen extends ScaledScreen {
         int coverY = y + (ROW_HEIGHT - COVER) / 2;
         extractTile(graphics, track.coverUrl(), null, x + 3, coverY, COVER, a);
         if (h > 0.01f && playable) {
-            // Like Spotify: the cover dims and a play icon pops in on it.
             IslandRendering.shape(graphics, IslandRendering.SOLID_ARTWORK, x + 3, coverY, COVER, COVER, scaleAlpha(a, h * 0.5f));
             IslandRendering.beginScale(graphics, x + 3 + COVER / 2f, coverY + COVER / 2f, 0.6f + 0.4f * h);
             Icon.PLAY.draw(graphics, x + 3 + (COVER - 12) / 2, coverY + (COVER - 12) / 2, 12, scaleAlpha(a, h) | 0xFFFFFF);
@@ -1192,10 +1125,8 @@ public class LibraryScreen extends ScaledScreen {
         String right = Timeline.formatTime(track.durationMs());
         int rightWidth = current ? NOW_PLAYING_WIDTH : font.width(right);
         int textWidth = x + rowWidth - 8 - rightWidth - 8 - textX;
-        // The playing track's title takes the cover color, like Spotify's green.
         int titleColor = current ? CoverArt.INSTANCE.accent() & 0xFFFFFF : 0xFFFFFF;
         Component title = GuiText.fit(font, track.title() == null ? "?" : track.title(), textWidth, true);
-        // The title opens the track's album (unless that album is already open).
         boolean albumLink = track.album() != null && !(view.kind() == Kind.ALBUM && track.album().ref().equals(view.album().ref()));
         int titleWidth = font.width(title);
         boolean titleHovered = albumLink && mouseX >= textX && mouseX < textX + titleWidth && mouseY >= y + 3 && mouseY < y + 14
@@ -1213,7 +1144,6 @@ public class LibraryScreen extends ScaledScreen {
         graphics.pose().popMatrix();
     }
 
-    /** The artists, each one a link to its page and underlined on hover, like Spotify. */
     private void extractArtists(GuiGraphicsExtractor graphics, LibraryProvider.Track track, int x, int y, int maxWidth,
                                 int mouseX, int mouseY, int a) {
         List<LibraryProvider.Artist> artists = track.artistList();
@@ -1259,7 +1189,6 @@ public class LibraryScreen extends ScaledScreen {
         play(track);
     }
 
-    /** Spotify-style "now playing" bars; they rest low while paused. */
     private void extractNowPlaying(GuiGraphicsExtractor graphics, int x, int centerY, int a) {
         MediaState state = MediaService.get().state();
         boolean playing = state != null && state.playing();
@@ -1272,7 +1201,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** Cover and title on the left, the timeline under the controls. */
     private void extractPlayerBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int a) {
         MediaState state = service.state();
         int x = left + 14;
@@ -1281,7 +1209,6 @@ public class LibraryScreen extends ScaledScreen {
         if (state == null || !CoverArt.INSTANCE.drawRounded(graphics, service.thumbnail(), x, coverY, coverSize, a | 0xFFFFFF)) {
             IslandRendering.shape(graphics, IslandRendering.SOLID_ARTWORK, x, coverY, coverSize, coverSize, a | 0x2A2A2E);
         }
-        // The timeline is centred under the controls; the title stops before the heart.
         int center = left + panelWidth / 2;
         int textX = barTextX();
         int timelineWidth = timelineWidth();
@@ -1325,7 +1252,6 @@ public class LibraryScreen extends ScaledScreen {
         }
     }
 
-    /** A message in the middle of the list, wrapped to its width. */
     private void centered(GuiGraphicsExtractor graphics, Component text, int color) {
         var lines = font.split(text, Math.max(40, contentRight - contentLeft - 40));
         int y = (listTop + listBottom) / 2 - 4 - (lines.size() - 1) * 6;
@@ -1335,8 +1261,6 @@ public class LibraryScreen extends ScaledScreen {
             y += 12;
         }
     }
-
-    // ---------------------------------------------------------------- scrollbar
 
     private double contentHeight() {
         return blocks().stream().mapToInt(this::height).sum() + 4;
@@ -1379,15 +1303,12 @@ public class LibraryScreen extends ScaledScreen {
                 Math.round(alpha * (0.45f + 0.4f * h)) << 24 | 0xFFFFFF);
     }
 
-    /** Moves the list so the thumb's top sits at {@code thumbTop}. */
     private void scrollThumbTo(double thumbTop) {
         int track = listBottom - listTop - 4 - thumbHeight();
         double fraction = track <= 0 ? 0 : (thumbTop - listTop - 2) / track;
         scrollTarget = Math.clamp(fraction, 0, 1) * maxScroll();
         scroll = scrollTarget;
     }
-
-    // ---------------------------------------------------------------- input
 
     private boolean inSidebar(double mouseX, double mouseY) {
         return mouseX >= left + 6 && mouseX < left + SIDEBAR_WIDTH + 4 && mouseY >= sideTop() && mouseY < barTop - 8;
@@ -1466,7 +1387,6 @@ public class LibraryScreen extends ScaledScreen {
             return false;
         }
         if (overScrollbar(mouseX, mouseY)) {
-            // Grab the thumb where it was clicked; clicking the track jumps the thumb there.
             int thumbTop = thumbY();
             boolean onThumb = mouseY >= thumbTop && mouseY < thumbTop + thumbHeight();
             dragGrabOffset = onThumb ? mouseY - thumbTop : thumbHeight() / 2.0;
@@ -1477,7 +1397,6 @@ public class LibraryScreen extends ScaledScreen {
         if (loading || mouseY < listTop || mouseY >= listBottom || mouseX < contentLeft || mouseX >= scrollbarX() - 6) {
             return false;
         }
-        // Links collected while drawing; the last one registered (title, artist) wins over its row.
         for (int i = links.size() - 1; i >= 0; i--) {
             if (links.get(i).contains(mouseX, mouseY)) {
                 links.get(i).action().run();

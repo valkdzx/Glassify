@@ -34,20 +34,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 public class MainClient implements ClientModInitializer {
-    /** Opens the player (X by default); pressing it again in the player closes it. */
     public static KeyMapping openPlayer;
 
-
-    /** Space between the pause menu buttons and the mini player, and around the screen's edge. */
     private static final int PAUSE_GAP = 8;
-    /** The pause menu's "Game Menu" title ends about here; its buttons never move above it. */
     private static final int PAUSE_TITLE_BOTTOM = 54;
 
-    /**
-     * The mini player for the pause menu, placed for the window: below the buttons when it fits; beside them on a
-     * wide but short window; otherwise the compact version below, moving the buttons up (never over the title)
-     * when even that doesn't fit.
-     */
     private static MiniPlayerWidget pauseMiniPlayer(java.util.List<AbstractWidget> buttons, int width, int height,
                                                     int top, int bottom, int right) {
         int centredX = (width - MiniPlayerWidget.WIDTH) / 2;
@@ -72,7 +63,6 @@ public class MainClient implements ClientModInitializer {
         return new MiniPlayerWidget(centredX, Math.max(PAUSE_GAP, y), true);
     }
 
-    /** Showcase mode: invented names, white covers and made-up lyrics, for recording without showing one's music. */
     private static int showcase(FabricClientCommandSource source, boolean on) {
         GlassifyConfig config = GlassifyConfig.get();
         config.showcase = on;
@@ -101,7 +91,6 @@ public class MainClient implements ClientModInitializer {
                         .then(ClientCommands.literal("on").executes(command -> showcase(command.getSource(), true)))
                         .then(ClientCommands.literal("off").executes(command -> showcase(command.getSource(), false))))));
 
-        // A player under the pause menu buttons.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && GlassifyConfig.get().pauseMiniPlayer) {
                 java.util.List<AbstractWidget> buttons = java.util.List.copyOf(Screens.getWidgets(screen));
@@ -123,7 +112,6 @@ public class MainClient implements ClientModInitializer {
         // Added once every mod has started, so the island is drawn after (above) the HUD of other mods too.
         ClientLifecycleEvents.CLIENT_STARTED.register(client ->
                 HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "island"), island));
-        // In inventories and the chat the island is drawn over the screen and expands on hover.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof AbstractContainerScreen<?> || screen instanceof ChatScreen) {
                 ScreenEvents.afterExtract(screen).register((over, graphics, mouseX, mouseY, partialTick) ->
@@ -146,7 +134,6 @@ public class MainClient implements ClientModInitializer {
                 "key.glassify.open_player", InputConstants.Type.KEYSYM, InputConstants.KEY_X, category));
         KeyMapping expandIsland = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.glassify.expand_island", InputConstants.Type.KEYSYM, InputConstants.KEY_LALT, category));
-        // Playback keys are unbound by default so they don't clash with other mods; set them in Controls.
         KeyMapping playPause = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.glassify.play_pause", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         KeyMapping nextTrack = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -210,7 +197,6 @@ public class MainClient implements ClientModInitializer {
             NowPlayingToast.follow(media.state());
             // Watched in game even while the island is toggled off, so the expand key can still open it.
             media.setHudActive(client.level != null);
-            // Holding the expand key opens the island controls (only in game, with something playing).
             IslandControl.update(client, expandIsland.isDown(), island);
         });
     }

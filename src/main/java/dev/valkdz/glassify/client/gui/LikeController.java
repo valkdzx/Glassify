@@ -13,17 +13,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * The heart that saves the playing track to Spotify's liked songs, shared by the player and the library so both
- * show the same state. Needs the Spotify library login and Spotify as the player source.
- */
 public final class LikeController {
     public static final LikeController INSTANCE = new LikeController();
 
-    /**
-     * Right after a track change Spotify's "currently playing" can still report the previous track for a moment,
-     * so a lookup that doesn't match the playing title is tried again a few times before giving up on this track.
-     */
     private static final long LOOKUP_RETRY_MS = 1500;
     private static final int LOOKUP_ATTEMPTS = 4;
 
@@ -42,18 +34,15 @@ public final class LikeController {
         return SpotifyLibrary.get().isLoggedIn() && SpotifyMetadata.spotifySource() || yandex();
     }
 
-    /** With "any" source the playing session may be another app: only trust Spotify's track when the titles agree. */
     private static boolean sameTrack(LibraryProvider.Track track, MediaState state) {
         return track != null && state != null && track.title() != null && state.title() != null
                 && track.title().strip().equalsIgnoreCase(state.title().strip());
     }
 
-    /** The Yandex Music app over its debug port: its own like button is used. */
     private static boolean yandex() {
         return YandexCdp.get().controls(MediaService.get().state()) && YandexCdp.get().liked() != null;
     }
 
-    /** Call every tick: follows track changes and updates the button. */
     public void update(IconButton button, MediaState state) {
         button.visible = available();
         if (yandex()) {
@@ -103,10 +92,6 @@ public final class LikeController {
                 }));
     }
 
-    /**
-     * The like key: works without the player open, so for Spotify the playing track is looked up first.
-     * Yandex Music (over its debug port) presses its own like button.
-     */
     public void toggleFromKey() {
         if (yandex()) {
             YandexCdp.get().toggleLike();
@@ -121,7 +106,6 @@ public final class LikeController {
                 : spotify.isLiked(playing).thenCompose(isLiked -> {
                     boolean target = !Boolean.TRUE.equals(isLiked);
                     Minecraft.getInstance().execute(() -> {
-                        // Only the heart of that same track follows (the player may show another one by now).
                         if (track != null && Objects.equals(track.id(), playing.id())) {
                             liked = target;
                         }
@@ -134,7 +118,6 @@ public final class LikeController {
                 });
     }
 
-    /** Likes or unlikes right away and reverts if Spotify refuses. */
     public void toggle() {
         if (yandex()) {
             YandexCdp.get().toggleLike();

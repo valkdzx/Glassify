@@ -16,11 +16,6 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Yandex OAuth device flow with the Yandex Music app's public client (the same one community clients use,
- * since Yandex Music has no official public API): the mod shows a code, the player confirms it on
- * ya.ru/device, and the token is fetched and stored in config/glassify-yandex.json.
- */
 public final class YandexAuth {
     private static final String CLIENT_ID = "23cabbbdc6cd418abb4b39c32c41195d";
     private static final String CLIENT_SECRET = "53bc75238f0c4d08a118e51fe9203300";
@@ -29,7 +24,6 @@ public final class YandexAuth {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("glassify-yandex.json");
 
-    /** What the player has to do to log in. */
     public record DeviceLogin(String userCode, String verificationUrl, CompletableFuture<Void> result) {
     }
 
@@ -64,7 +58,6 @@ public final class YandexAuth {
         return login != null && !login.result().isDone() ? login : null;
     }
 
-    /** Requests a device code; the returned future completes once the player confirmed it (or failed). */
     public synchronized DeviceLogin startLogin() throws IOException {
         cancelLogin();
         Http.Response response = Http.request("POST", DEVICE_CODE_URL, Map.of(), "client_id=" + CLIENT_ID);
@@ -104,7 +97,6 @@ public final class YandexAuth {
         }
     }
 
-    /** Asks the token endpoint until the code is confirmed, rejected or expired. */
     private void poll(String deviceCode, long intervalMs, long expiresAt, CompletableFuture<Void> result) {
         String form = "grant_type=device_code&code=" + encode(deviceCode) + "&client_id=" + CLIENT_ID
                 + "&client_secret=" + CLIENT_SECRET;

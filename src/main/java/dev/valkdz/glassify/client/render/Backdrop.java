@@ -10,10 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 
-/**
- * A copy of the rendered world, taken right before the GUI is drawn (see GameRendererMixin), so the
- * liquid glass shader can refract and blur what is behind the island without sampling the target it draws into.
- */
 public final class Backdrop {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "backdrop");
 
@@ -26,11 +22,6 @@ public final class Backdrop {
     private Backdrop() {
     }
 
-    /**
-     * Called while the HUD is extracted, before the frame is drawn. Makes sure the texture matches the window
-     * size (resizing here, never during drawing, so the GUI never holds a closed texture) and asks for a copy.
-     * @return true when the backdrop holds a usable image.
-     */
     public static boolean prepare() {
         RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         GpuTexture source = main.getColorTexture();
@@ -48,7 +39,6 @@ public final class Backdrop {
         return captured;
     }
 
-    /** Called by the mixin between world rendering and GUI rendering. */
     public static void capture() {
         if (!requested) {
             return;
@@ -73,7 +63,6 @@ public final class Backdrop {
         }
     }
 
-    /** The island then keeps using the flat glass look. */
     private static void disable(String reason) {
         disabled = true;
         captured = false;
@@ -85,7 +74,6 @@ public final class Backdrop {
             return texture;
         }
 
-        /** @return true when the texture had to be (re)created. */
         boolean resize(GpuTexture source) {
             int width = source.getWidth(0);
             int height = source.getHeight(0);

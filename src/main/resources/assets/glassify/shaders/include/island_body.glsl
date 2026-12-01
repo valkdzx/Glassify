@@ -40,6 +40,49 @@ float roundedBox(vec2 p, vec2 halfSize, float radius) {
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
 }
 
+#ifdef DROP
+// The island attached to a screen edge like a drop, or a MacBook notch: its body flows into the edge through round
+// fillets. The quad is the body widened by one fillet on each side, flush with the edge. The edge comes with the
+// UVs (see IslandRendering.glass): 0 top, 1 bottom, 2 left, 3 right. DROP_FILLET is the fillet radius as a share of
+// the body's corner radius and must match IslandRendering.DROP_FILLET.
+const float DROP_FILLET = 0.6;
+int dropSide = 0;
+
+/** The point in a frame where the edge is on top (at y = -halfSize.y) and the drop hangs down. */
+vec2 dropFrame(vec2 p) {
+    if (dropSide == 1) return vec2(p.x, -p.y);
+    if (dropSide == 2) return vec2(p.y, p.x);
+    if (dropSide == 3) return vec2(p.y, -p.x);
+    return p;
+}
+
+vec2 dropHalf(vec2 halfSize) {
+    return dropSide >= 2 ? halfSize.yx : halfSize;
+}
+
+float dropRadius(vec2 halfSize, float corner) {
+    vec2 h = dropHalf(halfSize);
+    return max(corner * min(h.y, h.x / (1.0 + DROP_FILLET * corner)), 1.0);
+}
+
+float dropDistance(vec2 p, vec2 halfSize, float radius) {
+    vec2 q = dropFrame(p);
+    vec2 h = dropHalf(halfSize);
+    float fillet = DROP_FILLET * radius;
+    // The body reaches past the edge, so its sides run straight into it; a round union then bends them into it.
+    float body = roundedBox(q - vec2(0.0, -radius * 0.5), vec2(max(h.x - fillet, 0.5), h.y + radius * 0.5), radius);
+    float edge = q.y + h.y;
+    vec2 u = max(vec2(fillet - body, fillet - edge), vec2(0.0));
+    return max(fillet, min(body, edge)) - length(u);
+}
+
+#define SHAPE_RADIUS(halfSize) dropRadius(halfSize, CORNER)
+#define SHAPE(p, halfSize, radius) dropDistance(p, halfSize, radius)
+#else
+#define SHAPE_RADIUS(halfSize) max(min((halfSize).x, (halfSize).y) * CORNER, 1.0)
+#define SHAPE(p, halfSize, radius) roundedBox(p, halfSize, radius)
+#endif
+
 #if defined(MODE_ICON)
 // Vector player icons in a unit square (y down). ICON_ID: 0 play, 1 pause, 2 next, 3 previous,
 // 4 shuffle, 5 repeat, 6 repeat one. Distances are in UV units and converted to pixels for anti-aliasing.
@@ -64,7 +107,6 @@ float segment(vec2 p, vec2 a, vec2 b) {
     return length(pa - ba * h);
 }
 
-/** Rounded arrow head (open chevron) pointing along dir, tip at the given point. */
 float chevron(vec2 p, vec2 tip, vec2 dir) {
     vec2 side = vec2(-dir.y, dir.x);
     vec2 back = tip - dir * 0.11;
@@ -73,8 +115,6 @@ float chevron(vec2 p, vec2 tip, vec2 dir) {
 
 float repeatLoop(vec2 p) {
     float loop = abs(roundedBox(p - vec2(0.5), vec2(0.32, 0.19), 0.13)) - STROKE;
-    // Open the loop where the arrows point, like the iOS repeat glyph: in those corners only the
-    // straight line leading into the arrow head remains.
     if (p.x > 0.62 && p.y < 0.5) {
         loop = segment(p, vec2(0.58, 0.31), vec2(0.72, 0.31)) - STROKE;
     } else if (p.x < 0.38 && p.y > 0.5) {
@@ -214,24 +254,28 @@ void main() {
     vec2 cell = floor(texCoord0);
     uv = texCoord0 - cell;
     float dispersion = floor(cell.x / 16.0) / 15.0 * 0.5;
-    float saturation = 0.5 + mod(cell.x, 16.0) / 15.0 * 1.5;
-    float rimLight = cell.y / 15.0 * 2.0;
+    // Saturation level 7 is neutral (the colours as they are), 0 halves it, 14 gives 1.5x.
+    float saturation = 0.5 + mod(cell.x, 16.0) / 14.0;
+    float rimLight = mod(cell.y, 16.0) / 15.0 * 2.0;
+#endif
+#if defined(DROP)
+    // The drop's edge rides in the UVs' integer part (16 per side), next to the rim light.
+    dropSide = int(floor(floor(texCoord0.y) / 16.0));
+    uv = texCoord0 - floor(texCoord0);
 #endif
     vec2 p = (uv - 0.5) * size;
 
 #if defined(MODE_LIQUID)
     vec2 halfSize = size * 0.5;
-    float radius = max(min(halfSize.x, halfSize.y) * CORNER, 1.0);
-    float d = roundedBox(p, halfSize, radius);
+    float radius = SHAPE_RADIUS(halfSize);
+    float d = SHAPE(p, halfSize, radius);
     float coverage = clamp(0.5 - d, 0.0, 1.0);
 
-    // Outward surface normal from the distance field.
     vec2 e = vec2(1.0, 0.0);
     vec2 normal = normalize(vec2(
-        roundedBox(p + e.xy, halfSize, radius) - roundedBox(p - e.xy, halfSize, radius),
-        roundedBox(p + e.yx, halfSize, radius) - roundedBox(p - e.yx, halfSize, radius)) + 1e-5);
+        SHAPE(p + e.xy, halfSize, radius) - SHAPE(p - e.xy, halfSize, radius),
+        SHAPE(p + e.yx, halfSize, radius) - SHAPE(p - e.yx, halfSize, radius)) + 1e-5);
 
-    // Like a lens, the glass bends light most near its rim and barely at the centre.
     float depthIn = clamp(-d / radius, 0.0, 1.0);
     float bend = pow(1.0 - depthIn, 3.0);
     // The bend is in screen pixels, so on a small shape (the compact island) the full strength would pull in the
@@ -240,7 +284,6 @@ void main() {
     vec2 offset = -normal * bend * refraction;
 
 #ifdef OPAQUE_FILL
-    // Opaque themes: the theme color (Sampler0 is 1x1), a touch lighter at the top.
     vec3 color = texture(Sampler0, vec2(0.5)).rgb * mix(1.15, 0.92, uv.y);
     const float LIGHT = 0.5;
 #else
@@ -273,16 +316,13 @@ void main() {
     color = mix(color, TINT, clamp(tintStrength + readability, 0.0, 0.95));
 #endif
 
-    // Light: a bright rim facing the light, a softer one opposite, and a gentle sheen on top.
     float rim = 1.0 - smoothstep(0.0, 2.2, -d);
     float facing = max(dot(normal, LIGHT_DIR), 0.0);
     float away = max(dot(normal, -LIGHT_DIR), 0.0);
     float highlight = rim * (0.18 + 0.62 * pow(facing, 2.0) + 0.22 * pow(away, 3.0));
     float sheen = pow(clamp(1.0 - uv.y * 1.6, 0.0, 1.0), 2.5) * 0.10;
-    // A wider soft glow inside the lit edge sells the thickness of the glass.
     float innerGlow = (1.0 - smoothstep(0.0, min(radius, 40.0) * 0.6, -d)) * pow(facing, 3.0) * 0.12;
     color += vec3(highlight + sheen + innerGlow) * LIGHT * rimLight;
-    // The bent rim band is a touch darker, like the edge of thick glass.
     color *= 1.0 - bend * 0.12;
 
     vec4 result = vec4(clamp(color, 0.0, 1.0), coverage * vertexColor.a);
@@ -306,9 +346,20 @@ void main() {
     result.a *= clamp(0.5 - d, 0.0, 1.0);
 #elif defined(MODE_SHADOW)
     vec2 halfSize = size * 0.5 - SHADOW_MARGIN;
-    float d = roundedBox(p, halfSize, max(min(halfSize.x, halfSize.y) * CORNER, 1.0));
+#if defined(DROP)
+    // Only the hanging body casts a shadow: none along the screen edge or under the fillets, and it fades in
+    // away from the edge, so the drop doesn't get dark smudges where it meets the edge.
+    vec2 q = dropFrame(p);
+    vec2 h = dropHalf(halfSize);
+    float r = dropRadius(halfSize, CORNER);
+    float d = roundedBox(q - vec2(0.0, -r * 0.5), vec2(max(h.x - DROP_FILLET * r, 0.5), h.y + r * 0.5), r);
+    float edgeFade = smoothstep(h.y * 0.3, h.y * 2.0, q.y + h.y);
+#else
+    float d = SHAPE(p, halfSize, SHAPE_RADIUS(halfSize));
+    const float edgeFade = 1.0;
+#endif
     // Shadows are always black; the color only carries opacity (and the corner ratio with DYNAMIC_CORNER).
-    vec4 result = vec4(0.0, 0.0, 0.0, vertexColor.a);
+    vec4 result = vec4(0.0, 0.0, 0.0, vertexColor.a * edgeFade);
     result.a *= 1.0 - smoothstep(-SHADOW_MARGIN * 0.6, SHADOW_MARGIN, d);
 #else
     vec2 halfSize = size * 0.5;
@@ -320,11 +371,8 @@ void main() {
     result.rgb = vec3(1.0);
 #endif
 #if defined(MODE_GLASS)
-    // Sheen on the upper part, fading out towards the middle.
     float sheen = pow(clamp(1.0 - texCoord0.y * 1.8, 0.0, 1.0), 2.0) * 0.16;
-    // Slightly darker towards the bottom, like light passing through thick glass.
     float depth = texCoord0.y * 0.10;
-    // Thin bright rim just inside the edge, stronger at the top.
     float rim = (1.0 - smoothstep(0.0, 1.6, -d)) * mix(0.42, 0.14, texCoord0.y);
     result.rgb = mix(result.rgb, vec3(1.0), clamp(sheen + rim, 0.0, 1.0));
     result.rgb *= 1.0 - depth;

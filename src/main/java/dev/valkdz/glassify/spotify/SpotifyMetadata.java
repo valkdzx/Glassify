@@ -11,19 +11,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Spotify's Windows media session only has the main artist. When logged in to the Spotify library, the playing track
- * is asked from the API once per track and all its artists are shown.
- */
 public final class SpotifyMetadata {
     private static final int CACHE_SIZE = 64;
-    /** Right after a track change "currently playing" can still be the previous track: asked again a few times. */
     private static final long RETRY_MS = 1500;
     private static final int ATTEMPTS = 4;
-    /** A failed request (network, server) is tried again after this instead of counting as an attempt. */
     private static final long FAILURE_RETRY_MS = 30_000;
 
-    /** All artists per "title|artist|length"; an absent key means not found yet. */
     private static final Map<String, String> FOUND = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
@@ -37,10 +30,6 @@ public final class SpotifyMetadata {
     private SpotifyMetadata() {
     }
 
-    /**
-     * The source can be "spotify", "any" or an app id like "spotify.exe"; another app (Yandex Music, a browser)
-     * never plays a Spotify track.
-     */
     public static boolean spotifySource() {
         String source = GlassifyConfig.get().sourceApp;
         return source == null || source.isEmpty() || source.toLowerCase(Locale.ROOT).contains("spotify");
@@ -50,7 +39,6 @@ public final class SpotifyMetadata {
         return state.title() + "|" + state.artist() + "|" + Math.round(state.durationMs() / 1000.0);
     }
 
-    /** The state with all of the track's artists once Spotify told them; until then as it was. */
     public static MediaState enrich(MediaState state) {
         if (state == null || state.title() == null || state.artist() == null || !spotifySource()
                 || !SpotifyLibrary.get().isLoggedIn()) {
@@ -86,7 +74,6 @@ public final class SpotifyMetadata {
                     TRIED.remove(key);
                     RETRY_AT.remove(key);
                 } else {
-                    // Still the previous track (or another app's): ask again in a moment.
                     RETRY_AT.put(key, System.currentTimeMillis() + RETRY_MS);
                 }
             } finally {

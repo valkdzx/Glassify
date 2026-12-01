@@ -8,13 +8,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/**
- * "1:33 ━━━━●──── -2:10" timeline with a draggable knob. While the knob is held only the preview moves;
- * the player seeks once the mouse is released. Feed it mouse events from the owning screen or widget.
- */
 public final class Timeline {
     private static final int TRACK_COLOR = 0x40FFFFFF;
-    /** Thickness of the bar, and its centre below the row's top. */
     public static final float BAR_THICKNESS = 4;
     public static final float BAR_CENTER = 4;
 
@@ -24,20 +19,14 @@ public final class Timeline {
     private int barRight;
     private int y;
     private boolean dragging;
-    /** Colour of the played part (the island can tint it). */
     private int fillColor = 0xFFFFFFFF;
     private double dragFraction;
 
-    /** Draws the row with its top at {@code y}, spanning {@code x .. x + width}. */
     public void draw(GuiGraphicsExtractor graphics, Font font, MediaState state, int x, int y, int width,
                      int mouseX, int mouseY, float alpha) {
         draw(graphics, font, state, x, y, width, mouseX, mouseY, alpha, true);
     }
 
-    /**
-     * As {@link #draw}, optionally without the bar: the island draws it itself, morphing from its compact progress
-     * bar (see {@link #barSpan}, {@link #shownFraction} and {@link #hoverAmount}). Input works the same either way.
-     */
     public void draw(GuiGraphicsExtractor graphics, Font font, MediaState state, int x, int y, int width,
                      int mouseX, int mouseY, float alpha, boolean withBar) {
         this.y = y;
@@ -67,21 +56,15 @@ public final class Timeline {
         graphics.text(font, remaining, x + width - font.width(remaining), y, textColor, false);
     }
 
-    /**
-     * Track, fill and knob in physical pixels, so the fill moves smoothly instead of in GUI-pixel steps.
-     * The knob only exists while hovered (or dragged): it grows in from nothing with {@code hover}.
-     */
     static void drawBar(GuiGraphicsExtractor graphics, float left, float right, float centerY, float fraction,
                         float hover, float alpha) {
         drawBar(graphics, left, right, centerY, fraction, hover, alpha, BAR_THICKNESS, 0xFFFFFFFF);
     }
 
-    /** Sets the colour of the played part, for the following draws. */
     public void fillColor(int color) {
         fillColor = color;
     }
 
-    /** The bar with any thickness (in the current pose's units): the island morphs it from its thin compact bar. */
     public static void drawBar(GuiGraphicsExtractor graphics, float left, float right, float centerY, float fraction,
                                float hover, float alpha, float barThickness, int fillColor) {
         float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
@@ -103,13 +86,11 @@ public final class Timeline {
         graphics.pose().popMatrix();
     }
 
-    /** Where the bar of a row at {@code x .. x + width} runs: {left, right}, as {@link #draw} lays it out. */
     public static float[] barSpan(Font font, MediaState state, int x, int width) {
         int slot = timeSlotWidth(font, state.durationMs());
         return new float[]{x + slot + 6, x + width - slot - font.width("-") - 6};
     }
 
-    /** The played fraction the bar shows: the knob's preview while dragging. */
     public float shownFraction(MediaState state) {
         long duration = state.durationMs();
         if (duration <= 0) {
@@ -119,7 +100,6 @@ public final class Timeline {
         return Math.clamp((float) shown / duration, 0, 1);
     }
 
-    /** How far the knob has grown in (0..1), from the last {@link #draw}. */
     public float hoverAmount() {
         return hover.value();
     }
@@ -128,7 +108,6 @@ public final class Timeline {
         return mouseX >= barLeft - 4 && mouseX < barRight + 4 && mouseY >= y - 4 && mouseY < y + 12;
     }
 
-    /** @return true when the press started a drag on the bar. */
     public boolean mousePressed(double mouseX, double mouseY) {
         MediaState state = service.state();
         if (state == null || !state.canSeek() || state.durationMs() <= 0 || !contains(mouseX, mouseY)) {
@@ -147,7 +126,6 @@ public final class Timeline {
         return true;
     }
 
-    /** Ends a drag and seeks to where the knob was let go. */
     public boolean isDragging() {
         return dragging;
     }
@@ -168,7 +146,6 @@ public final class Timeline {
         return Math.clamp((mouseX - barLeft) / Math.max(1, barRight - barLeft), 0.0, 1.0);
     }
 
-    /** Width of the longest time for this duration, every digit taken as the widest one. */
     private static int timeSlotWidth(Font font, long durationMs) {
         String widest = "0";
         for (char digit = '1'; digit <= '9'; digit++) {

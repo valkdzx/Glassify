@@ -40,7 +40,6 @@ public class JadeClientProxyMixin {
             float bottom = island[3];
             Object bossBars = cir.getReturnValue();
             if (bossBars != null) {
-                // One area covering both, so the tooltip ends up below whichever reaches lower.
                 left = Math.min(left, (float) glassify$getters[0].invoke(bossBars));
                 top = Math.min(top, (float) glassify$getters[1].invoke(bossBars));
                 right = Math.max(right, (float) glassify$getters[2].invoke(bossBars));

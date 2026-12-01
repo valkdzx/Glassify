@@ -15,12 +15,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Captures what one Linux app plays for the island's equalizer. With PulseAudio's tools (also served by PipeWire)
- * {@code pactl} finds the app's playback stream and {@code parec --monitor-stream} records just that stream;
- * without them PipeWire's own {@code pw-dump} and {@code pw-record --target} do the same. Without a matching stream
- * {@link #isWorking()} turns false and the island animates without a spectrum; the bridge tries again later.
- */
 public final class LinuxSpectrumCapture {
     private static final int SAMPLE_RATE = 44100;
     private static final long ANALYZE_INTERVAL_NS = TimeUnit.MILLISECONDS.toNanos(16);
@@ -34,7 +28,6 @@ public final class LinuxSpectrumCapture {
     private volatile boolean running = true;
     private volatile boolean failed;
 
-    /** @param app the MPRIS name of the player ("spotify", "firefox"), matched against the stream's properties */
     public LinuxSpectrumCapture(String app) {
         this.app = app.toLowerCase(Locale.ROOT);
         thread = new Thread(this::run, "Glassify-Spectrum");
@@ -90,10 +83,6 @@ public final class LinuxSpectrumCapture {
         }
     }
 
-    /**
-     * The capture command for the app's stream: parec (pulseaudio-utils) when it is installed, otherwise PipeWire's
-     * own pw-record, which every PipeWire system has. Null when the app has no playback stream right now.
-     */
     private List<String> pulseCommand() throws IOException {
         if (has("parec") && has("pactl")) {
             Integer stream = findStream(app);
@@ -108,7 +97,6 @@ public final class LinuxSpectrumCapture {
         throw new IOException("neither parec nor pw-record is installed");
     }
 
-    /** Whether a program is on the PATH. */
     private static boolean has(String program) {
         String path = System.getenv("PATH");
         if (path == null) {
@@ -122,10 +110,6 @@ public final class LinuxSpectrumCapture {
         return false;
     }
 
-    /**
-     * The sample data of a capture: parec writes raw floats, pw-record may write a WAV header first (depending on
-     * its version), which is skipped. Package-private for tests.
-     */
     static InputStream pcm(InputStream input) throws IOException {
         java.io.PushbackInputStream in = new java.io.PushbackInputStream(input, 4);
         byte[] head = in.readNBytes(4);
@@ -162,7 +146,6 @@ public final class LinuxSpectrumCapture {
         }
     }
 
-    /** The index of the app's playback stream ("sink input"), from {@code pactl -f json list sink-inputs}. */
     static Integer findStream(String app) throws IOException {
         Process pactl = new ProcessBuilder("pactl", "-f", "json", "list", "sink-inputs")
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
@@ -172,7 +155,6 @@ public final class LinuxSpectrumCapture {
         }
         Integer stream = matchStream(json, app);
         if (stream == null) {
-            // Retried every few seconds: only log when what pactl sees changes.
             String seen = describeStreams(json);
             if (!seen.equals(lastLogged)) {
                 lastLogged = seen;
@@ -182,7 +164,6 @@ public final class LinuxSpectrumCapture {
         return stream;
     }
 
-    /** "index: name (binary)" of every stream, for the log. */
     private static String describeStreams(String json) {
         try {
             List<String> streams = new ArrayList<>();
@@ -201,7 +182,6 @@ public final class LinuxSpectrumCapture {
         return props.has(key) ? props.get(key).getAsString() : "?";
     }
 
-    /** The serial of the app's playback node, from {@code pw-dump}. */
     static String findNode(String app) throws IOException {
         Process dump = new ProcessBuilder("pw-dump").redirectError(ProcessBuilder.Redirect.DISCARD).start();
         String json;
@@ -211,7 +191,6 @@ public final class LinuxSpectrumCapture {
         return matchNode(json, app);
     }
 
-    /** Package-private for tests. */
     static String matchNode(String json, String app) {
         JsonElement parsed;
         try {
@@ -239,7 +218,6 @@ public final class LinuxSpectrumCapture {
         return null;
     }
 
-    /** Package-private for tests. */
     static Integer matchStream(String json, String app) {
         JsonElement parsed;
         try {

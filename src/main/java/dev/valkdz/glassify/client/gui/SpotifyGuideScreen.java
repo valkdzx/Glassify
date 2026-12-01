@@ -13,16 +13,11 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
-/**
- * Step-by-step in-game guide for connecting the user's own Spotify app: open the dashboard, fill in the form with the
- * Redirect URI (copied from here), add yourself as a user, paste the Client ID (saved on the way), then log in.
- */
 public final class SpotifyGuideScreen extends ScaledScreen {
     private static final String DASHBOARD_URL = "https://developer.spotify.com/dashboard";
     private static final int PANEL_WIDTH = 340;
     private static final int PANEL_HEIGHT = 250;
     private static final int PADDING = 16;
-    /** Welcome, dashboard, form, users, Client ID, done. */
     private static final int PAGES = 6;
     private static final int PAGE_CLIENT_ID = 4;
 
@@ -32,15 +27,12 @@ public final class SpotifyGuideScreen extends ScaledScreen {
     private int page;
     private int left;
     private int top;
-    /** Bottom of the step's text, where its buttons go. */
     private int actionsY;
     private EditBox clientId;
     private String idValue;
     private GlassTextButton nextButton;
     private final ScreenAnimation animation = new ScreenAnimation();
-    /** The step's own widgets and text slide in from the side the user is going to. */
     private final WidgetAppear appear = new WidgetAppear();
-    /** The bright page dot glides to the current step. */
     private float dot = Float.NaN;
     private long dotFrame;
 
@@ -67,7 +59,6 @@ public final class SpotifyGuideScreen extends ScaledScreen {
         appear.start(top + 32, 0);
     }
 
-    /** Goes to another step, sliding its content in from that side. */
     private void goTo(int newPage) {
         int direction = Integer.signum(newPage - page);
         page = newPage;
@@ -144,14 +135,12 @@ public final class SpotifyGuideScreen extends ScaledScreen {
         goTo(page + 1);
     }
 
-    /** On the Client ID step, Next waits for something that looks like one. */
     private void updateNext() {
         if (nextButton != null) {
             nextButton.active = page != PAGE_CLIENT_ID || looksLikeClientId(idValue);
         }
     }
 
-    /** Spotify Client IDs are 32 hex characters. */
     private static boolean looksLikeClientId(String value) {
         return value != null && value.strip().matches("[0-9a-fA-F]{32}");
     }
@@ -201,7 +190,6 @@ public final class SpotifyGuideScreen extends ScaledScreen {
         animation.end(graphics);
     }
 
-    /** Text of the step, appearing with its row. */
     private void stepText(GuiGraphicsExtractor graphics, Component text, int centerX, int y, int color, float alpha) {
         float a = alpha * appear.alpha(y);
         if (a > 0.02f) {
@@ -238,7 +226,6 @@ public final class SpotifyGuideScreen extends ScaledScreen {
         }
 
         if (page == 2) {
-            // The address to paste into "Redirect URIs", right above its copy button.
             stepText(graphics, Component.literal(SpotifyAuth.redirectUri()), centerX, actionsY, 0xFFB8F5C8, alpha);
         } else if (page == PAGE_CLIENT_ID && clientId != null) {
             if (idValue.isEmpty() && !clientId.isFocused()) {
@@ -251,7 +238,6 @@ public final class SpotifyGuideScreen extends ScaledScreen {
             }
         }
 
-        // One dot per step; the bright one glides to the current step and stretches while moving.
         int dotsY = top + PANEL_HEIGHT - 22;
         int dotsLeft = centerX - (PAGES * 10 - 4) / 2;
         long now = System.nanoTime();

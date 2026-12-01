@@ -7,10 +7,6 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 
 import java.util.List;
 
-/**
- * The open / close animation shared by Glassify's screens: open with a small springy zoom and a fade in,
- * close with a quick shrink and fade out, then run the close action.
- */
 public final class ScreenAnimation {
     private static final long OPEN_MS = 420;
     private static final long CLOSE_MS = 160;
@@ -21,14 +17,12 @@ public final class ScreenAnimation {
     private float alpha;
     private float scale = 1;
 
-    /** Call from Screen.added(). */
     public void start() {
         openedAt = System.currentTimeMillis();
         closingAt = -1;
         onClosed = null;
     }
 
-    /** Starts the close animation; {@code action} runs once it has finished. Repeated calls are ignored. */
     public void close(Runnable action) {
         if (closingAt < 0) {
             closingAt = System.currentTimeMillis();
@@ -36,7 +30,6 @@ public final class ScreenAnimation {
         }
     }
 
-    /** Advances the animation, fades the widgets with it and runs the close action when done. Call once per frame. */
     public void update(List<? extends GuiEventListener> children) {
         long now = System.currentTimeMillis();
         if (closingAt >= 0) {
@@ -65,7 +58,6 @@ public final class ScreenAnimation {
         return alpha;
     }
 
-    /** Scales what's drawn until {@link #end} around the given centre. */
     public void begin(GuiGraphicsExtractor graphics, float centerX, float centerY) {
         graphics.pose().pushMatrix();
         graphics.pose().translate(centerX, centerY);

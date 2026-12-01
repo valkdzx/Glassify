@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** Finding a player's playback stream in pactl's JSON. */
 class PulseStreamTest {
     private static final String STREAMS = """
             [

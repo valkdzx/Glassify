@@ -12,9 +12,6 @@ import net.minecraft.network.chat.Component;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
-/**
- * A row of round colour presets: hovering one grows it, the picked one wears a white ring that glides between them.
- */
 public final class ColorSwatches extends AbstractWidget {
     private static final int SWATCH = 14;
 
@@ -51,7 +48,6 @@ public final class ColorSwatches extends AbstractWidget {
         return -1;
     }
 
-    /** The preset matching the current colour, or -1. */
     private int selectedIndex() {
         int color = selected.getAsInt() & 0xFFFFFF;
         for (int i = 0; i < colors.length; i++) {

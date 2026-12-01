@@ -10,17 +10,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * The next few tracks for the player's "Up next" list: from Spotify's queue, or from the Yandex Music app over its
- * debug port. Fetched when the track changes and every few seconds while the player is open.
- */
 public final class UpNext {
-    public static final int SHOWN = 3;
+    public static final int SHOWN = 7;
     private static final long REFRESH_MS = 10_000;
-    /**
-     * Right after a track change the players are briefly out of step (the session reports the new track before the
-     * app's page does), so the queue is asked again every second for a few seconds, keeping the old list meanwhile.
-     */
     private static final long SETTLE_MS = 4000;
     private static final long SETTLE_REFRESH_MS = 1000;
     private long changedAt;
@@ -30,7 +22,6 @@ public final class UpNext {
     private long fetchedAt;
     private boolean loading;
 
-    /** The upcoming tracks (at most {@link #SHOWN}), refreshing them when due. Call every frame. */
     public List<LibraryProvider.Track> tracks(MediaState state) {
         String current = state != null ? state.key() : null;
         long now = System.currentTimeMillis();

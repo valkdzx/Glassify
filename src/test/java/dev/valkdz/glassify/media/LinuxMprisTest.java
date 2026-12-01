@@ -11,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Reading MPRIS player properties (as returned by Properties.GetAll) into a MediaState. */
 class LinuxMprisTest {
     @Test
     void appNamesDropTheInstance() {
