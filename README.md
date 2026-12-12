@@ -14,13 +14,13 @@
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square)](https://github.com/valkdzx/Glassify)
 [![Also for](https://img.shields.io/badge/Also%20for-1.21.11%20%7C%2026.1.2%20%7C%2026.3-555?style=flat-square)](https://github.com/valkdzx/Glassify/tree/master/versions)
 
-[Features](#-features) •
-[Platform support](#-platform-support) •
-[Installation](#-installation) •
-[Building](#-building) •
-[Configuration](#%EF%B8%8F-configuration) •
-[How it works](#-how-it-works) •
-[License](#-license)
+[Features](#features) •
+[Platform support](#platform-support) •
+[Installation](#installation) •
+[Building](#building) •
+[Configuration](#configuration) •
+[How it works](#how-it-works) •
+[License](#license)
 
 </div>
 
@@ -31,22 +31,22 @@ system's media player is playing (Spotify, Yandex Music, Apple Music, a browser 
 and shows the track, cover, lyrics and a live audio visualizer without you ever alt-tabbing out of the game.
 Hover it to expand, open the full player, or browse your Spotify library right in Minecraft.
 
-## ✨ Features
+## Features
 
-- 🏝️ **Dynamic Island HUD**: a compact pill that expands on hover, drops in from the screen edge and can be placed anywhere.
-- 🪟 **Liquid glass**: real refraction, blur, dispersion, rim light and shadow, all tunable.
-- 🎵 **Now playing from your OS**: no accounts needed to see and control what's playing.
-- ⏯️ **Full controls**: play/pause, next, previous, seek, shuffle, repeat and per-app volume, with key bindings for each.
-- 🖼️ **Album covers**, with the accent colour taken from the artwork.
-- 📜 **Synced lyrics** from [LRCLIB](https://lrclib.net), in the island and in a dedicated lyrics panel.
-- 📊 **Audio visualizer**: a 16-band spectrum of the player's own sound, never Minecraft's.
-- 📚 **Spotify library**: liked songs, playlists, albums, search, the like button and "Up next", using your own Spotify app.
-- 🎧 **Yandex Music**: shuffle, repeat and next through Ynison, the app's own remote protocol.
-- 🔔 **Now-playing toasts** on track change, and a mini player in the pause menu.
-- 🧩 **Plays nice**: moves the boss bars and Jade's tooltip out of the island's way, with a ModMenu settings entry.
-- 🌍 **Localized** in English and Russian.
+- **Dynamic Island HUD**: a compact pill that expands on hover, drops in from the screen edge and can be placed anywhere.
+- **Liquid glass**: real refraction, blur, dispersion, rim light and shadow, all tunable.
+- **Now playing from your OS**: no accounts needed to see and control what's playing.
+- **Full controls**: play/pause, next, previous, seek, shuffle, repeat and per-app volume, with key bindings for each.
+- **Album covers**, with the accent colour taken from the artwork.
+- **Synced lyrics** from [LRCLIB](https://lrclib.net), in the island and in a dedicated lyrics panel.
+- **Audio visualizer**: a 16-band spectrum of the player's own sound, never Minecraft's.
+- **Spotify library**: liked songs, playlists, albums, search, the like button and "Up next", using your own Spotify app.
+- **Yandex Music**: shuffle, repeat and next through Ynison, the app's own remote protocol.
+- **Now-playing toasts** on track change, and a mini player in the pause menu.
+- **Plays nice**: moves the boss bars and Jade's tooltip out of the island's way, with a ModMenu settings entry.
+- **Localized** in English and Russian.
 
-## 🖥️ Platform support
+## Platform support
 
 | Feature                        | Windows | macOS | Linux |
 | :----------------------------- | :-----: | :---: | :---: |
@@ -59,7 +59,7 @@ Hover it to expand, open the full player, or browse your Spotify library right i
 
 Tested on Windows, macOS Tahoe 26 and Ubuntu/Debian.
 
-## 📦 Installation
+## Installation
 
 **Modrinth:** coming soon.
 
@@ -76,7 +76,7 @@ Press **M** in game to show or hide the island. Every other key is in *Controls 
 > Playback controls work out of the box. The Spotify library and the like button need your own free Spotify app:
 > follow [docs/SPOTIFY_SETUP.md](docs/SPOTIFY_SETUP.md) or the step-by-step guide inside the game.
 
-## 🔨 Building
+## Building
 
 Requires JDK 25 (JDK 21 is enough for the 1.21.11 port).
 
@@ -94,7 +94,7 @@ sources with the renames in `versions/<version>/replacements.txt`, and every jar
 ./gradlew runClient                 # dev client with class hot swap
 ```
 
-## ⚙️ Configuration
+## Configuration
 
 Open the settings from ModMenu or from the player screen (`/glassify` opens the player). A few highlights:
 
@@ -109,7 +109,7 @@ Open the settings from ModMenu or from the player screen (`/glassify` opens the 
 | `nowPlayingToast`, `toastOnTrackChange` | Pop-ups when a track starts. |
 | `animationSpeed`, `guiSize` | Overall animation speed and UI size. |
 
-## 🔬 How it works
+## How it works
 
 - **Windows**: talks to the System Media Transport Controls through raw WinRT vtable calls over JNA, with no native
   helper or extra library. The visualizer uses WASAPI **process loopback**, so it hears only the player.
@@ -120,19 +120,19 @@ Open the settings from ModMenu or from the player screen (`/glassify` opens the 
   from Ynison.
 - **Rendering**: the island is a custom core shader drawing liquid glass over a blurred copy of the frame.
 
-## 🙏 Credits
+## Credits
 
 - [Inter](https://github.com/rsms/inter) by The Inter Project Authors, under the SIL Open Font License 1.1
   ([license](src/main/resources/assets/glassify/font/inter_license.txt)).
 - [LRCLIB](https://lrclib.net) for synced lyrics.
 - [dbus-java](https://github.com/hypfvieh/dbus-java) for MPRIS on Linux.
 
-## 📄 License
+## License
 
 Glassify is released under the [MIT License](LICENSE).
 
 <div align="center">
 
-Made with 🎧 by [valkdz](https://github.com/valkdzx)
+Made by [valkdz](https://github.com/valkdzx)
 
 </div>
