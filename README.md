@@ -82,7 +82,7 @@ Requires JDK 25 (JDK 21 is enough for the 1.21.11 port).
 
 ```bash
 git clone https://github.com/valkdzx/Glassify.git
-cd glassify
+cd Glassify
 ./gradlew build
 ```
 
