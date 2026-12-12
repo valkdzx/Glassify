@@ -79,6 +79,13 @@ processResources {
     }
 }
 
+// Ships the license inside every ported jar too, as the root build does.
+tasks.named("jar") {
+    from(mainProject.file("LICENSE")) {
+        rename { "${it}_${mainProject.archives_base_name}" }
+    }
+}
+
 // Obfuscated versions produce their final jar with remapJar, unobfuscated ones with jar.
 def finalJar = tasks.findByName("remapJar") ?: tasks.getByName("jar")
 finalJar.doLast {
