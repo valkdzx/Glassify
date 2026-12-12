@@ -6,13 +6,13 @@
 
 **A liquid-glass Dynamic Island for Minecraft that shows and controls the music you're already playing.**
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.2-62B47A?style=for-the-badge&logo=minecraft&logoColor=white)](https://github.com/valkdzx/glassify)
-[![Fabric](https://img.shields.io/badge/Loader-Fabric-DBD0B4?style=for-the-badge)](https://github.com/valkdzx/glassify)
-[![Java](https://img.shields.io/badge/Java-25-E76F00?style=for-the-badge&logo=openjdk&logoColor=white)](https://github.com/valkdzx/glassify)
-[![License: MIT](https://img.shields.io/badge/License-MIT-3DA639?style=for-the-badge)](https://github.com/valkdzx/glassify/blob/master/LICENSE)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.2-62B47A?style=for-the-badge&logo=minecraft&logoColor=white)](https://github.com/valkdzx/Glassify)
+[![Fabric](https://img.shields.io/badge/Loader-Fabric-DBD0B4?style=for-the-badge)](https://github.com/valkdzx/Glassify)
+[![Java](https://img.shields.io/badge/Java-25-E76F00?style=for-the-badge&logo=openjdk&logoColor=white)](https://github.com/valkdzx/Glassify)
+[![License: MIT](https://img.shields.io/badge/License-MIT-3DA639?style=for-the-badge)](https://github.com/valkdzx/Glassify/blob/master/LICENSE)
 
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square)](https://github.com/valkdzx/glassify)
-[![Also for](https://img.shields.io/badge/Also%20for-1.21.11%20%7C%2026.1.2%20%7C%2026.3-555?style=flat-square)](https://github.com/valkdzx/glassify/tree/master/versions)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square)](https://github.com/valkdzx/Glassify)
+[![Also for](https://img.shields.io/badge/Also%20for-1.21.11%20%7C%2026.1.2%20%7C%2026.3-555?style=flat-square)](https://github.com/valkdzx/Glassify/tree/master/versions)
 
 [Features](#-features) •
 [Platform support](#-platform-support) •
@@ -81,7 +81,7 @@ Press **M** in game to show or hide the island. Every other key is in *Controls 
 Requires JDK 25 (JDK 21 is enough for the 1.21.11 port).
 
 ```bash
-git clone https://github.com/valkdzx/glassify.git
+git clone https://github.com/valkdzx/Glassify.git
 cd glassify
 ./gradlew build
 ```
