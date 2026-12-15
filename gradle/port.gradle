@@ -85,15 +85,3 @@ finalJar.doLast {
         into mainProject.layout.buildDirectory.dir("libs")
     }
 }
-
-loom {
-    runs {
-        client {
-            vmArg "-Djdk.attach.allowAttachSelf=true"
-            vmArg "-XX:+EnableDynamicAgentLoading"
-            property "glassify.dev", "true"
-            property "glassify.dev.classes", layout.buildDirectory.dir("classes/java/main").get().asFile.absolutePath
-            property "glassify.dev.resources", layout.buildDirectory.dir("resources/main").get().asFile.absolutePath
-        }
-    }
-}

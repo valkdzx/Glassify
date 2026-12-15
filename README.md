@@ -74,7 +74,7 @@ Press **M** in game to show or hide the island. Every other key is in *Controls 
 
 > [!TIP]
 > Playback controls work out of the box. The Spotify library and the like button need your own free Spotify app:
-> follow [docs/SPOTIFY_SETUP.md](docs/SPOTIFY_SETUP.md) or the step-by-step guide inside the game.
+> follow the step-by-step guide inside the game (**Set up Spotify** in the library, or **Spotify app…** in the settings).
 
 ## Building
 
@@ -91,7 +91,7 @@ sources with the renames in `versions/<version>/replacements.txt`, and every jar
 
 ```bash
 ./gradlew :versions:26.3:build      # one port only
-./gradlew runClient                 # dev client with class hot swap
+./gradlew runClient                 # dev client
 ```
 
 ## Configuration

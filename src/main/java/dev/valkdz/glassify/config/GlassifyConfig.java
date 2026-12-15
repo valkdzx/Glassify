@@ -58,7 +58,6 @@ public final class GlassifyConfig {
     public float islandScale = 1f;
     public float guiSize = 1f;
     public float animationSpeed = 1f;
-    public boolean showcase = false;
     public int configVersion;
 
     public static final int ISLAND_ALWAYS = 31;
@@ -129,7 +128,7 @@ public final class GlassifyConfig {
             int modifiers = field.getModifiers();
             String name = field.getName();
             if (java.lang.reflect.Modifier.isStatic(modifiers) || name.startsWith("spotify") || name.equals("sourceApp")
-                    || name.equals("libraryProvider") || name.equals("configVersion") || name.equals("showcase")) {
+                    || name.equals("libraryProvider") || name.equals("configVersion")) {
                 continue;
             }
             try {

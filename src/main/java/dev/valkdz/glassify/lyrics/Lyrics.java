@@ -1,6 +1,5 @@
 package dev.valkdz.glassify.lyrics;
 
-import dev.valkdz.glassify.showcase.Showcase;
 import dev.valkdz.glassify.Workers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -50,9 +49,6 @@ public final class Lyrics {
     public synchronized List<Line> lines(String title, String artist, long durationMs) {
         if (title == null) {
             return List.of();
-        }
-        if (Showcase.enabled()) {
-            return Showcase.lyrics(title, durationMs);
         }
         // The length is part of the key: right after a track change the session can report the new title with the
         // previous track's length, and a lookup matched on that length must not stick to the new track.

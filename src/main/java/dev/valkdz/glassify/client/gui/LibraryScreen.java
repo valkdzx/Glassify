@@ -1,8 +1,6 @@
 package dev.valkdz.glassify.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.valkdz.glassify.showcase.Showcase;
-import dev.valkdz.glassify.showcase.ShowcaseLibrary;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.client.util.GuiText;
@@ -176,10 +174,6 @@ public class LibraryScreen extends ScaledScreen {
         this.provider = configuredProvider();
     }
 
-    private LibraryProvider data() {
-        return Showcase.enabled() ? new ShowcaseLibrary(provider) : provider;
-    }
-
     private LibraryProvider configuredProvider() {
         return "yandex".equals(config.libraryProvider) ? YandexMusic.get() : SpotifyLibrary.get();
     }
@@ -273,7 +267,7 @@ public class LibraryScreen extends ScaledScreen {
                 Component.translatable("glassify.library.lyrics"), this::toggleLyrics));
         devicesButton = addRenderableWidget(new IconButton(lyricsX - CONTROL_GAP - CONTROL, barTop + (PLAYER_BAR - 6 - CONTROL) / 2,
                 CONTROL, Icon.DEVICES, Component.translatable("glassify.library.devices"), this::openDevicesPopup));
-        devicesButton.visible = data().hasDevices();
+        devicesButton.visible = provider.hasDevices();
         likeButton = addRenderableWidget(new IconButton(barTextRight() + 4, barTop + (PLAYER_BAR - 6 - 16) / 2, 16,
                 Icon.HEART_OUTLINE, Component.translatable("glassify.button.like"), LikeController.INSTANCE::toggle).popOnPress());
         updatePlayerBar();
@@ -282,7 +276,7 @@ public class LibraryScreen extends ScaledScreen {
     private void openDevicesPopup() {
         popupEntries = List.of();
         popupWidth = 140;
-        data().devices().whenComplete((result, failure) -> minecraft.execute(() -> {
+        provider.devices().whenComplete((result, failure) -> minecraft.execute(() -> {
             if (failure != null) {
                 showNotice(Component.translatable("glassify.library.error", rootMessage(failure)));
                 popupEntries = null;
@@ -292,7 +286,7 @@ public class LibraryScreen extends ScaledScreen {
             List<PopupEntry> entries = new java.util.ArrayList<>();
             for (LibraryProvider.Device device : result) {
                 entries.add(new PopupEntry(Component.literal(device.name() == null ? "?" : device.name()), device.active(),
-                        () -> data().transferPlayback(device).whenComplete((ignored, err) -> minecraft.execute(() -> {
+                        () -> provider.transferPlayback(device).whenComplete((ignored, err) -> minecraft.execute(() -> {
                             if (err != null) {
                                 showNotice(Component.translatable("glassify.library.error", rootMessage(err)));
                             }
@@ -348,7 +342,7 @@ public class LibraryScreen extends ScaledScreen {
         repeatButton.setHighlighted(repeat == MediaState.RepeatMode.TRACK || repeat == MediaState.RepeatMode.LIST);
         LikeController.INSTANCE.update(likeButton, state);
         lyricsButton.setHighlighted(view.kind() == Kind.LYRICS);
-        devicesButton.visible = data().hasDevices();
+        devicesButton.visible = provider.hasDevices();
         volumeSlider.active = has && state.hasVolume();
         if (has && state.hasVolume() && !volumeSlider.isDragging()) {
             volumeSlider.sync(state.volume() / 100.0);
@@ -462,7 +456,7 @@ public class LibraryScreen extends ScaledScreen {
 
     private void loadPlaylists() {
         libraryRefreshedAt = System.currentTimeMillis();
-        CompletableFuture<List<LibraryProvider.Album>> albumsFuture = data().savedAlbums();
+        CompletableFuture<List<LibraryProvider.Album>> albumsFuture = provider.savedAlbums();
         albumsFuture.whenComplete((result, failure) -> {
             if (failure != null) {
                 Glassify.LOGGER.warn("Could not load the saved albums", failure);
@@ -470,7 +464,7 @@ public class LibraryScreen extends ScaledScreen {
                 savedAlbums = result;
             }
         });
-        CompletableFuture<List<LibraryProvider.Playlist>> future = data().playlists();
+        CompletableFuture<List<LibraryProvider.Playlist>> future = provider.playlists();
         playlistsRequest = future;
         future.whenComplete((result, failure) -> {
             if (playlistsRequest != future) {
@@ -505,10 +499,10 @@ public class LibraryScreen extends ScaledScreen {
         viewRefreshedAt = now;
         View refreshed = view;
         CompletableFuture<List<LibraryProvider.Track>> future = switch (refreshed.kind()) {
-            case LIKED -> data().likedTracks();
-            case QUEUE -> data().queue();
-            case PLAYLIST -> data().playlistTracks(refreshed.playlist());
-            case ALBUM -> data().albumTracks(refreshed.album());
+            case LIKED -> provider.likedTracks();
+            case QUEUE -> provider.queue();
+            case PLAYLIST -> provider.playlistTracks(refreshed.playlist());
+            case ALBUM -> provider.albumTracks(refreshed.album());
             default -> null;
         };
         if (future == null) {
@@ -536,8 +530,8 @@ public class LibraryScreen extends ScaledScreen {
                     request = CompletableFuture.completedFuture(null);
                     return;
                 }
-                CompletableFuture<List<LibraryProvider.Track>> found = data().search(text);
-                CompletableFuture<List<LibraryProvider.Album>> foundAlbums = data().searchAlbums(text)
+                CompletableFuture<List<LibraryProvider.Track>> found = provider.search(text);
+                CompletableFuture<List<LibraryProvider.Album>> foundAlbums = provider.searchAlbums(text)
                         .exceptionally(failure -> List.of());
                 CompletableFuture<Void> both = found.thenAcceptBoth(foundAlbums, (t, a) -> {
                 });
@@ -557,10 +551,10 @@ public class LibraryScreen extends ScaledScreen {
                     }
                 });
             }
-            case QUEUE -> track(data().queue());
-            case PLAYLIST -> track(data().playlistTracks(view.playlist()));
+            case QUEUE -> track(provider.queue());
+            case PLAYLIST -> track(provider.playlistTracks(view.playlist()));
             case ARTIST -> {
-                CompletableFuture<LibraryProvider.ArtistPage> future = data().artistPage(view.artist());
+                CompletableFuture<LibraryProvider.ArtistPage> future = provider.artistPage(view.artist());
                 request = future;
                 loading = true;
                 artistPage = null;
@@ -579,8 +573,8 @@ public class LibraryScreen extends ScaledScreen {
                     }
                 });
             }
-            case ALBUM -> track(data().albumTracks(view.album()));
-            case LIKED -> track(data().likedTracks());
+            case ALBUM -> track(provider.albumTracks(view.album()));
+            case LIKED -> track(provider.likedTracks());
             case LYRICS -> {
                 tracks = List.of();
                 albums = List.of();
@@ -741,7 +735,7 @@ public class LibraryScreen extends ScaledScreen {
         if (tracks.isEmpty() && albums.isEmpty()) {
             Component empty = Component.translatable(view.kind() == Kind.SEARCH ? "glassify.library.search_empty"
                     : "glassify.library.empty");
-            if (view.kind() == Kind.LIKED && data() == YandexMusic.get() && YandexMusic.get().login() != null) {
+            if (view.kind() == Kind.LIKED && provider == YandexMusic.get() && YandexMusic.get().login() != null) {
                 empty = Component.translatable("glassify.library.empty_yandex", YandexMusic.get().login());
             }
             centered(graphics, empty, a | 0xDCDCE0);

@@ -1,7 +1,5 @@
 package dev.valkdz.glassify.client;
 
-import net.minecraft.network.chat.Component;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -63,18 +61,8 @@ public class MainClient implements ClientModInitializer {
         return new MiniPlayerWidget(centredX, Math.max(PAUSE_GAP, y), true);
     }
 
-    private static int showcase(FabricClientCommandSource source, boolean on) {
-        GlassifyConfig config = GlassifyConfig.get();
-        config.showcase = on;
-        config.save();
-        source.sendFeedback(Component.translatable(on ? "glassify.showcase.on" : "glassify.showcase.off"));
-        return 1;
-    }
-
     @Override
     public void onInitializeClient() {
-        // TEMPORARY: applies `gradlew classes` to the running dev client (does nothing outside runClient).
-        dev.valkdz.glassify.dev.HotSwap.start();
         MediaService.init();
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             MediaService.get().shutdown();
@@ -87,9 +75,7 @@ public class MainClient implements ClientModInitializer {
                     // Chat closes itself after running the command, so open the screen on the next tick.
                     client.schedule(() -> client.gui.setScreen(new PlayerScreen()));
                     return 1;
-                }).then(ClientCommands.literal("showcase")
-                        .then(ClientCommands.literal("on").executes(command -> showcase(command.getSource(), true)))
-                        .then(ClientCommands.literal("off").executes(command -> showcase(command.getSource(), false))))));
+                })));
 
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && GlassifyConfig.get().pauseMiniPlayer) {

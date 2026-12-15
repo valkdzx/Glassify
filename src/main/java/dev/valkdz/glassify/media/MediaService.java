@@ -4,7 +4,6 @@ import dev.valkdz.glassify.spotify.SpotifyMetadata;
 import dev.valkdz.glassify.yandex.YandexMetadata;
 import dev.valkdz.glassify.yandex.YandexCdp;
 import dev.valkdz.glassify.yandex.YnisonRemote;
-import dev.valkdz.glassify.showcase.Showcase;
 import java.util.List;
 import dev.valkdz.glassify.Workers;
 import dev.valkdz.glassify.Glassify;
@@ -84,7 +83,7 @@ public final class MediaService {
     }
 
     public MediaState state() {
-        return Showcase.state(YandexCdp.get().apply(YnisonRemote.get().apply(SpotifyMetadata.enrich(YandexMetadata.enrich(rawState())))));
+        return YandexCdp.get().apply(YnisonRemote.get().apply(SpotifyMetadata.enrich(YandexMetadata.enrich(rawState()))));
     }
 
     private MediaState rawState() {
@@ -102,16 +101,7 @@ public final class MediaService {
         return current;
     }
 
-    private Thumbnail showcaseCover;
-
     public Thumbnail thumbnail() {
-        if (state != null && Showcase.enabled()) {
-            // One instance: the cover cache compares thumbnails by identity.
-            if (showcaseCover == null) {
-                showcaseCover = new Thumbnail("showcase", Showcase.whitePng());
-            }
-            return showcaseCover;
-        }
         MediaState current = state;
         if (current == null) {
             return null;
