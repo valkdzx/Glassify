@@ -115,6 +115,7 @@ Open the settings from ModMenu or from the player screen (`/glassify` opens the 
 | `equalizerColorMode` | Visualizer colour: `cover` (from the artwork), `white`, or `custom`. |
 | `nowPlayingToast`, `toastOnTrackChange` | Pop-ups when a track starts. |
 | `animationSpeed`, `guiSize` | Overall animation speed and UI size. |
+| `updateChecks` | Ask Modrinth once per launch whether a newer version is out. |
 
 ## How it works
 

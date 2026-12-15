@@ -10,6 +10,7 @@ import dev.valkdz.glassify.client.util.UiFont;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.media.AppNames;
 import dev.valkdz.glassify.media.MediaService;
+import dev.valkdz.glassify.update.UpdateChecker;
 import dev.valkdz.glassify.yandex.YandexCdp;
 import dev.valkdz.glassify.yandex.YandexMusic;
 import net.minecraft.client.gui.Font;
@@ -18,6 +19,7 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -363,6 +365,19 @@ public class SettingsScreen extends ScaledScreen {
         slider(x, y + 28 + ROW, w, "glassify.settings.gui_size", (config.guiSize - 0.5) / 1.0,
                 v -> Math.round((0.5 + v) * 20) * 5 + "%", v -> config.guiSize = Math.round((0.5f + (float) v) * 20) / 20f,
                 true);
+        int updates = y + 28 + 2 * ROW + 6;
+        toggle(x, updates, half, "glassify.settings.update_checks", () -> config.updateChecks, v -> {
+            config.updateChecks = v;
+            if (v) {
+                UpdateChecker.start();
+            }
+            rebuildWidgets();
+        });
+        UpdateChecker.Update update = UpdateChecker.available();
+        String url = update != null ? update.url() : "https://modrinth.com/mod/" + UpdateChecker.PROJECT_ID;
+        addRenderableWidget(new GlassTextButton(right, updates, half, 20, update != null
+                ? Component.translatable("glassify.settings.update_to", update.version())
+                : Component.translatable("glassify.settings.modrinth"), button -> Util.getPlatform().openUri(url)));
     }
 
     private Component yandexLabel() {

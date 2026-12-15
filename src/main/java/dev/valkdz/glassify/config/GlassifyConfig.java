@@ -58,6 +58,7 @@ public final class GlassifyConfig {
     public float islandScale = 1f;
     public float guiSize = 1f;
     public float animationSpeed = 1f;
+    public boolean updateChecks = true;
     public int configVersion;
 
     public static final int ISLAND_ALWAYS = 31;

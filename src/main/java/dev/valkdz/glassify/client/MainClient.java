@@ -15,6 +15,7 @@ import dev.valkdz.glassify.client.hud.IslandControl;
 import dev.valkdz.glassify.client.hud.NowPlayingToast;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.config.GlassifyConfig;
+import dev.valkdz.glassify.update.UpdateChecker;
 import dev.valkdz.glassify.media.MediaService;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -69,6 +70,7 @@ public class MainClient implements ClientModInitializer {
             Workers.shutdown();
         });
         IslandRendering.init();
+        UpdateChecker.start();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
                 dispatcher.register(ClientCommands.literal("glassify").executes(command -> {
                     Minecraft client = command.getSource().getClient();

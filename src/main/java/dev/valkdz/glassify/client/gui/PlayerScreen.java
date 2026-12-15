@@ -10,6 +10,7 @@ import dev.valkdz.glassify.config.GlassifyConfig;
 import dev.valkdz.glassify.library.LibraryProvider;
 import dev.valkdz.glassify.media.MediaService;
 import dev.valkdz.glassify.media.MediaState;
+import dev.valkdz.glassify.update.UpdateChecker;
 import dev.valkdz.glassify.yandex.YandexCdp;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,6 +19,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 
 import java.util.List;
 
@@ -28,6 +30,8 @@ public class PlayerScreen extends ScaledScreen {
     private static final int BUTTON_GAP = 4;
     private static final int PANEL_RADIUS = 14;
     private static final int GEAR_SIZE = 16;
+    private static final int UPDATE_BADGE_HEIGHT = 16;
+    private static final int UPDATE_BADGE_GAP = 8;
 
     private static final int CARD_PAD = 14;
     private static final int COLUMN_WIDTH = 184;
@@ -73,6 +77,7 @@ public class PlayerScreen extends ScaledScreen {
     private int lyricsIconX;
     private int likeIconX;
     private GlassTextButton yandexControlButton;
+    private GlassTextButton updateBadge;
 
     private final ScreenAnimation animation = new ScreenAnimation();
     private final TrackLine titleLine = new TrackLine(true);
@@ -206,6 +211,8 @@ public class PlayerScreen extends ScaledScreen {
         addRenderableWidget(new IconButton(icons[2][0], icons[2][1], GEAR_SIZE, Icon.SETTINGS,
                 Component.translatable("glassify.settings.title"), () -> minecraft.gui.setScreen(new SettingsScreen(this))));
         addYandexButton();
+        updateBadge = null;
+        addUpdateBadge();
         updateWidgets();
     }
 
@@ -309,6 +316,21 @@ public class PlayerScreen extends ScaledScreen {
                 Icon.SETTINGS, Component.translatable("glassify.settings.title"),
                 () -> minecraft.gui.setScreen(new SettingsScreen(this))));
         addYandexButton();
+        updateBadge = null;
+        addUpdateBadge();
+    }
+
+    private void addUpdateBadge() {
+        UpdateChecker.Update update = UpdateChecker.available();
+        if (update == null || top < UPDATE_BADGE_HEIGHT + 2 * UPDATE_BADGE_GAP) {
+            return;
+        }
+        String url = update.url();
+        Component text = Component.translatable("glassify.update.available", update.version());
+        int badgeWidth = UiFont.get().width(text) + 16;
+        updateBadge = addRenderableWidget(new GlassTextButton((width - badgeWidth) / 2, top - UPDATE_BADGE_GAP - UPDATE_BADGE_HEIGHT,
+                badgeWidth, UPDATE_BADGE_HEIGHT, text, button -> Util.getPlatform().openUri(url)));
+        updateBadge.setTooltip(Tooltip.create(Component.translatable("glassify.update.tooltip")));
     }
 
     private void addYandexButton() {
@@ -351,6 +373,9 @@ public class PlayerScreen extends ScaledScreen {
 
     @Override
     public void tick() {
+        if (updateBadge == null) {
+            addUpdateBadge();
+        }
         updateWidgets();
     }
 
