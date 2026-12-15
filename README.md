@@ -1,7 +1,5 @@
 <div align="center">
 
-<!-- logo: add assets/glassify/icon.png -->
-
 # Glassify
 
 **A liquid-glass Dynamic Island for Minecraft that shows and controls the music you're already playing.**

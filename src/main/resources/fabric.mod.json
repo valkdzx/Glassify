@@ -13,7 +13,6 @@
     "issues": "https://github.com/valkdzx/Glassify/issues"
   },
   "license": "MIT",
-  "icon": "assets/glassify/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
