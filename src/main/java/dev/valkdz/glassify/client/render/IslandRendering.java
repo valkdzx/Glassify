@@ -2,14 +2,11 @@ package dev.valkdz.glassify.client.render;
 
 import static dev.valkdz.glassify.client.util.Anim.clamp01;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.NativeImage;
 import dev.valkdz.glassify.Glassify;
 import dev.valkdz.glassify.client.gui.Icon;
 import dev.valkdz.glassify.config.GlassifyConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 public final class IslandRendering {
@@ -18,20 +15,20 @@ public final class IslandRendering {
 
     public enum Glass { ISLAND, PANEL }
 
-    public static final RenderPipeline GLASS = register("glass", "MODE_GLASS");
-    public static final RenderPipeline GLASS_BUTTON = register("glass_button", "MODE_GLASS", "CORNER_RATIO", 0.55f);
-    public static final RenderPipeline GLASS_RECT = register("glass_rect", "MODE_GLASS", "DYNAMIC_CORNER", null);
-    public static final RenderPipeline LIQUID_ISLAND = register("liquid_island", "MODE_LIQUID", "DYNAMIC_CORNER", null);
-    public static final RenderPipeline LIQUID_PANEL = register("liquid_panel", "MODE_LIQUID", "DYNAMIC_CORNER", null,
+    public static final RenderPipeline GLASS = IslandPipelines.island("glass", "MODE_GLASS");
+    public static final RenderPipeline GLASS_BUTTON = IslandPipelines.island("glass_button", "MODE_GLASS", "CORNER_RATIO", 0.55f);
+    public static final RenderPipeline GLASS_RECT = IslandPipelines.island("glass_rect", "MODE_GLASS", "DYNAMIC_CORNER", null);
+    public static final RenderPipeline LIQUID_ISLAND = IslandPipelines.island("liquid_island", "MODE_LIQUID", "DYNAMIC_CORNER", null);
+    public static final RenderPipeline LIQUID_PANEL = IslandPipelines.island("liquid_panel", "MODE_LIQUID", "DYNAMIC_CORNER", null,
             "TINT_STRENGTH", 0.52f);
-    public static final RenderPipeline LIQUID_OPAQUE = register("liquid_opaque", "MODE_LIQUID", "DYNAMIC_CORNER", null,
+    public static final RenderPipeline LIQUID_OPAQUE = IslandPipelines.island("liquid_opaque", "MODE_LIQUID", "DYNAMIC_CORNER", null,
             "OPAQUE_FILL", null);
-    public static final RenderPipeline SHADOW_MORPH = register("shadow_morph", "MODE_SHADOW", "DYNAMIC_CORNER", null);
-    public static final RenderPipeline LIQUID_ISLAND_DROP = register("liquid_island_drop", "MODE_LIQUID", "DYNAMIC_CORNER", null,
+    public static final RenderPipeline SHADOW_MORPH = IslandPipelines.island("shadow_morph", "MODE_SHADOW", "DYNAMIC_CORNER", null);
+    public static final RenderPipeline LIQUID_ISLAND_DROP = IslandPipelines.island("liquid_island_drop", "MODE_LIQUID", "DYNAMIC_CORNER", null,
             "DROP", null);
-    public static final RenderPipeline LIQUID_OPAQUE_DROP = register("liquid_opaque_drop", "MODE_LIQUID", "DYNAMIC_CORNER", null,
+    public static final RenderPipeline LIQUID_OPAQUE_DROP = IslandPipelines.island("liquid_opaque_drop", "MODE_LIQUID", "DYNAMIC_CORNER", null,
             "OPAQUE_FILL", null, "DROP", null);
-    public static final RenderPipeline SHADOW_DROP = register("shadow_drop", "MODE_SHADOW", "DYNAMIC_CORNER", null, "DROP", null);
+    public static final RenderPipeline SHADOW_DROP = IslandPipelines.island("shadow_drop", "MODE_SHADOW", "DYNAMIC_CORNER", null, "DROP", null);
     /** The drop's fillet radius as a share of its corner radius; must match DROP_FILLET in island_body.glsl. */
     public static final float DROP_FILLET = 0.6f;
     public static final int DROP_NONE = -1;
@@ -39,17 +36,14 @@ public final class IslandRendering {
     public static final int DROP_BOTTOM = 1;
     public static final int DROP_LEFT = 2;
     public static final int DROP_RIGHT = 3;
-    public static final RenderPipeline SHADOW = register("shadow", "MODE_SHADOW");
-    public static final RenderPipeline SOLID = register("solid", "MODE_SOLID");
-    public static final RenderPipeline ROUNDED_TEXTURE = register("rounded_texture", "MODE_TEXTURE");
-    public static final RenderPipeline SOLID_ARTWORK = register("solid_artwork", "MODE_SOLID", "CORNER_RATIO", 0.44f);
+    public static final RenderPipeline SHADOW = IslandPipelines.island("shadow", "MODE_SHADOW");
+    public static final RenderPipeline SOLID = IslandPipelines.island("solid", "MODE_SOLID");
+    public static final RenderPipeline ROUNDED_TEXTURE = IslandPipelines.island("rounded_texture", "MODE_TEXTURE");
+    public static final RenderPipeline SOLID_ARTWORK = IslandPipelines.island("solid_artwork", "MODE_SOLID", "CORNER_RATIO", 0.44f);
 
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "white");
     private static final Identifier BLACK = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "black");
     private static final Identifier FILL = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "theme_fill");
-    private static boolean solidTexturesRegistered;
-    private static DynamicTexture fillTexture;
-    private static int fillColor = -1;
 
     private IslandRendering() {
     }
@@ -60,27 +54,7 @@ public final class IslandRendering {
     }
 
     public static RenderPipeline registerIcon(String name, int id) {
-        return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-                .withLocation(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "pipeline/icon_" + name))
-                .withFragmentShader(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "core/island"))
-                .withShaderDefine("MODE_ICON")
-                .withShaderDefine("ICON_ID", id)
-                .build());
-    }
-
-    private static RenderPipeline register(String name, String mode, Object... values) {
-        RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-                .withLocation(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "pipeline/island_" + name))
-                .withFragmentShader(Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "core/island"))
-                .withShaderDefine(mode);
-        for (int i = 0; i + 1 < values.length; i += 2) {
-            if (values[i + 1] == null) {
-                builder.withShaderDefine((String) values[i]);
-            } else {
-                builder.withShaderDefine((String) values[i], (Float) values[i + 1]);
-            }
-        }
-        return RenderPipelines.register(builder.build());
+        return IslandPipelines.icon(name, id);
     }
 
     public static void glass(GuiGraphicsExtractor graphics, Glass kind, int x, int y, int width, int height,
@@ -235,31 +209,10 @@ public final class IslandRendering {
     }
 
     private static Identifier solidTexture(Identifier id) {
-        if (!solidTexturesRegistered) {
-            register(WHITE, 0xFFFFFFFF);
-            register(BLACK, 0xFF000000);
-            solidTexturesRegistered = true;
-        }
-        return id;
+        return GlassTextures.solid(id, id == WHITE ? 0xFFFFFFFF : 0xFF000000);
     }
 
     private static Identifier fillTexture(int rgb) {
-        if (fillTexture == null) {
-            NativeImage image = new NativeImage(1, 1, false);
-            fillTexture = new DynamicTexture(() -> "glassify theme fill", image);
-            Minecraft.getInstance().getTextureManager().register(FILL, fillTexture);
-        }
-        if (rgb != fillColor) {
-            fillColor = rgb;
-            fillTexture.getPixels().setPixel(0, 0, 0xFF000000 | rgb);
-            fillTexture.upload();
-        }
-        return FILL;
-    }
-
-    private static void register(Identifier id, int argb) {
-        NativeImage image = new NativeImage(1, 1, false);
-        image.setPixel(0, 0, argb);
-        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "glassify " + id.getPath(), image));
+        return GlassTextures.solid(FILL, 0xFF000000 | rgb);
     }
 }

@@ -9,4 +9,4 @@ pluginManagement {
 }
 
 rootProject.name = "glassify"
-include "versions:1.21.11", "versions:26.1.2", "versions:26.3"
+include "versions:1.21.11", "versions:26.1.2", "versions:26.3", "versions:26.4"

@@ -12,7 +12,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-3DA639?style=for-the-badge)](https://github.com/valkdzx/Glassify/blob/master/LICENSE)
 
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square)](https://github.com/valkdzx/Glassify)
-[![Also for](https://img.shields.io/badge/Also%20for-1.21.11%20%7C%2026.1.2%20%7C%2026.3-555?style=flat-square)](https://github.com/valkdzx/Glassify/tree/master/versions)
+[![Also for](https://img.shields.io/badge/Also%20for-1.21.11%20%7C%2026.1.2%20%7C%2026.3%20%7C%2026.4-555?style=flat-square)](https://github.com/valkdzx/Glassify/tree/master/versions)
+[![Modrinth](https://img.shields.io/modrinth/dt/zjU97zBj?style=flat-square&logo=modrinth&label=Modrinth)](https://modrinth.com/mod/zjU97zBj)
 
 [Features](#features) •
 [Platform support](#platform-support) •
@@ -61,7 +62,7 @@ Tested on Windows, macOS Tahoe 26 and Ubuntu/Debian.
 
 ## Installation
 
-**Modrinth:** coming soon.
+**Modrinth:** [modrinth.com/mod/zjU97zBj](https://modrinth.com/mod/zjU97zBj).
 
 **Manual:**
 
@@ -86,12 +87,20 @@ cd Glassify
 ./gradlew build
 ```
 
-The main sources target Minecraft **26.2**. Ports for **1.21.11**, **26.1.2** and **26.3** are generated from the same
-sources with the renames in `versions/<version>/replacements.txt`, and every jar ends up in `build/libs`.
+The main sources target Minecraft **26.2**. Ports for **1.21.11**, **26.1.2**, **26.3** and **26.4** are generated from
+the same sources with the renames in `versions/<version>/replacements.txt` (a port replaces whole files from its own
+`src/main/java` where renames aren't enough), and every jar ends up in `build/libs`.
 
 ```bash
 ./gradlew :versions:26.3:build      # one port only
 ./gradlew runClient                 # dev client
+```
+
+Publishing to Modrinth needs a token in `MODRINTH_TOKEN`:
+
+```bash
+./gradlew modrinth                  # uploads every version's jar
+./gradlew modrinthSyncBody          # replaces the Modrinth description with MODRINTH.md
 ```
 
 ## Configuration

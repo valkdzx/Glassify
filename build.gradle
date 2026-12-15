@@ -2,6 +2,7 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
     id 'net.fabricmc.fabric-loom-remap' version '1.19-SNAPSHOT' apply false
     id 'maven-publish'
+    id 'com.modrinth.minotaur' version '2.10.0'
 }
 
 version = "${project.mod_version}+${project.minecraft_version}"
@@ -94,3 +95,5 @@ publishing {
     repositories {
     }
 }
+
+apply from: rootProject.file("gradle/modrinth.gradle")

@@ -3,6 +3,7 @@ package dev.valkdz.glassify.client.gui;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.valkdz.glassify.Workers;
 import dev.valkdz.glassify.Glassify;
+import dev.valkdz.glassify.client.render.GlassTextures;
 import dev.valkdz.glassify.library.Http;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -32,7 +33,7 @@ public final class RemoteImages {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Identifier> eldest) {
             if (size() > MAX_IMAGES) {
-                Minecraft.getInstance().getTextureManager().release(eldest.getValue());
+                GlassTextures.release(eldest.getValue());
                 return true;
             }
             return false;
@@ -83,7 +84,7 @@ public final class RemoteImages {
             }
             loading.remove(decoded.url());
             Identifier id = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "remote/" + (counter++));
-            Minecraft.getInstance().getTextureManager().register(id, new CoverArt.CoverTexture(decoded.image()));
+            GlassTextures.register(id, decoded.image(), true);
             textures.put(decoded.url(), id);
         }
     }

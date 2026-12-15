@@ -2,15 +2,13 @@ package dev.valkdz.glassify.client.gui;
 
 import dev.valkdz.glassify.Workers;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
 import dev.valkdz.glassify.Glassify;
+import dev.valkdz.glassify.client.render.GlassTextures;
 import dev.valkdz.glassify.client.render.IslandRendering;
 import dev.valkdz.glassify.client.util.Anim;
 import dev.valkdz.glassify.media.MediaService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.system.MemoryStack;
@@ -86,7 +84,7 @@ public final class CoverArt {
             }
             accent = accentOf(image);
             Identifier id = Identifier.fromNamespaceAndPath(Glassify.MOD_ID, "cover/" + (counter++));
-            Minecraft.getInstance().getTextureManager().register(id, new CoverTexture(image));
+            GlassTextures.register(id, image, true);
             releasePrevious();
             previousId = currentId;
             currentId = id;
@@ -121,14 +119,14 @@ public final class CoverArt {
 
     private void releasePrevious() {
         if (previousId != null) {
-            Minecraft.getInstance().getTextureManager().release(previousId);
+            GlassTextures.release(previousId);
             previousId = null;
         }
     }
 
     private void release() {
         if (currentId != null) {
-            Minecraft.getInstance().getTextureManager().release(currentId);
+            GlassTextures.release(currentId);
             currentId = null;
         }
     }
@@ -194,13 +192,6 @@ public final class CoverArt {
             }
         } finally {
             MemoryUtil.memFree(encoded);
-        }
-    }
-
-    static final class CoverTexture extends DynamicTexture {
-        CoverTexture(NativeImage image) {
-            super(() -> "glassify cover", image);
-            this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         }
     }
 }

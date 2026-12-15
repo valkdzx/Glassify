@@ -1,0 +1,19 @@
+apply plugin: "net.fabricmc.fabric-loom"
+
+repositories {
+    mavenCentral()
+    maven { url "https://maven.terraformersmc.com/releases/" }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.mcVersion}"
+    implementation "net.fabricmc:fabric-loader:${project.findProperty("loaderVersion") ?: rootProject.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabricVersion}"
+    compileOnly "com.terraformersmc:modmenu:${project.modmenuVersion}"
+    implementation "com.github.hypfvieh:dbus-java-core:${rootProject.dbus_java_version}"
+    implementation "com.github.hypfvieh:dbus-java-transport-native-unixsocket:${rootProject.dbus_java_version}"
+    include "com.github.hypfvieh:dbus-java-core:${rootProject.dbus_java_version}"
+    include "com.github.hypfvieh:dbus-java-transport-native-unixsocket:${rootProject.dbus_java_version}"
+}
+
+apply from: rootProject.file("gradle/port.gradle")

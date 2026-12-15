@@ -1,0 +1,33 @@
+# 26.2 -> 26.4 renames (regex => replacement), see gradle/port.gradle.
+# IslandPipelines, GlassTextures, Backdrop and FontTextureMixin are replaced whole (src/main/java): pipelines and
+# textures were reworked.
+# The GPU API moved to renderpearl; RenderPipeline itself stayed in blaze3d.
+com\.mojang\.blaze3d\.textures\. => com.mojang.renderpearl.api.textures.
+com\.mojang\.blaze3d\.systems\.GpuDevice\b => com.mojang.renderpearl.api.device.GpuDevice
+# blit takes a GuiPipeline now (built by IslandPipelines).
+import com\.mojang\.blaze3d\.pipeline\.RenderPipeline; => import net.minecraft.client.gui.GuiPipeline;
+\bRenderPipeline\b => GuiPipeline
+# Keyboard input is SDL now: key mappings are of type KEYBOARD.
+InputConstants\.Type\.KEYSYM => InputConstants.Type.KEYBOARD
+# Opening links moved to Blaze3D and takes a URI.
+Util\.getPlatform\(\)\.openUri\(([^()]*)\) => com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create($1))
+# GameRenderer.render() lost its parameters.
+DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci => CallbackInfo ci
+# MouseHandler.onMove also gets the movement since the last event.
+long window, double x, double y, CallbackInfo ci => long window, double x, double y, double dx, double dy, CallbackInfo ci
+# Render methods lost the mouse and partial tick: they are read from the extractor.
+(extractWidgetRenderState|extractContents)\(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick\) \{ => $1(GuiGraphicsExtractor graphics) { int mouseX = graphics.mouseX(), mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
+super\.(extractBackground|extractRenderState)\(graphics, mouseX, mouseY, partialTick\) => super.$1(graphics)
+# ScaledScreen scales the mouse the widgets read (GuiMouse is 26.4 only).
+public final void (extractBackground|extractRenderState)\(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick\) \{ => public final void $1(GuiGraphicsExtractor graphics) { int mouseX = graphics.mouseX(), mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
+^(\s*)(scaled(?:Background|Render))\(graphics, Math\.round\(mouseX / size\), Math\.round\(mouseY / size\), partialTick\); => $1GuiMouse.scaled(graphics, size, () -> $2(graphics, Math.round(mouseX / size), Math.round(mouseY / size), partialTick));
+# Widget visibility is protected now.
+(\w+)\.visible = ([^;]+); => $1.setVisible($2);
+\b(\w+)\.visible\b => $1.isVisible()
+# HUD elements get the delta tracker from the extractor.
+extractRenderState\(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker\) \{ => extractRenderState(GuiGraphicsExtractor graphics) { DeltaTracker deltaTracker = graphics.deltaTracker();
+# Fabric's afterExtract only passes the screen and the extractor.
+register\(\(over, graphics, mouseX, mouseY, partialTick\) -> => register((over, graphics) ->
+island\.drawOver\(over, graphics, mouseX, mouseY\)\); => island.drawOver(over, graphics, graphics.mouseX(), graphics.mouseY()));
+# The tab list body moved to a private method with the old arguments.
+"extractRenderState\(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;\)V" => "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V"

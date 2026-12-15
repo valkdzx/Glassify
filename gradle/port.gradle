@@ -14,7 +14,7 @@ def replacements = replacementsFile.exists() ? replacementsFile.readLines("UTF-8
 def portSources = tasks.register("portSources", Sync) {
     inputs.files(replacementsFile)
     from(mainProject.file("src/main/java")) {
-        exclude { details -> new File(overrideJava, details.relativePath.pathString).exists() }
+        exclude { details -> !details.directory && new File(overrideJava, details.relativePath.pathString).exists() }
         filter { String line ->
             String result = line
             for (pair in replacements) {
@@ -61,14 +61,23 @@ java {
 processResources {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     def props = [version: project.version, minecraft_version: project.minecraftRange,
-                 loader_version: mainProject.loader_version, java_version: project.javaVersion]
+                 loader_version: project.findProperty("loaderVersion") ?: mainProject.loader_version, java_version: project.javaVersion]
     inputs.properties(props)
     filteringCharset "UTF-8"
     filesMatching("fabric.mod.json") {
         expand props
     }
+    // A port can add mixins of its own (in its src/main/java) with extraClientMixins=A,B in its gradle.properties.
+    def extraMixins = (project.findProperty("extraClientMixins") ?: "").split(",")*.trim().findAll { it }
+    inputs.property "extraClientMixins", extraMixins.join(",")
     filesMatching("glassify.mixins.json") {
-        filter { it.replace('"JAVA_25"', '"JAVA_' + project.javaVersion + '"') }
+        filter { String line ->
+            String result = line.replace('"JAVA_25"', '"JAVA_' + project.javaVersion + '"')
+            if (line.trim() == '"client": [' && extraMixins) {
+                result += extraMixins.collect { "\n    \"${it}\"," }.join("")
+            }
+            result
+        }
     }
 }
 
@@ -85,3 +94,5 @@ finalJar.doLast {
         into mainProject.layout.buildDirectory.dir("libs")
     }
 }
+
+apply from: mainProject.file("gradle/modrinth.gradle")

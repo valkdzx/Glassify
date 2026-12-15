@@ -1,0 +1,29 @@
+// Publishes this project's jar as one Modrinth version: `./gradlew modrinth` uploads every Minecraft version at once,
+// `./gradlew :versions:26.3:modrinth` only one. Needs a Modrinth token in the MODRINTH_TOKEN environment variable.
+// `./gradlew modrinthSyncBody` replaces the project description with MODRINTH.md.
+apply plugin: "com.modrinth.minotaur"
+
+def minecraft = project.findProperty("mcVersion") ?: project.minecraft_version
+
+modrinth {
+    token = System.getenv("MODRINTH_TOKEN")
+    projectId = "zjU97zBj"
+    versionNumber = project.version.toString()
+    versionName = "Glassify ${rootProject.mod_version} for Minecraft ${minecraft}"
+    versionType = "release"
+    uploadFile = tasks.findByName("remapJar") ?: tasks.named("jar").get()
+    gameVersions = project.modrinthGameVersions.split(",")*.trim()
+    loaders = ["fabric"]
+    def changelogFile = rootProject.file("CHANGELOG.md")
+    if (changelogFile.exists()) {
+        changelog = changelogFile.getText("UTF-8")
+    }
+    def bodyFile = rootProject.file("MODRINTH.md")
+    if (project == rootProject && bodyFile.exists()) {
+        syncBodyFrom = bodyFile.getText("UTF-8")
+    }
+    dependencies {
+        required.project "fabric-api"
+        optional.project "modmenu"
+    }
+}
